@@ -1,0 +1,505 @@
+// Coffee Buddy – Avatar-Rig (v4, Stil = Referenzbild). Läuft im Browser (window.Rig) und in Node.
+// Starre Teile (Gesicht, Wuschelhaare, Rumpf, Hand, Ohr, Schuh, Tasse) sind Pixel für Pixel aus dem
+// Referenzbild übernommen. Arme und Beine sind Gelenkketten und werden pro Frame gezeichnet.
+// Alle übrigen Frisuren, Bärte und Kopfbedeckungen entstehen aus Formen mit demselben Farbschema.
+(function (root) {
+  "use strict";
+  const W = 80, SIZE = W, GROUND = 76;
+  const SKIN = 0, HAIR = 1, TOP = 2, PANTS = 3, SHOES = 4, ACC = 5;
+  const MATS = ["skin", "hair", "top", "pants", "shoes", "accent"];
+  const FX = {
+    white: "#ffffff", eye: "#1c1418", mouth: "#8c3b2e", tongue: "#e8787a",
+    mug1: "#fffbef", mug2: "#e4dbd4", mug3: "#b0a5aa", mugO: "#4a3a3e", coffee: "#54342c",
+    gl1: "#f2fbff", gl2: "#bfe3f2", gl3: "#7fbcd9", glO: "#3d6f8e",
+    cig1: "#fbf7f0", cig2: "#cfc4b8", cigF: "#e0a35c", ember: "#f2643a",
+    br1: "#f6d28e", br2: "#d49a4e", brO: "#6e4420", lettuce: "#8fce6a", ham: "#e8787a",
+    frame: "#2a2028", sun: "#2a2430", sunHi: "#5a5066", cord: "#f4f0ea",
+    blush: "#f59a78", gold: "#f2c14e", gemR: "#d8434e", gemB: "#4a8ee0",
+  };
+  const FXN = Object.keys(FX), fx = n => 64 + FXN.indexOf(n);
+  const code = (mat, tone) => 1 + mat * 8 + tone;
+  const matOf = c => (c && c < 64 ? (c - 1) >> 3 : -1), toneOf = c => (c - 1) & 7;
+
+  // ---------- Farben ----------
+  // Die Standardfarben benutzen exakt die Töne der Referenz; jede andere Farbe bekommt eine berechnete Rampe.
+  const REF_RAMPS = {
+    "#fccc8c": ["#fde4c0", "#fccc8c", "#f6ae74", "#e08654", "#5e2a22"],
+    "#663d31": ["#86493a", "#663d31", "#4c2b25", "#38211f", "#1e1317"],
+    "#3c74a4": ["#4a84b6", "#3c74a4", "#2d5886", "#24406c", "#18234a"],
+    "#62a6ba": ["#74b6c8", "#62a6ba", "#3e6a8c", "#2c4a70", "#1e2d50"],
+    "#335a86": ["#3f6a98", "#335a86", "#26426a", "#1c3054", "#151e3e"],
+  };
+  function hexToHsl(hex) {
+    const n = parseInt(hex.slice(1), 16); let r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
+    if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+    return [h, s * 100, l * 100];
+  }
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
+    return [f(0), f(8), f(4)];
+  }
+  const hexRgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+  const toward = (h, t, deg) => { const d = ((t - h + 540) % 360) - 180; return Math.abs(d) <= deg ? t : (h + Math.sign(d) * deg + 360) % 360; };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function ramp(hex) {   // -> [hell, basis, schatten, tief, kontur]
+    hex = hex.toLowerCase();
+    if (REF_RAMPS[hex]) return REF_RAMPS[hex].map(hexRgb);
+    const [h, s, l] = hexToHsl(hex), k = l < 30 ? 0.55 : 1;
+    return [
+      hslToRgb(toward(h, 55, 6), s * 0.92, clamp(l + (l > 70 ? 7 : 9), 0, 96)),
+      hslToRgb(h, s, l),
+      hslToRgb(toward(h, 250, 8), s * 0.9, clamp(l - 11 * k, 4, 100)),
+      hslToRgb(toward(h, 250, 13), s * 0.82, clamp(l - 20 * k, 3, 100)),
+      hslToRgb(toward(h, 250, 20), clamp(s * 0.6 + 10, 12, 55), clamp(l * 0.4, 7, 24)),
+    ];
+  }
+
+  // ---------- Pixelraster aus der Referenz (Ursprung der Referenz liegt bei x=20, y=11) ----------
+  const OX = 20, OY = 11;
+  const CH = { a: code(SKIN, 0), b: code(SKIN, 1), c: code(SKIN, 2), d: code(SKIN, 3), D: code(SKIN, 4),
+    1: code(HAIR, 0), 2: code(HAIR, 1), 3: code(HAIR, 2), 4: code(HAIR, 3), 5: code(HAIR, 4), H: code(HAIR, 4), h: code(HAIR, 0),
+    T: code(TOP, 0), U: code(TOP, 1), V: code(TOP, 2), X: code(TOP, 4), P: code(PANTS, 1), Q: code(PANTS, 2), R: code(PANTS, 4),
+    F: code(SHOES, 1), G: code(SHOES, 4), e: fx("eye"), m: fx("mouth"), u: fx("mug1"), v: fx("mug2"), x: fx("mug3"), y: fx("mugO"), k: fx("coffee") };
+  const REF_HAIR = [   // Zeile 0..23, Spalte 0..34
+    ".........................55........", ".............5555555555..535.......", ".............5222233344555325......",
+    "..............542333333445425......", "..........5555322333344334425555...", ".........54422222333333334455445...",
+    "........5422222223333334444443335..", "......5522222222234333333345444445.", "......4222422212244343333444444455.",
+    ".......54422212344323333444334445..", "........52222234423233454433444445.", ".......532433344444224554434444445.",
+    "......53344344551422451544444444435", "......544454455..4344...54444444435", ".......5551555...554....54444444445",
+    ".........5.......5.......5545444445", ".........................555455445.", "..........................54455545.",
+    "..........................55555555.", "..........................555...55.", "..........................55....5..",
+    "................................5..", "...............................45..", "...............................5...",
+  ];
+  const REF_FACE = [   // ab Referenz-Zeile 16, Spalte 9
+    "DdHHHbbbbbHHHbbb...", "Dhhhhdbbbbhhhdbbd..", ".Dbbbbbbbbbbbbbbb..", ".Dbeebbbbbeebbbbc..", ".Dbeebbbbbeebbbbc..",
+    ".Dbeebcbbbeebbbbcdc", ".Dbbbdbbbbbbbbbbcdd", ".Dbbbdbbbbbbbbbccdd", ".DbbbbdbbbbbbbbcddD", ".DdbbbbmmmbbbbccdD.",
+    "..DdbbbbbbbbbccdD..", "...DdbbbbbbccddD...", "....DDdddddddddd...",
+  ];
+  const REF_EAR = ["DdbdD", "dddcD", "ddccD", "ddcD.", "cccD.", "DDD.."];                 // ab Zeile 19, Spalte 28
+  const REF_TORSO = [   // ab Zeile 28, Spalte 15
+    "..........XXX.", "DDDDDDddddXXV.", "XVVXdddddXVVV.", "XUVXcccdXVUUU.", "XUUVXXXVUUUUU.", "XUUUUUUUUUUUV.", "XUUUUUUUUUUUV.",
+    "XUUUUUUUUUUVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUVVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUVVVX",
+    "XVUUUUUUUVVXVX", "XVVUUUUVVVVVVX", "XVVVUUUUUUUVVX", "XUVVVVVUUUVVVX",
+  ];
+  const REF_HAND = [".DbcccDD", "DcabbbdD", "DcdbbbdD", "DdDcbcDD", ".DDccDD.", "..DDDD.."];
+  const REF_SHOE = [".....GFFFFG.", "..GGGFFFFFG.", ".GFFFFFFFFG.", "GFFFFFFFFFFG", "GFFFFFFFFFFG", "GGGGGGGGGGGG"];
+  const SHOE_HEEL = ["......GFFFG.", ".GGGGFFFFFG.", "GFFFFFFFFFG.", "GFFFFFFFFFFG", ".GGFFFFFFFFG", "...GGGGGGGGG"];   // Spitze angehoben
+  const SHOE_TOE = [".......GFFG.", "....GGGFFFFG", "..GGFFFFFFFG", ".GFFFFFFFFFG", "GFFFFFFFFGG.", "GGGGGGGGG..."];    // Ferse angehoben
+  const SHOE_POSES = [REF_SHOE, SHOE_HEEL, SHOE_TOE];
+  const REF_MUG = ["...yyyyyyy.", "..yxvuuuuxy", "..yxkkkkkxy", ".yyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", ".yyuuuuuuxy", "..yuuuuuuxy", "..yxuuuuvxy", "...yyyyyyy."];
+  function stamp(T, rows, x0, y0, o) {
+    o = o || {};
+    for (let r = 0; r < rows.length; r++) {
+      const y = y0 + r; if (y < 0 || y >= W || (o.minRow != null && r < o.minRow)) continue;
+      const row = rows[r];
+      for (let c = 0; c < row.length; c++) {
+        let k = (o.key || CH)[row[c]]; if (!k) continue;
+        const x = x0 + c; if (x < 0 || x >= W) continue;
+        if (o.stripe != null && matOf(k) === TOP && toneOf(k) !== 4 && ((y - o.stripe) % 4 + 4) % 4 < 2) k = code(ACC, toneOf(k));
+        T[y * W + x] = k;
+      }
+    }
+  }
+
+  // ---------- Masken ----------
+  const mk = () => new Uint8Array(W * W);
+  const inb = (x, y) => x >= 0 && y >= 0 && x < W && y < W;
+  const set = (m, x, y, v = 1) => { x = Math.round(x); y = Math.round(y); if (inb(x, y)) m[y * W + x] = v; };
+  function rect(m, x0, y0, x1, y1, v = 1) { for (let y = Math.round(y0); y <= Math.round(y1); y++) for (let x = Math.round(x0); x <= Math.round(x1); x++) if (inb(x, y)) m[y * W + x] = v; }
+  function disc(m, cx, cy, r, v = 1) { for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) if (inb(x, y) && (x - cx) ** 2 + (y - cy) ** 2 <= r * r) m[y * W + x] = v; }
+  function capsule(m, x0, y0, x1, y1, r, v = 1) {
+    const dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy || 1;
+    for (let y = Math.floor(Math.min(y0, y1) - r); y <= Math.ceil(Math.max(y0, y1) + r); y++)
+      for (let x = Math.floor(Math.min(x0, x1) - r); x <= Math.ceil(Math.max(x0, x1) + r); x++) {
+        if (!inb(x, y)) continue;
+        const t = clamp(((x - x0) * dx + (y - y0) * dy) / L, 0, 1), qx = x0 + t * dx, qy = y0 + t * dy;
+        if ((x - qx) ** 2 + (y - qy) ** 2 <= r * r) m[y * W + x] = v;
+      }
+  }
+  function tri(m, ax, ay, bx, by, cx, cy, v = 1) {
+    const sg = (px, py, qx, qy, rx, ry) => (px - rx) * (qy - ry) - (qx - rx) * (py - ry);
+    for (let y = Math.floor(Math.min(ay, by, cy)); y <= Math.ceil(Math.max(ay, by, cy)); y++)
+      for (let x = Math.floor(Math.min(ax, bx, cx)); x <= Math.ceil(Math.max(ax, bx, cx)); x++) {
+        if (!inb(x, y)) continue;
+        const d1 = sg(x, y, ax, ay, bx, by), d2 = sg(x, y, bx, by, cx, cy), d3 = sg(x, y, cx, cy, ax, ay);
+        if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) m[y * W + x] = v;
+      }
+  }
+  function shift(m, dx, dy) { if (!dx && !dy) return m; const o = mk(); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (m[y * W + x] && inb(x + dx, y + dy)) o[(y + dy) * W + x + dx] = m[y * W + x]; return o; }
+  const px = (T, x, y, c) => { if (inb(x, y)) T[y * W + x] = c; };
+
+  // ---------- Shader für berechnete Teile ----------
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  // Kontur am Rand, Schattenband unten rechts, sonst Grundton (wie Arme und Hose in der Referenz)
+  function paint(T, M, mat, o) {
+    o = o || {}; const hl = o.hl ?? 0, sh = o.sh ?? 1, soft = !!o.soft, hair = !!o.hair;
+    const run = (x, y, dx, dy) => { let k = 1; while (k < 9 && inb(x + dx * k, y + dy * k) && M[(y + dy * k) * W + x + dx * k]) k++; return k; };
+    const res = [];
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const p = y * W + x, v = M[p]; if (!v) continue;
+      let edge = false, allOver = true, allSame = true;
+      for (const [dx, dy] of N4) {
+        const nx = x + dx, ny = y + dy;
+        if (!inb(nx, ny)) { edge = true; allOver = false; allSame = false; continue; }
+        if (!M[ny * W + nx]) { edge = true; if (!T[ny * W + nx]) allOver = false; if (matOf(T[ny * W + nx]) !== mat) allSame = false; }
+      }
+      let tone = 1;
+      // am Gelenk (merge) verschmilzt das Teil mit dem gleichfarbigen Nachbarn: weiche Schattenkante statt Kontur
+      if (edge && o.merge && allSame && (x - o.merge[0]) ** 2 + (y - o.merge[1]) ** 2 <= o.merge[2] ** 2) tone = 2;
+      else if (edge) tone = soft && allOver ? 3 : 4;
+      else if (v === 2) tone = 3;
+      else if (hair) {
+        // große Farbflächen von hell (oben links) nach dunkel (unten rechts), in 2x2-Blöcken gebrochen wie die Strähnen der Referenz
+        const u = ((x - 40.5) * 0.55 + (y - 24) * 0.83) / 15 + (hash(x >> 1, y >> 1) - 0.5) * 0.55;
+        tone = u < -0.3 ? 1 : u < 0.3 ? 2 : 3;
+        if (tone === 1 && hash(x * 3, y * 7) < 0.05) tone = 0;
+        if (Math.min(run(x, y, 1, 0), run(x, y, 0, 1)) - 1 <= 1 && tone < 3) tone++;
+      } else {
+        const dark = Math.min(run(x, y, 1, 0), run(x, y, 0, 1)) - 1, light = Math.min(run(x, y, -1, 0), run(x, y, 0, -1)) - 1;
+        if (dark <= sh) tone = 2; else if (hl && light <= hl) tone = 0;
+      }
+      let mm = mat;
+      if (o.stripe != null && tone !== 4 && ((y - o.stripe) % 4 + 4) % 4 < 2) mm = ACC;
+      res.push(p, code(mm, tone));
+    }
+    for (let i = 0; i < res.length; i += 2) T[res[i]] = res[i + 1];
+  }
+
+  // ---------- Geometrie (Blick nach links, 3/4-Ansicht; Werte aus der Referenz gemessen) ----------
+  const HC = [40.5, 27.5];
+  const inSkull = (x, y, g = 0) => Math.pow(Math.abs((x - HC[0]) / (11 + g)), 2.6) + Math.pow(Math.abs((y - HC[1]) / (12 + g)), 2.6) <= 1;
+  const SH_F = [33.8, 44], SH_N = [49.3, 43.3], HIP_F = [38.5, 58], HIP_N = [45.5, 60];
+  const UA = 7.5, FA = 7, TH = 5, SN = 5, ARM_R = 3.2, LEG_R = 3.7;
+  const rad = d => d * Math.PI / 180, dir = a => [-Math.sin(rad(a)), Math.cos(rad(a))];   // 0° = unten, 90° = nach vorn (links)
+  function limb(o, a1, a2, l1, l2) { const d1 = dir(a1), j = [o[0] + d1[0] * l1, o[1] + d1[1] * l1], d2 = dir(a1 + a2); return [j, [j[0] + d2[0] * l2, j[1] + d2[1] * l2], d2]; }
+
+  // ---------- Frisuren ----------
+  const HAIRSTYLES = {
+    messy: { label: "Wuschelig" }, short: { label: "Kurz" }, sidepart: { label: "Seitenscheitel" }, quiff: { label: "Tolle" },
+    buzz: { label: "Raspelkurz" }, curly: { label: "Locken" }, afro: { label: "Afro" }, bob: { label: "Bob" }, long: { label: "Lang" },
+    ponytail: { label: "Zopf" }, bun: { label: "Dutt" }, sides: { label: "Halbglatze" }, none: { label: "Glatze" },
+  };
+  function cap(m, g, fringe, nape, backX = 45) {
+    for (let y = 4; y < 54; y++) for (let x = 18; x < 66; x++)
+      if (inSkull(x, y, g) && (x <= backX ? y <= fringe(x) : y <= nape(x))) m[y * W + x] = 1;
+  }
+  const hairCache = {};
+  function hairMasks(style) {
+    if (hairCache[style]) return hairCache[style];
+    const f = mk(); let b = null, ear = true, ref = false;
+    switch (style) {
+      case "messy": ref = true; break;
+      case "short": cap(f, 2, x => 25, x => 34); break;
+      case "sidepart": cap(f, 2, x => Math.round(21 + (x - 29) * 0.4), x => 34); for (let i = 0; i < 6; i++) set(f, 33 + i, 17 + i, 2); break;
+      case "quiff": cap(f, 2, x => 23, x => 34); disc(f, 33, 17.5, 5); disc(f, 39, 16.5, 4.6); disc(f, 29.5, 20, 3); break;
+      case "buzz": cap(f, 1, x => 23, x => 33); break;
+      case "curly":
+        cap(f, 2, x => 25, x => 36);
+        for (const [cx, cy] of [[28, 23], [30, 18], [35, 15], [41, 14], [47, 15], [51, 18], [54, 23], [54, 29], [53, 34], [32, 25], [37, 26], [42, 25], [46, 27]]) disc(f, cx, cy, 2.9);
+        break;
+      case "afro":
+        for (let y = 4; y < 48; y++) for (let x = 20; x < 64; x++)
+          if ((x - 41.5) ** 2 + (y - 25) ** 2 <= 15.6 ** 2 && !(inSkull(x, y, 0) && x <= 45 && y > 25) && !(y > 38 && x < 48) && !(x < 30 && y > 33)) f[y * W + x] = 1;
+        ear = false; break;
+      case "bob": cap(f, 2, x => 25, x => 42); rect(f, 27, 24, 29, 40); ear = false; break;
+      case "long": cap(f, 2, x => 25, x => 42); rect(f, 27, 24, 29, 41); capsule(f, 52, 40, 52, 48, 3.2); b = mk(); capsule(b, 49, 33, 49, 50, 6.5); ear = false; break;
+      case "ponytail": cap(f, 2, x => Math.round(23 + (x - 29) * 0.2), x => 34); capsule(f, 54, 24, 58, 32, 3); capsule(f, 58, 32, 57, 41, 2.5); break;
+      case "bun": cap(f, 2, x => 24, x => 34); disc(f, 47, 13.5, 4.4); break;
+      case "sides": for (let y = 26; y <= 36; y++) for (let x = 46; x < 58; x++) if (inSkull(x, y, 1.5) && x >= 46 + Math.max(0, 30 - y) * 1.3) f[y * W + x] = 1; break;
+    }
+    return (hairCache[style] = { front: f, back: b, ear, ref });
+  }
+
+  // clip: ab dieser Zeile abwärts bleiben die Haare sichtbar, darüber verdeckt sie die Kopfbedeckung
+  const HATS = { none: { label: "Keine" }, beanie: { label: "Mütze", clip: 25 }, pompom: { label: "Bommelmütze", clip: 25 }, cap: { label: "Cap", clip: 25 },
+    tophat: { label: "Zylinder", clip: 22 }, cowboy: { label: "Cowboyhut", clip: 22 }, crown: { label: "Krone", clip: 22 }, chef: { label: "Kochmütze", clip: 22 },
+    santa: { label: "Weihnachtsmütze", clip: 25 }, party: { label: "Partyhut" }, headband: { label: "Stirnband" }, bow: { label: "Schleife" }, headphones: { label: "Kopfhörer" } };
+  const NECK = { none: { label: "Nichts" }, scarf: { label: "Schal" }, tie: { label: "Krawatte" }, bowtie: { label: "Fliege" }, badge: { label: "Ausweis" }, necklace: { label: "Kette" } };
+  const EXTRAS = { none: { label: "Nichts" }, freckles: { label: "Sommersprossen" }, blush: { label: "Rote Wangen" }, earring: { label: "Ohrring" }, plaster: { label: "Pflaster" } };
+  const BEARDS = { none: { label: "Kein Bart" }, stubble: { label: "Stoppeln" }, mustache: { label: "Schnurrbart" }, goatee: { label: "Kinnbart" }, full: { label: "Vollbart" } };
+  const GLASSES = { none: { label: "Keine" }, round: { label: "Rund" }, square: { label: "Eckig" }, sun: { label: "Sonnenbrille" }, monocle: { label: "Monokel" }, patch: { label: "Augenklappe" } };
+  const TOPS = { sweater: { label: "Pulli" }, hoodie: { label: "Hoodie" }, tshirt: { label: "T-Shirt" }, shirt: { label: "Hemd" }, striped: { label: "Ringelpulli" }, cardigan: { label: "Strickjacke" } };
+  const PANTS_STYLES = { long: { label: "Lang" }, shorts: { label: "Kurz" } };
+  const key = o => Object.fromEntries(Object.entries(o).map(([c, n]) => [c, fx(n)]));
+  const ITEMS = {
+    none: { label: "Nichts" },
+    coffee: { label: "Kaffee", hold: [-8, -11], mouth: [-5, -6], grid: REF_MUG, key: CH, pose: [8, 82, 0.3], hideHand: true },
+    water: { label: "Wasser", hold: [-4, -9], mouth: [-3, -6], key: key({ o: "glO", a: "gl1", b: "gl2", c: "gl3" }),
+      grid: ["ooooooo", "oaaaaao", "oaaaaao", "oabbbco", "oabbbco", "oabbbco", "oabbbco", "obbbcco", ".ooooo."] },
+    cigarette: { label: "Zigarette", hold: [-9, -2], mouth: [-5, -1], key: key({ e: "ember", a: "cig1", b: "cig2", f: "cigF", o: "mugO" }),
+      grid: [".oooooooo.", "oeaaaaaffo", ".obbbbbffo", "..ooooooo."] },
+    lunch: { label: "Mittagessen", hold: [-7, -7], mouth: [-5, -5], key: key({ o: "brO", a: "br1", b: "br2", l: "lettuce", h: "ham" }),
+      grid: ["...oooooo.", "..oaaaaaao", ".oaaaaaabo", "ollllllllo", "ohhhhhhhho", "oabbbbbbbo", ".oooooooo."] },
+  };
+
+  // ---------- Animationen: Gelenkwinkel pro Frame ([Schulter, Ellbogen, Unterarm-Verkürzung]) ----------
+  const HOLD = [8, 82, 0.75], HANG_F = [4, 6, 1], HANG_N = [-8, 5, 1], MOUTH = [95, 115, 1], MID = [50, 100, 0.8];
+  const holdOf = r => (ITEMS[r.item] && ITEMS[r.item].pose) || HOLD;
+  const lerp = (a, b, t) => a.map((v, i) => v + ((b[i] ?? 1) - v) * t);
+  const ANIMS = {
+    idle: { label: "Stehen", fps: 5, n: 6, pose(i, b) { b.bob = i >= 3 ? 1 : 0; } },
+    walk: { label: "Laufen", fps: 10, n: 8, pose(i, b, r) {
+      // [Hüfte, Knie, Schuhstellung]: vorderes Bein setzt mit der Ferse auf, hinteres stößt mit den Zehen ab
+      const front = [[32, 0, 1], [20, 24, 0], [2, 0, 0], [-16, 4, 0]], back = [[-30, 6, 2], [-26, 52, 2], [10, 78, 2], [34, 38, 1]];
+      const k = i % 4, farLeads = i < 4;
+      b.legF = farLeads ? front[k] : back[k]; b.legN = farLeads ? back[k] : front[k];
+      const swing = a => [-a * 0.55 - 4, 8 + Math.max(0, -a * 0.55) * 0.9, 1];   // Arm schwingt gegen das Bein derselben Seite
+      b.near = swing(b.legN[0]);
+      b.far = r.item !== "none" ? [holdOf(r)[0] + (k === 1 ? 2 : 0), 82, holdOf(r)[2]] : swing(b.legF[0]);
+      b.head = [-1, 0];
+    } },
+    use: { label: "Benutzen", fps: 7, n: 10, pose(i, b, r) {
+      if (r.item === "none") { b.bob = i % 4 >= 2 ? 1 : 0; return; }
+      const seq = [0, .5, 1, 1, 1, 1, .5, 0, 0, 0][i];
+      b.far = seq === 1 ? MOUTH : seq === .5 ? MID : holdOf(r); b.itemT = seq;
+      if (seq === 1) { b.eyes = "closed"; b.mouth = "none"; if (i === 3 || i === 4) b.head = [1, -1]; }
+      if (r.item === "lunch") { if (i >= 5) { b.eyes = "happy"; b.mouth = i % 2 ? "o" : "flat"; } }
+      else if (r.item === "cigarette") { if (i === 6 || i === 7) { b.mouth = "o"; b.puff = i - 5; } }
+      else if (i >= 6) { b.eyes = "happy"; b.mouth = i === 7 || i === 8 ? "big" : "flat"; }
+    } },
+    wave: { label: "Winken", fps: 8, n: 8, pose(i, b) { b.near = [-115, -50 + (i % 4 < 2 ? -18 : 16), 1]; b.eyes = "happy"; b.mouth = "big"; b.bob = i % 4 === 1 ? 1 : 0; } },
+    happy: { label: "Freuen", fps: 10, n: 8, pose(i, b, r) {
+      b.jump = [0, 0, -3, -6, -6, -3, 0, 0][i];
+      const cr = [12, 26, 0, 0, 0, 0, 26, 12][i]; b.legF = [cr * 0.6, cr * 1.6]; b.legN = [cr * 0.6, cr * 1.6];
+      const up = [0, 0, .6, 1, 1, .6, 0, 0][i];
+      b.far = lerp(r.item !== "none" ? holdOf(r) : HANG_F, [125, 35, 1], up); b.itemT = up ? 0.001 : 0; b.near = lerp(HANG_N, [-140, -25, 1], up);
+      b.eyes = "happy"; b.mouth = "big";
+    } },
+    sad: { label: "Enttäuscht", fps: 4, n: 6, pose(i, b, r) {
+      b.head = [-1, 2]; b.bob = i === 2 || i === 3 ? 2 : 1; b.eyes = i === 3 ? "closed" : "sad"; b.brows = "sad"; b.mouth = "sad";
+      if (r.item !== "none") { b.far = [5, 50, 0.6]; b.lowArm = true; }
+    } },
+  };
+  function poseOf(recipe, anim, i) {
+    const A = ANIMS[anim], b = { far: recipe.item !== "none" ? holdOf(recipe) : HANG_F, near: HANG_N, legF: [0, 0], legN: [0, 0], bob: 0, jump: 0, head: [0, 0], eyes: "open", mouth: "flat", brows: "n", itemT: 0, puff: 0 };
+    A.pose(((i % A.n) + A.n) % A.n, b, recipe);
+    return b;
+  }
+
+  // ---------- Gesichtsausdruck (ändert nur Augen, Brauen, Mund des Referenz-Gesichts) ----------
+  function expression(T, hx, hy, P, recipe) {
+    const E = fx("eye"), M = fx("mouth"), S = code(SKIN, 1), B = code(HAIR, 4), p = (x, y, c) => px(T, x + hx, y + hy, c);
+    const eyes = recipe.blink && P.eyes === "open" ? "closed" : P.eyes;
+    if (eyes !== "open") for (const ex of [32, 39]) {
+      for (let y = 30; y <= 32; y++) { p(ex, y, S); p(ex + 1, y, S); }
+      if (eyes === "closed") for (let x = ex - 1; x <= ex + 2; x++) p(x, 32, E);
+      else if (eyes === "happy") { p(ex - 1, 32, E); p(ex, 31, E); p(ex + 1, 31, E); p(ex + 2, 32, E); }
+      else if (eyes === "sad") { p(ex, 31, E); p(ex + 1, 31, E); p(ex, 32, E); p(ex + 1, 32, E); }
+    }
+    if (P.brows === "sad") {
+      for (let x = 30; x <= 33; x++) { p(x, 27, x >= 31 ? S : code(SKIN, 4)); p(x, 28, S); } for (let x = 39; x <= 41; x++) { p(x, 27, S); p(x, 28, S); }
+      p(30, 29, B); p(31, 28, B); p(32, 28, B); p(33, 27, B); p(39, 27, B); p(40, 28, B); p(41, 28, B); p(42, 29, B);
+    }
+    const m = P.mouth;
+    if (m !== "flat") { for (let x = 36; x <= 38; x++) p(x, 36, S);
+      if (m === "big") { for (let x = 35; x <= 39; x++) p(x, 35, M); p(36, 36, M); p(37, 36, fx("tongue")); p(38, 36, M); }
+      else if (m === "sad") { p(35, 37, M); p(36, 36, M); p(37, 36, M); p(38, 36, M); p(39, 37, M); }
+      else if (m === "o") { p(36, 35, M); p(37, 35, M); p(36, 36, M); p(37, 36, M); }
+    }
+  }
+
+  // ---------- Ein Frame ----------
+  function drawFrame(recipe, anim, i, info) {
+    const T = new Uint16Array(W * W), P = poseOf(recipe, anim, i);
+    const lf0 = limb(HIP_F, P.legF[0], -P.legF[1], TH, SN), ln0 = limb(HIP_N, P.legN[0], -P.legN[1], TH, SN);
+    const by = Math.round(68 - Math.max(lf0[1][1], ln0[1][1] - 2)) + P.jump, uy = by + P.bob;   // der tiefere Fuß steht, daraus entsteht das Wippen
+    const hx = P.head[0], hy = uy + P.head[1];
+    const hair = hairMasks(recipe.hair), top = recipe.top, stripe = top === "striped" ? uy + 41 : null;
+    const hat = HATS[recipe.hat] ? recipe.hat : "none", clipY = HATS[hat].clip || 0;
+
+    // 1) Haare hinten, Kapuze
+    if (hair.back) paint(T, shift(hair.back, hx, hy), HAIR, { hair: true });
+    if (top === "hoodie") { const m = mk(); disc(m, 52.5, 42 + uy, 4.6); paint(T, m, TOP, { sh: 2 }); }
+
+    // 2) Beine und Schuhe (ferner Fuß steht 2 Pixel höher, wie in der Referenz)
+    const leg = (hip, ang, near) => {
+      const h = [hip[0], hip[1] + by], [knee, ank] = limb(h, ang[0], -ang[1], TH, SN);
+      if (recipe.pants === "shorts") { const s = mk(); capsule(s, knee[0], knee[1], ank[0], ank[1], 2.8); paint(T, s, SKIN); }
+      const m = mk(); capsule(m, h[0], h[1], knee[0], knee[1], LEG_R);
+      if (recipe.pants !== "shorts") capsule(m, knee[0], knee[1], ank[0], ank[1], LEG_R);
+      if (near) rect(m, 35, 57 + by, 49, 61 + by);
+      paint(T, m, PANTS);
+      for (let y = 57 + by; y <= 59 + by; y++) for (let x = 30; x < 56; x++) { const p = y * W + x; if (matOf(T[p]) === PANTS && toneOf(T[p]) === 1) T[p] = code(PANTS, 2); }
+      stamp(T, SHOE_POSES[ang[2] | 0], Math.round(ank[0]) - 7, Math.min(Math.round(ank[1]), (near ? 70 : 68) + P.jump) + 1);
+    };
+    leg(HIP_F, P.legF, false); leg(HIP_N, P.legN, true);
+
+    // 3) Rumpf: Pixel aus der Referenz, Varianten ändern nur Details
+    stamp(T, REF_TORSO, OX + 15, OY + 28 + uy, { stripe });
+    const tp = (x, y, c) => px(T, x, y + uy, c);
+    if (top === "hoodie") { for (let x = 38; x <= 45; x++) tp(x, 51, code(TOP, 2)); for (const x of [39, 43]) for (let y = 43; y <= 47; y++) tp(x, y, fx("cord")); }
+    if (top === "shirt") { for (let y = 44; y <= 55; y++) tp(41, y, code(TOP, 2)); for (const [x, y] of [[36, 41], [37, 41], [38, 41], [37, 42], [38, 42], [44, 41], [45, 41], [44, 42]]) tp(x, y, code(TOP, 0)); }
+    if (top === "cardigan") for (let y = 43; y <= 56; y++) for (let x = 38; x <= 43; x++) tp(x, y, code(ACC, x === 38 || x === 43 ? 2 : 1));
+
+    // 4) Kopf: berechneter Schädel, darüber das Gesicht aus der Referenz
+    const skull = mk(); for (let y = 12; y < 44; y++) for (let x = 24; x < 56; x++) if (inSkull(x, y)) skull[y * W + x] = 1;
+    const head = shift(skull, hx, hy), before = T.slice();
+    paint(T, head, SKIN, { sh: 2 });
+    for (let y = 27 + hy; y < W; y++) {   // links vom Referenz-Gesicht und unter dem Kinn gilt nur die Referenz
+      const row = REF_FACE[y - 27 - hy], first = row ? row.search(/[^.]/) : 99;
+      for (let x = 0; x < W; x++) if (head[y * W + x] && x < OX + 9 + hx + first) T[y * W + x] = before[y * W + x];
+    }
+    stamp(T, REF_FACE, OX + 9 + hx, OY + 16 + hy);
+    const beard = recipe.beard;
+    if (beard === "stubble") { for (let y = 34; y <= 39; y++) for (let x = 30; x <= 46; x++) { const p = (y + hy) * W + x + hx; if ((x + y) % 2 === 0 && matOf(T[p]) === SKIN && toneOf(T[p]) < 3) T[p] = code(HAIR, 1); } }
+    else if (beard !== "none") {
+      const m = mk(), face = (x, y) => { const c = T[(y + hy) * W + x + hx]; return matOf(c) === SKIN || c === fx("mouth"); };
+      if (beard === "full") for (let y = 33; y <= 40; y++) for (let x = 28; x <= 47; x++) if (face(x, y) && (y >= 37 || x >= 44 || x <= 31)) m[y * W + x] = 1;
+      if (beard === "goatee") for (let y = 37; y <= 40; y++) for (let x = 33; x <= 41; x++) if (face(x, y)) m[y * W + x] = 1;
+      rect(m, 34, 34, 40, 34); rect(m, 33, 35, 35, 35); rect(m, 39, 35, 41, 35);
+      paint(T, shift(m, hx, hy), HAIR, { hair: true, soft: true });
+      if (P.mouth === "flat") stamp(T, ["mmm"], 36 + hx, 36 + hy);
+    }
+    expression(T, hx, hy, P, recipe);
+
+    // 5) Haare, Ohr, Kopfbedeckung
+    if (hair.ref) stamp(T, REF_HAIR, OX + hx, OY + hy, { minRow: clipY ? clipY - OY : 0 });
+    else {
+      let hf = hair.front; if (clipY) { hf = hf.slice(); hf.fill(0, 0, clipY * W); }
+      paint(T, shift(hf, hx, hy), HAIR, { hair: true, soft: true });
+    }
+    for (let y = 2; y < W; y++) for (let x = 0; x < W; x++) {   // Schlagschatten der Haare auf der Stirn
+      const p = y * W + x; if (y - hy < 27 && head[p] && matOf(T[p]) === SKIN && toneOf(T[p]) < 2 && (matOf(T[p - W]) === HAIR || matOf(T[p - 2 * W]) === HAIR)) T[p] = code(SKIN, 2);
+    }
+    if (hair.ear || (clipY && !hair.back && recipe.hair !== "bob" && recipe.hair !== "afro")) stamp(T, REF_EAR, OX + 28 + hx, OY + 19 + hy);
+    if (hat !== "none" && hat !== "headphones") {
+      const m = mk(), hp = (x, y, c) => px(T, x + hx, y + hy, c); let o = { hl: 2, sh: 2, soft: true }, post = null;
+      const dome = (g, lim) => { for (let y = 6; y <= lim; y++) for (let x = 20; x < 62; x++) if (inSkull(x, y, g)) m[y * W + x] = 1; };
+      switch (hat) {
+        case "beanie": case "pompom":
+          dome(3.2, 25); for (let y = 23; y <= 25; y++) for (let x = 20; x < 62; x++) if (m[y * W + x] && (x % 2 === 0 || y === 23)) m[y * W + x] = 2;
+          if (hat === "pompom") disc(m, 41, 11.5, 3.4); break;
+        case "cap": dome(2.6, 24); capsule(m, 21, 24, 31, 24, 1.5); break;
+        case "tophat": rect(m, 31, 8, 50, 20); capsule(m, 25, 21, 56, 21, 1.6); rect(m, 32, 17, 49, 18, 2); break;
+        case "cowboy":
+          rect(m, 33, 12, 48, 20); rect(m, 32, 14, 49, 20); m[12 * W + 40] = 0; m[12 * W + 41] = 0;
+          capsule(m, 23, 21, 58, 21, 1.7); disc(m, 23, 19.6, 1.6); disc(m, 58, 19.6, 1.6); rect(m, 33, 18, 48, 19, 2); break;
+        case "crown":
+          rect(m, 31, 15, 50, 21); for (const cx of [32.5, 38, 43, 48.5]) tri(m, cx - 2.6, 15, cx + 2.6, 15, cx, 9);
+          post = () => { hp(35, 18, fx("gemR")); hp(36, 18, fx("gemR")); hp(40, 18, fx("gemB")); hp(41, 18, fx("gemB")); hp(45, 18, fx("gemR")); hp(46, 18, fx("gemR")); }; break;
+        case "chef": rect(m, 32, 15, 49, 22); disc(m, 34, 13, 4.5); disc(m, 41, 11.5, 5); disc(m, 48, 13, 4.5); rect(m, 33, 19, 48, 19, 2); break;
+        case "party":
+          tri(m, 31, 22, 51, 22, 43, 9); for (let y = 9; y <= 22; y++) for (let x = 30; x < 52; x++) if (m[y * W + x] && (x + y) % 5 === 0) m[y * W + x] = 2;
+          post = () => { for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= 5) hp(43 + x, 8 + y, fx(x * x + y * y > 2 ? "mug3" : x + y < 0 ? "white" : "mug2")); }; break;
+        case "headband": for (let y = 21; y <= 24; y++) for (let x = 20; x < 62; x++) if (inSkull(x, y, 2.6)) m[y * W + x] = 1; o = { sh: 1, soft: true }; break;
+        case "bow": tri(m, 48, 15, 42, 10.5, 42, 19.5); tri(m, 48, 15, 54, 10.5, 54, 19.5); disc(m, 48, 15, 1.7); o = { sh: 1, soft: true }; break;
+        case "santa":
+          dome(3.2, 22); capsule(m, 47, 12, 56, 19, 3);
+          post = () => {
+            for (let y = 22; y <= 25; y++) for (let x = 20; x < 62; x++) if (inSkull(x, y, 3.6)) hp(x, y, fx(!inSkull(x - 1, y, 3.6) || !inSkull(x + 1, y, 3.6) || y === 25 ? "mug3" : y === 22 ? "white" : "mug1"));
+            for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) if (x * x + y * y <= 8) hp(58 + x, 22 + y, fx(x * x + y * y > 4 ? "mug3" : x + y > 1 ? "mug2" : "white"));
+          }; break;
+      }
+      paint(T, shift(m, hx, hy), ACC, o);
+      if (post) post();
+    }
+    if (hat === "headphones") {
+      const m = mk();
+      for (let y = 10; y <= 32; y++) for (let x = 42; x < 58; x++) { const d = Math.pow((x - 42) / 8.5, 2) + Math.pow((y - 32) / 19, 2); if (d <= 1.12 && d >= 0.74) m[y * W + x] = 1; }
+      paint(T, shift(m, hx, hy), ACC, { sh: 0, soft: true });
+      const c = mk(); disc(c, 50.5 + hx, 33 + hy, 4.2); paint(T, c, ACC, { hl: 1 });
+    }
+
+    // 6) Gesichts-Extras und Brille
+    const extra = recipe.extra || "none", fp = (x, y, c) => px(T, x + hx, y + hy, c);
+    if (extra === "freckles") for (const [x, y] of [[30, 34], [32, 33], [34, 34], [40, 34], [42, 33], [44, 34]]) { if (matOf(T[(y + hy) * W + x + hx]) === SKIN) fp(x, y, code(SKIN, 3)); }
+    if (extra === "blush") for (const [x, y] of [[30, 34], [31, 34], [42, 34], [43, 34], [44, 34]]) { if (matOf(T[(y + hy) * W + x + hx]) === SKIN) fp(x, y, fx("blush")); }
+    if (extra === "earring" && hair.ear) { fp(50, 36, fx("gold")); fp(50, 37, fx("gold")); fp(51, 37, fx("gold")); }
+    if (extra === "plaster") { for (let x = 41; x <= 44; x++) { fp(x, 33, fx("cord")); fp(x, 34, fx("mug2")); } fp(42, 33, fx("mug2")); }
+    if (recipe.glasses !== "none") {
+      const g = recipe.glasses, dark = g === "sun" || g === "patch", F = fx(dark ? "sun" : "frame"), p = fp;
+      for (const ex of g === "monocle" ? [39] : g === "patch" ? [32] : [32, 39]) {
+        const x0 = ex - 2, x1 = ex + 3, y0 = 29, y1 = 34;
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const border = x === x0 || x === x1 || y === y0 || y === y1, corner = (x === x0 || x === x1) && (y === y0 || y === y1);
+          if (g !== "square" && corner) continue;
+          if (border || dark) p(x, y, F);
+        }
+        if (g === "sun") { p(ex - 1, 30, fx("sunHi")); p(ex, 30, fx("sunHi")); p(ex - 1, 31, fx("sunHi")); }
+      }
+      if (g === "monocle") for (const [x, y] of [[42, 35], [43, 36], [43, 37], [44, 38], [44, 39]]) p(x, y, fx("gold"));
+      else if (g === "patch") { for (let i = 0; i <= 10; i++) p(36 + i, 29 - Math.round(i * 0.45), F); p(29, 29, F); }
+      else { p(36, 31, F); for (let x = 43; x <= 48; x++) p(x, 31, F); }
+    }
+
+    // 6b) Hals: Schal, Krawatte, Fliege, Ausweis
+    const neck = recipe.neck || "none", np = (x, y, c) => px(T, x, y + uy, c);
+    if (neck === "scarf") {
+      const m = mk(); rect(m, 35, 39 + uy, 47, 42 + uy); for (const [x, y] of [[35, 39], [47, 39], [35, 42], [47, 42]]) m[(y + uy) * W + x] = 0;
+      rect(m, 43, 43 + uy, 46, 50 + uy); for (let x = 36; x <= 46; x += 3) m[(41 + uy) * W + x] = 2;
+      paint(T, m, ACC, { sh: 1 }); np(43, 51, code(ACC, 4)); np(45, 51, code(ACC, 4));
+    } else if (neck === "tie") {
+      const m = mk(); rect(m, 40, 42 + uy, 42, 49 + uy); rect(m, 39, 46 + uy, 43, 49 + uy); rect(m, 40, 50 + uy, 42, 50 + uy); set(m, 41, 51 + uy); for (let x = 40; x <= 42; x++) m[(44 + uy) * W + x] = 2;
+      paint(T, m, ACC, { sh: 1 });
+    } else if (neck === "bowtie") {
+      const m = mk(); tri(m, 36, 40 + uy, 36, 44 + uy, 41, 42 + uy); tri(m, 46, 40 + uy, 46, 44 + uy, 41, 42 + uy); disc(m, 41, 42 + uy, 1.3);
+      paint(T, m, ACC, { sh: 1 });
+    } else if (neck === "badge") {
+      for (let i = 0; i <= 8; i++) { np(37 + Math.round(i * 0.5), 41 + i, fx("cord")); np(45 - Math.round(i * 0.5), 41 + i, fx("cord")); }
+      for (let y = 50; y <= 55; y++) for (let x = 39; x <= 43; x++) np(x, y, x === 39 || x === 43 || y === 50 || y === 55 ? fx("frame") : y === 51 ? code(ACC, 1) : fx("white"));
+      np(41, 53, fx("mug3"));
+    } else if (neck === "necklace") {
+      for (const [x, y] of [[38, 42], [39, 43], [40, 44], [41, 44], [42, 44], [43, 43], [44, 42]]) np(x, y, fx("gold")); np(41, 45, fx("gemB"));
+    }
+
+    // 7) Arme: naher Arm, dann ferner Arm mit Hand und Gegenstand
+    const arm = (sh, ang, item) => {
+      const s = [sh[0], sh[1] + uy], [el, wr, d2] = limb(s, ang[0], ang[1], UA, FA * (ang[2] ?? 1));
+      const hand = [wr[0] + d2[0] * 2.5, wr[1] + d2[1] * 2.5], hxr = Math.round(hand[0]), hyr = Math.round(hand[1]);
+      if (top === "tshirt") {
+        const sk = mk(); capsule(sk, s[0], s[1], el[0], el[1], 2.7); capsule(sk, el[0], el[1], wr[0], wr[1], 2.7); paint(T, sk, SKIN);
+        const d1 = dir(ang[0]), m = mk(); capsule(m, s[0], s[1], s[0] + d1[0] * 3.4, s[1] + d1[1] * 3.4, ARM_R + 0.2); paint(T, m, TOP, { merge: [s[0], s[1], 5.5] });
+      } else { const m = mk(); capsule(m, s[0], s[1], el[0], el[1], ARM_R); capsule(m, el[0], el[1], wr[0], wr[1], ARM_R); paint(T, m, TOP, { stripe, merge: [s[0], s[1], 5.5] }); }
+      const it0 = item && recipe.item !== "none" ? ITEMS[recipe.item] : null;
+      if (!(it0 && it0.hideHand && P.itemT === 0 && !P.lowArm)) stamp(T, REF_HAND, hxr - 4, hyr - 3);
+      if (it0) {
+        const it = ITEMS[recipe.item], off = lerp(it.hold, it.mouth, P.itemT), ox = hxr + Math.round(off[0]), oy = hyr + Math.round(off[1]);
+        stamp(T, it.grid, ox, oy, { key: it.key });
+        if (info) info.item = { x: ox, y: oy, w: it.grid[0].length, h: it.grid.length, atMouth: P.itemT === 1 };
+      }
+    };
+    arm(SH_N, P.near, false);
+    arm(SH_F, P.far, true);
+    if (info) { info.mouth = [36 + hx, 36 + hy]; info.puff = P.puff; }
+    return T;
+  }
+
+  // ---------- Ausgabe ----------
+  function palette(recipe) { const c = recipe.colors || {}; return MATS.map(m => ramp(c[m] || DEFAULT.colors[m])); }
+  const FXRGB = FXN.map(n => hexRgb(FX[n]));
+  function renderFrame(recipe, anim, i, opts) {
+    opts = opts || {};
+    const T = drawFrame(recipe, anim, i, opts.info || null), pal = palette(recipe), data = new Uint8ClampedArray(W * W * 4);
+    for (let p = 0; p < W * W; p++) {
+      const c = T[p]; if (!c) continue;
+      const rgb = c >= 64 ? FXRGB[c - 64] : pal[(c - 1) >> 3][(c - 1) & 7];
+      data[p * 4] = rgb[0]; data[p * 4 + 1] = rgb[1]; data[p * 4 + 2] = rgb[2]; data[p * 4 + 3] = 255;
+    }
+    if (opts.sticker !== false) {
+      const add = [];
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+        if (T[y * W + x]) continue; let hit = false;
+        for (let dy = -1; dy <= 1 && !hit; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && inb(x + dx, y + dy) && T[(y + dy) * W + x + dx]) { hit = true; break; }
+        if (hit) add.push(y * W + x);
+      }
+      for (const p of add) { data[p * 4] = data[p * 4 + 1] = data[p * 4 + 2] = 255; data[p * 4 + 3] = 255; }
+    }
+    return data;
+  }
+
+  const DEFAULT = { name: "Ben", hair: "messy", beard: "none", glasses: "none", hat: "none", neck: "none", extra: "none", top: "sweater", pants: "long", item: "coffee",
+    colors: { skin: "#fccc8c", hair: "#663d31", top: "#3c74a4", pants: "#62a6ba", shoes: "#335a86", accent: "#e9b949" } };
+  const SWATCHES = {
+    skin: ["#ffe2c6", "#fccc8c", "#eeb07a", "#d4915f", "#b0714a", "#84523a", "#5e3a2a"],
+    hair: ["#663d31", "#2e2a33", "#8a5a3a", "#c98a4a", "#ecc66a", "#f4ead2", "#b9482e", "#e8804a", "#9a9aa6", "#e87a9c", "#5a7ed8", "#4aa88a", "#8a5ac8"],
+    top: ["#3c74a4", "#c8504a", "#4c9a5c", "#e2a83a", "#8662b8", "#e07a9a", "#3aa39a", "#e8823c", "#ece6dc", "#8a8a96", "#3c3844", "#2f4a78"],
+    pants: ["#62a6ba", "#3e5a8c", "#56505e", "#2e2c36", "#c4a674", "#7a5a40", "#6a8a56", "#b8b2ac"],
+    shoes: ["#335a86", "#7a4a34", "#2e2a33", "#ece8e4", "#c8504a", "#4c9a5c", "#e2a83a"],
+    accent: ["#e9b949", "#c8504a", "#ece6dc", "#3c3844", "#4c9a5c", "#e07a9a", "#3c74a4", "#8662b8", "#e8823c"],
+  };
+  const api = { SIZE, GROUND, MATS, ANIMS, HAIRSTYLES, HATS, NECK, EXTRAS, BEARDS, GLASSES, TOPS, PANTS_STYLES, ITEMS, SWATCHES, DEFAULT, renderFrame, ramp };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Rig = api;
+})(this);

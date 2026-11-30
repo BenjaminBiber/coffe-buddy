@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Buddy – Fragenkatalog</title>
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #2b2118; --muted: #7a6a5c;
+    --line: #e8dfd3; --accent: #8b5a2b; --accent-soft: #f3e6d6; --rec: #2f7d4f; --rec-soft: #e3f3e9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1714; --card: #24201c; --ink: #f1e9df; --muted: #a8998b;
+      --line: #3a332c; --accent: #d39a5f; --accent-soft: #3a2c20; --rec: #6fcf97; --rec-soft: #1f3328;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 14px 24px; }
+  .head-row { max-width: 920px; margin: 0 auto; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  .progress { flex-basis: 100%; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .count { color: var(--muted); font-size: 13px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+           padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { max-width: 920px; margin: 0 auto; padding: 16px 24px 80px; }
+  .intro { color: var(--muted); margin: 8px 0 24px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 24px; }
+  nav a { font-size: 13px; color: var(--accent); text-decoration: none; padding: 3px 10px;
+          border: 1px solid var(--line); border-radius: 12px; }
+  h2 { font-size: 17px; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--accent-soft); }
+  .q { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; }
+  .q.answered { border-left: 4px solid var(--accent); }
+  .q-title { font-weight: 600; margin-bottom: 4px; }
+  .q-title .id { color: var(--muted); font-weight: 400; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .why { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .opts { display: flex; flex-direction: column; gap: 4px; }
+  .opts label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .opts label:hover { background: var(--accent-soft); }
+  .opts input { margin-top: 4px; accent-color: var(--accent); }
+  .badge { font-size: 11px; font-weight: 600; color: var(--rec); background: var(--rec-soft);
+           padding: 1px 7px; border-radius: 10px; margin-left: 6px; white-space: nowrap; }
+  .recwhy { font-size: 13px; color: var(--rec); margin: 6px 0 0 8px; }
+  textarea { width: 100%; margin-top: 10px; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg);
+             border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 34px; resize: vertical; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 8px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-row">
+    <h1>☕ Coffee Buddy – Fragenkatalog</h1>
+    <span class="count" id="count"></span>
+    <button id="btnRec" title="Für alle unbeantworteten Fragen die Empfehlung auswählen">Empfehlungen übernehmen</button>
+    <button id="btnReset">Zurücksetzen</button>
+    <button class="primary" id="btnCopy">Antworten kopieren</button>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+</header>
+<main>
+  <p class="intro">
+    Jede Frage hat eine <span class="badge">Empfehlung</span> mit kurzer Begründung. Wähle eine Option und/oder schreib eine Notiz
+    (Notizen überstimmen die Auswahl). Antworten werden lokal im Browser gespeichert. Am Ende auf
+    <b>„Antworten kopieren"</b> klicken und das Ergebnis in den Chat einfügen. Danach hake ich bei Unklarheiten nach und schreibe den Plan.
+  </p>
+  <nav id="nav"></nav>
+  <div id="catalog"></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const SECTIONS = [
+ { id: "A", title: "Rahmen & Nutzer", qs: [
+  { q: "Für wen ist die App gedacht?", why: "Entscheidet, ob IT, Datenschutz und Betriebsrat mitreden müssen.",
+    opts: ["Privates Spaßprojekt für mein Team, inoffiziell", "Offiziell für die Firma (mit IT-Freigabe)", "Erst inoffiziell, später offiziell"],
+    rec: 2, recWhy: "Schnell starten, aber Architektur so wählen, dass eine spätere Freigabe nicht an Grundsatzfragen scheitert." },
+  { q: "Wie viele Personen werden die App gleichzeitig nutzen?", why: "Bestimmt Hosting, UI für die Empfängerauswahl und ob Gruppen nötig sind.",
+    opts: ["Bis 10", "10–50", "50–200", "Mehr als 200"], rec: 0, recWhy: "Typische Kaffeerunde; alles darüber braucht Gruppen/Teams." },
+  { q: "Wo arbeiten die Nutzer?", why: "Ein Kaffee-Ping an jemanden im Homeoffice ist sinnlos.",
+    opts: ["Alle am selben Standort", "Mehrere Standorte", "Gemischt Büro + Homeoffice"], rec: 2,
+    recWhy: "Dann braucht es einen Status „Heute im Büro“ bzw. Standortfilter." },
+  { q: "Wie wird bei Homeoffice/anderen Standorten verfahren?", why: "Nur relevant, wenn nicht alle immer am selben Ort sitzen.",
+    opts: ["Manueller Schalter „Heute im Büro“", "Automatisch über Netzwerk (Firmen-WLAN/IP-Bereich)", "Standort-Auswahl (Büro A/B/Homeoffice)", "Egal, alle bekommen alles"],
+    rec: 1, recWhy: "Automatik mit manuellem Override – niemand vergisst den Schalter." },
+  { q: "Welche Betriebssysteme müssen unterstützt werden?", why: "Bestimmt das UI-Framework.",
+    opts: ["Nur Windows", "Windows + macOS", "Windows + macOS + Linux"], rec: 0,
+    recWhy: "Tray, transparente Overlays und Mikrofon-Erkennung sind unter Windows am einfachsten." },
+ ]},
+ { id: "B", title: "Infrastruktur & Identität", qs: [
+  { q: "Wo soll der Server laufen?", why: "Clients brauchen einen gemeinsamen Treffpunkt für Nachrichten.",
+    opts: ["Interne VM / Server im Firmennetz", "Docker auf vorhandenem Host", "Azure App Service (Cloud)", "Kein Server – Peer-to-Peer im LAN"],
+    rec: 1, recWhy: "Ein Container ist schnell deployt und überall lauffähig; P2P scheitert an VPN/Subnetzen." },
+  { q: "Muss der Server aus dem Homeoffice/VPN erreichbar sein?", why: "Beeinflusst Hosting und Firewall-Freigaben.",
+    opts: ["Ja", "Nein, nur im Büro-Netz", "Weiß ich noch nicht"], rec: 0, recWhy: "Sonst sieht man Kollegen nicht, die per VPN vor Ort sind." },
+  { q: "Wie identifizieren sich Nutzer?", why: "Wer bin ich, wer sind die anderen – und wie fälschungssicher muss das sein?",
+    opts: ["Windows-Benutzername automatisch", "Microsoft/Entra-ID-Login", "Selbst gewählter Anzeigename"], rec: 0,
+    recWhy: "Null Reibung; Anzeigename + Avatar sind ohnehin frei wählbar. Entra-ID nachrüstbar." },
+  { q: "Muss etwas dauerhaft gespeichert werden?", why: "In-Memory ist am einfachsten, verliert aber alles beim Neustart.",
+    opts: ["Nichts – nur Laufzeit (in-memory)", "Avatare + Profile (SQLite/Datei)", "Zusätzlich Statistik/Historie (wer trinkt wie viel Kaffee)"],
+    rec: 1, recWhy: "Avatare sollten zentral liegen, damit jeder Client sie anzeigen kann." },
+ ]},
+ { id: "C", title: "Anfragen", qs: [
+  { q: "Welche Anfragetypen gibt es?", why: "Fix verdrahtet oder konfigurierbar?", multi: true,
+    opts: ["Kaffee", "Wasser", "Zigarette", "Tee", "Mittagessen", "Frei konfigurierbar (Name + Icon)"], rec: [0,1,2],
+    recWhy: "Die drei aus der Idee; Datenmodell trotzdem als Liste, damit Erweiterungen trivial sind." },
+  { q: "An wen geht eine Anfrage?", why: "Kernfrage der Bedienung im Tray-Menü.",
+    opts: ["Immer an alle", "An alle oder einzelne Personen wählbar", "Zusätzlich Gruppen/Favoriten"], rec: 1,
+    recWhy: "Deckt 95 % ab, Gruppen erst bei vielen Nutzern." },
+  { q: "Soll ein Treffpunkt mitgeschickt werden?", why: "Wo trifft man sich eigentlich?",
+    opts: ["Nein", "Fester Ort pro Typ (z. B. Raucherbereich, Küche)", "Freitext beim Senden"], rec: 1,
+    recWhy: "Kein Tippen nötig, Ort steht trotzdem in der Animation." },
+  { q: "Wie lange ist eine Anfrage gültig?", why: "Ein Kaffee-Ping von vor 20 Minuten ist wertlos.",
+    opts: ["2 Minuten", "5 Minuten", "10 Minuten", "Bis der Absender sie schließt"], rec: 1, recWhy: "Genug Zeit zum Reagieren, kurz genug um aktuell zu sein." },
+  { q: "Was passiert, wenn jemand annimmt?", why: "Gruppen-Kaffee oder 1:1?",
+    opts: ["Nur der Absender wird informiert", "Alle Empfänger sehen, wer schon zugesagt hat", "Anfrage schließt bei der ersten Zusage"], rec: 1,
+    recWhy: "Sozialer Effekt: „Lisa und Tom kommen auch“ erhöht die Zusagequote." },
+  { q: "Wie funktioniert „Ablehnen mit anderer Zeit“?", why: "Der spannendste Button – Semantik muss klar sein.",
+    opts: ["Feste Buttons: in 5 / 10 / 15 Minuten", "Freie Uhrzeit eingeben", "Feste Buttons + freie Uhrzeit"], rec: 0,
+    recWhy: "Ein Klick statt Tippen; passt zum schnellen Overlay." },
+  { q: "Was passiert nach einem „Später“-Gegenvorschlag?", why: "Wer muss danach noch etwas tun?",
+    opts: ["Absender bekommt Info, muss selbst neu anfragen", "Absender kann den Vorschlag mit einem Klick annehmen", "Automatisch: zur neuen Zeit erscheint die Anfrage bei beiden erneut"],
+    rec: 1, recWhy: "Absender behält Kontrolle; bei Annahme Erinnerung für beide zur vereinbarten Zeit." },
+  { q: "Wie sieht der Absender die Antworten?", why: "Feedback-Kanal für den Anfragenden.",
+    opts: ["Windows-Toast-Benachrichtigung", "Kleines Panel am Tray mit Live-Liste", "Avatare der Antwortenden erscheinen (Daumen hoch / Kopfschütteln)"], rec: 2,
+    recWhy: "Passt zum Charme der App; Panel als Fallback beim Klick aufs Tray-Icon." },
+  { q: "Soll es einen Spam-Schutz geben?", why: "Jemand wird es testen.",
+    opts: ["Nein", "Cooldown pro Absender (z. B. 1 Anfrage / 5 Min.)", "Empfänger kann Personen stummschalten", "Beides"], rec: 3,
+    recWhy: "Billig umzusetzen und erspart Ärger." },
+ ]},
+ { id: "D", title: "Overlay & Animation", qs: [
+  { q: "Wo erscheint der Avatar auf dem Bildschirm?", why: "Sichtbar, aber nicht störend.",
+    opts: ["Läuft unten von rechts herein und bleibt in der Ecke stehen", "Unten über der Taskleiste mittig", "Fällt/fliegt von oben herein", "Konfigurierbar"], rec: 0,
+    recWhy: "Klassisch „Desktop-Pet“, verdeckt am wenigsten." },
+  { q: "Was gilt bei mehreren Monitoren?", why: "Viele haben 2–3 Bildschirme.",
+    opts: ["Primärer Monitor", "Monitor, auf dem die Maus ist", "Monitor mit dem aktiven Fenster"], rec: 1, recWhy: "Da schaut man gerade hin." },
+  { q: "Soll ein Sound abgespielt werden?", why: "Ohne Ton wird es leicht übersehen, mit Ton nervt es eventuell.",
+    opts: ["Nein", "Ja, kurzer 8-Bit-Sound", "Ja, abschaltbar in den Einstellungen"], rec: 2, recWhy: "Default an, aber jeder entscheidet." },
+  { q: "Was passiert ohne Reaktion?", why: "Man ist vielleicht gerade nicht am Platz.",
+    opts: ["Bleibt bis zum Ablauf der Anfrage", "Verschwindet nach 30 s, Anfrage bleibt im Tray-Menü offen", "Verschwindet und zählt als Ablehnung"], rec: 1,
+    recWhy: "Nicht aufdringlich, aber man kann nachträglich noch zusagen." },
+  { q: "Darf das Overlay den Fokus stehlen?", why: "Mitten im Tippen ins Overlay zu tippen ist ärgerlich.",
+    opts: ["Nein, nie (nur per Maus bedienbar)", "Ja, mit Tastenkürzeln (Enter = Annehmen)"], rec: 0, recWhy: "Sicherer; ein globaler Hotkey kann später dazu." },
+ ]},
+ { id: "E", title: "Avatar", qs: [
+  { q: "Wie entsteht der Avatar?", why: "Der aufwändigste kreative Teil.",
+    opts: ["Baukasten-Editor (Frisur, Haut, Brille, Kleidung …)", "Foto hochladen → automatisch verpixelt", "Beides", "Jeder lädt fertige Pixel-Art hoch"], rec: 0,
+    recWhy: "Animierbar, einheitlicher Stil, keine Fotos/Biometrie auf dem Server." },
+  { q: "Welche Pixel-Auflösung?", why: "Mehr Pixel = mehr Wiedererkennung, aber viel mehr Zeichenarbeit.",
+    opts: ["16×16", "32×32", "48×48", "64×64"], rec: 1, recWhy: "Guter Kompromiss; hochskaliert mit Faktor 3–4 gut sichtbar." },
+  { q: "Woher kommen die Sprites?", why: "Ohne Grafik keine App.",
+    opts: ["Zeichne ich selbst (Aseprite o. ä.)", "Fertiges Asset-Pack (Lizenz prüfen)", "KI-generiert + nachbearbeitet", "Claude erzeugt einfache Platzhalter-Sprites per Code"], rec: 3,
+    recWhy: "Für MVP prozedurale Platzhalter; echte Grafik parallel austauschbar." },
+  { q: "Welche Animationen werden gebraucht?", why: "Jede Animation = Frames pro Baukasten-Teil.", multi: true,
+    opts: ["Hereinlaufen", "Idle/Warten", "Winken", "Trinken/Rauchen je Typ", "Freuen (bei Zusage)", "Enttäuscht (bei Ablehnung)", "Weglaufen"], rec: [0,1,2,6],
+    recWhy: "Minimum für ein lebendiges Overlay; Reaktionen später." },
+ ]},
+ { id: "F", title: "Meeting-Erkennung & Status", qs: [
+  { q: "Darfst du in eurem Tenant eine Entra-ID-App registrieren (Graph Presence.Read)?", why: "Davon hängt die Teams-Integration ab.",
+    opts: ["Ja, kann ich selbst", "Ja, über die IT (dauert)", "Nein / unklar"], rec: 2,
+    recWhy: "Erstmal ohne planen – lokale Erkennung reicht für 90 %." },
+  { q: "Welche Signale sollen „beschäftigt“ auslösen?", why: "Kombination erhöht die Trefferquote.", multi: true,
+    opts: ["Mikrofon in Benutzung (beliebige App)", "Präsentations-/Vollbildmodus", "Windows „Nicht stören“", "Teams-Status via Graph", "Outlook-Kalender: aktueller Termin", "Kamera in Benutzung"], rec: [0,1,2,5],
+    recWhy: "Alles lokal, ohne Admin-Rechte oder IT-Freigabe." },
+  { q: "Was passiert mit Anfragen während man beschäftigt ist?", why: "Verwerfen oder nachholen?",
+    opts: ["Verwerfen", "Puffern und nach dem Meeting zeigen, falls noch gültig", "Nur still im Tray-Menü anzeigen"], rec: 1,
+    recWhy: "Abgelaufene fallen dank Gültigkeitsdauer automatisch weg." },
+  { q: "Sieht der Absender, dass jemand beschäftigt ist?", why: "Transparenz vs. Datenschutz.",
+    opts: ["Ja, „im Meeting“", "Nur neutral „gerade nicht verfügbar“", "Nein, gar nichts"], rec: 1,
+    recWhy: "Hilft dem Absender, verrät aber nicht, was man tut." },
+  { q: "Welche manuellen Status soll es geben?", why: "Automatik irrt sich manchmal.", multi: true,
+    opts: ["Nicht stören (für X Minuten)", "Heute nicht im Büro", "Pausiert bis morgen", "Nur bestimmte Typen empfangen (z. B. keine Zigarette)"], rec: [0,1,3],
+    recWhy: "Nichtraucher wollen keine Zigaretten-Pings." },
+ ]},
+ { id: "G", title: "Technik & Betrieb", qs: [
+  { q: "Welches UI-Framework für den Client?", why: "Bestimmt Tray, Overlay und Plattformen.",
+    opts: ["WPF", "WinUI 3", "Avalonia (plattformübergreifend)"], rec: 0,
+    recWhy: "Transparente, randlose Topmost-Fenster sind in WPF am ausgereiftesten." },
+  { q: "Welche .NET-Version?", why: "Support-Zeitraum.",
+    opts: [".NET 10 (LTS)", ".NET 8 (LTS, endet Nov. 2026)"], rec: 0, recWhy: "Aktuelle LTS-Version." },
+  { q: "Wie wird der Client verteilt und aktualisiert?", why: "Ohne Auto-Update laufen schnell alte Versionen herum.",
+    opts: ["Zip zum Entpacken", "Installer mit Auto-Update (Velopack)", "Firmen-Softwareverteilung (Intune/MSI)"], rec: 1,
+    recWhy: "Kein Admin nötig, Updates kommen automatisch." },
+  { q: "Soll die App mit Windows starten?", why: "Sonst ist nach einem Neustart niemand mehr online.",
+    opts: ["Ja, immer", "Ja, abschaltbar in den Einstellungen", "Nein"], rec: 1, recWhy: "Standardverhalten für Tray-Apps." },
+  { q: "UI-Sprache?", why: "Lokalisierung kostet etwas mehr Aufwand.",
+    opts: ["Nur Deutsch", "Nur Englisch", "Deutsch + Englisch"], rec: 0, recWhy: "Einfach halten; Texte trotzdem in Ressourcen-Dateien." },
+  { q: "Wo liegt der Code?", why: "Das Verzeichnis ist noch kein Git-Repo.",
+    opts: ["Neues Git-Repo, nur lokal", "Azure DevOps (tfs.4sellers.de)", "GitHub (privat)"], rec: 0, recWhy: "Remote kann jederzeit nachgezogen werden." },
+ ]},
+ { id: "H", title: "Umfang & Vorgehen", qs: [
+  { q: "Was muss in Version 1 (MVP) enthalten sein?", why: "Der wichtigste Schnitt im ganzen Plan.", multi: true,
+    opts: ["Server + Online-Liste", "Anfrage senden (Tray-Menü)", "Overlay mit Animation + 3 Buttons", "Antworten beim Absender", "Meeting-Erkennung (lokal)", "Avatar-Baukasten", "Auto-Update/Installer", "Graph/Teams-Integration"],
+    rec: [0,1,2,3,4], recWhy: "Kernnutzen inkl. „im Meeting nicht stören“; Avatare zunächst mit Platzhaltern." },
+  { q: "Wie willst du testen, bevor Kollegen mitmachen?", why: "Man ist anfangs allein.",
+    opts: ["Mehrere Client-Instanzen lokal mit verschiedenen Fake-Usern", "Mit 1–2 Kollegen als Pilot", "Beides"], rec: 2,
+    recWhy: "Debug-Schalter für Fake-User ist billig und spart viel Zeit." },
+  { q: "Wie viel Zeit willst du investieren?", why: "Bestimmt, wie viel „Charme“ (Animationen, Sounds) in v1 passt.",
+    opts: ["Ein Wochenende", "Ein paar Abende über 2–3 Wochen", "Längerfristiges Projekt"], rec: 1, recWhy: "Realistisch für MVP + ordentliche Pixel-Art." },
+ ]},
+];
+
+const KEY = "coffeebuddy-fragenkatalog-v1";
+let state = JSON.parse(localStorage.getItem(KEY) || "{}");
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); refresh(); };
+const all = [];
+SECTIONS.forEach(s => s.qs.forEach((q, i) => { q.id = s.id + (i + 1); q.section = s; all.push(q); }));
+
+function isRec(q, i) { return Array.isArray(q.rec) ? q.rec.includes(i) : q.rec === i; }
+function answered(q) { const a = state[q.id] || {}; return (a.sel && a.sel.length) || (a.note && a.note.trim()); }
+
+function render() {
+  const nav = document.getElementById("nav"), cat = document.getElementById("catalog");
+  SECTIONS.forEach(s => {
+    nav.insertAdjacentHTML("beforeend", `<a href="#sec-${s.id}">${s.id} · ${s.title}</a>`);
+    const sec = document.createElement("section");
+    sec.id = "sec-" + s.id;
+    sec.innerHTML = `<h2>${s.id} · ${s.title}</h2>`;
+    s.qs.forEach(q => {
+      const type = q.multi ? "checkbox" : "radio";
+      const div = document.createElement("div");
+      div.className = "q"; div.id = "q-" + q.id;
+      div.innerHTML = `
+        <div class="q-title"><span class="id">${q.id}</span>${q.q}${q.multi ? ' <span class="count">(Mehrfachauswahl)</span>' : ""}</div>
+        <div class="why">${q.why}</div>
+        <div class="opts">${q.opts.map((o, i) => `
+          <label><input type="${type}" name="${q.id}" value="${i}">
+          <span>${o}${isRec(q, i) ? '<span class="badge">Empfehlung</span>' : ""}</span></label>`).join("")}
+        </div>
+        <div class="recwhy">💡 ${q.recWhy}</div>
+        <textarea placeholder="Notiz / eigene Antwort (optional)" rows="1"></textarea>`;
+      div.querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
+        const sel = [...div.querySelectorAll("input:checked")].map(x => +x.value);
+        state[q.id] = { ...(state[q.id] || {}), sel }; save();
+      }));
+      div.querySelector("textarea").addEventListener("input", e => {
+        state[q.id] = { ...(state[q.id] || {}), note: e.target.value }; save();
+      });
+      sec.appendChild(div);
+    });
+    cat.appendChild(sec);
+  });
+}
+
+function applyState() {
+  all.forEach(q => {
+    const a = state[q.id] || {}, div = document.getElementById("q-" + q.id);
+    div.querySelectorAll("input").forEach(inp => inp.checked = (a.sel || []).includes(+inp.value));
+    div.querySelector("textarea").value = a.note || "";
+  });
+  refresh();
+}
+
+function refresh() {
+  const n = all.filter(answered).length;
+  all.forEach(q => document.getElementById("q-" + q.id).classList.toggle("answered", !!answered(q)));
+  document.getElementById("count").textContent = `${n} / ${all.length} beantwortet`;
+  document.getElementById("bar").style.width = (100 * n / all.length) + "%";
+}
+
+function toMarkdown() {
+  let md = "# Coffee Buddy – Antworten Fragenkatalog\n";
+  SECTIONS.forEach(s => {
+    md += `\n## ${s.id} · ${s.title}\n`;
+    s.qs.forEach(q => {
+      const a = state[q.id] || {};
+      const sel = (a.sel || []).map(i => q.opts[i] + (isRec(q, i) ? " ✓Empf." : ""));
+      md += `- **${q.id} ${q.q}** → ${sel.length ? sel.join("; ") : "_offen_"}`;
+      if (a.note && a.note.trim()) md += `\n  - Notiz: ${a.note.trim().replace(/\n/g, " ")}`;
+      md += "\n";
+    });
+  });
+  return md;
+}
+
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1800); }
+
+document.getElementById("btnCopy").onclick = async () => {
+  const md = toMarkdown();
+  try { await navigator.clipboard.writeText(md); toast("In die Zwischenablage kopiert – jetzt im Chat einfügen"); }
+  catch { const w = window.open("", "_blank"); w.document.write("<pre>" + md.replace(/</g, "&lt;") + "</pre>"); }
+};
+document.getElementById("btnRec").onclick = () => {
+  all.forEach(q => { if (!answered(q)) state[q.id] = { sel: Array.isArray(q.rec) ? [...q.rec] : [q.rec] }; });
+  save(); applyState(); toast("Empfehlungen für offene Fragen gesetzt");
+};
+document.getElementById("btnReset").onclick = () => {
+  if (confirm("Alle Antworten löschen?")) { state = {}; save(); applyState(); }
+};
+
+render(); applyState();
+</script>
+</body>
+</html>

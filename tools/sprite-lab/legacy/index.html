@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Coffee Buddy – Sprite-Lab</title>
+<style>
+  :root { --bg:#f3eee6; --card:#fffdf9; --ink:#2b2118; --muted:#7a6a5c; --line:#e3d8ca; --accent:#8b5a2b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI",system-ui,sans-serif; }
+  header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; align-items:baseline; gap:12px; }
+  h1 { font-size:18px; margin:0; } header span { color:var(--muted); }
+  main { display:grid; grid-template-columns: 260px 1fr; gap:20px; padding:20px 24px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .panel h2 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 10px; }
+  label { display:block; margin:8px 0 3px; font-weight:600; font-size:13px; }
+  select { width:100%; padding:5px; font:inherit; }
+  .chk { display:flex; gap:6px; align-items:center; font-weight:400; margin:6px 0; }
+  .swatches { display:flex; flex-wrap:wrap; gap:4px; }
+  .sw { width:22px; height:22px; border-radius:5px; border:2px solid transparent; cursor:pointer; }
+  .sw.on { border-color: var(--ink); }
+  canvas { image-rendering: pixelated; image-rendering: crisp-edges; display:block; }
+  .stage { position:relative; height:260px; border-radius:10px; overflow:hidden;
+           background: linear-gradient(135deg,#5b6b8c,#8aa0c4); }
+  .stage.light { background: linear-gradient(135deg,#f6f2ea,#dfe8f2); }
+  .stage canvas { position:absolute; }
+  .row { display:flex; gap:20px; flex-wrap:wrap; align-items:flex-start; }
+  .cmp { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  .cmp .box { background: repeating-conic-gradient(#e8e2d8 0 25%, #f7f3ec 0 50%) 0 0/16px 16px; border-radius:8px; padding:10px; min-height:180px; }
+  .cmp img { image-rendering: pixelated; max-width:100%; }
+  .muted { color:var(--muted); font-size:13px; }
+  button { font:inherit; padding:5px 10px; border-radius:6px; border:1px solid var(--line); background:var(--card); cursor:pointer; }
+  .sheet { background: repeating-conic-gradient(#e8e2d8 0 25%, #f7f3ec 0 50%) 0 0/12px 12px; border-radius:8px; padding:8px; display:inline-block; }
+</style>
+</head>
+<body>
+<header><h1>☕ Sprite-Lab</h1><span>Claudes Avatar-Generator · 72×72 · Vorschau in 2× (144 px) wie in der App</span></header>
+<main>
+  <aside class="panel">
+    <h2>Avatar</h2>
+    <label>Animation</label>
+    <select id="anim"></select>
+    <label>Frisur</label>
+    <select id="hair"></select>
+    <label class="chk"><input type="checkbox" id="item" checked> Tasse</label>
+    <label>Haut</label><div class="swatches" id="sw-skin"></div>
+    <label>Haare</label><div class="swatches" id="sw-hair"></div>
+    <label>Oberteil</label><div class="swatches" id="sw-top"></div>
+    <label>Hose</label><div class="swatches" id="sw-pants"></div>
+    <label>Schuhe</label><div class="swatches" id="sw-shoes"></div>
+    <h2 style="margin-top:16px">Darstellung</h2>
+    <label class="chk"><input type="checkbox" id="outline" checked> Weißer Sticker-Rand</label>
+    
+    <label class="chk"><input type="checkbox" id="juice" checked> Juice (Schatten, Dampf, Blinzeln)</label>
+    <label class="chk"><input type="checkbox" id="lightbg"> Heller Hintergrund</label>
+    <label class="chk"><input type="checkbox" id="pause"> Pause</label>
+  </aside>
+  <section style="display:flex; flex-direction:column; gap:20px;">
+    <div class="panel">
+      <h2>Vorschau (Original 2× · Zoom 6×)</h2>
+      <div class="row">
+        <div class="stage" id="stage" style="width:420px"><canvas id="live"></canvas></div>
+        <div class="sheet"><canvas id="zoom" width="432" height="432"></canvas></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Spritesheet der aktuellen Animation</h2>
+      <div class="sheet"><canvas id="sheet"></canvas></div>
+    </div>
+    <div class="panel">
+      <h2>Vergleich ChatGPT vs. Claude</h2>
+      <p class="muted">ChatGPT-Bild auswählen (Rohbild oder gesnappt aus <code>art/chatgpt/</code>). Links Claude, rechts ChatGPT – jeweils ohne Glättung.</p>
+      <input type="file" id="gptfile" accept="image/*">
+      <div class="cmp" style="margin-top:10px">
+        <div class="box"><b>Claude</b><canvas id="cmpClaude"></canvas></div>
+        <div class="box"><b>ChatGPT</b><br><img id="cmpGpt" alt=""></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="parts.js"></script>
+<script src="sprites.js"></script>
+<script>
+const S = Sprites, N = S.SIZE;
+const st = { anim: "idle", hair: "messy", beard: false, glasses: false, item: true,
+             colors: { skin: 0, hair: 0, top: 0, pants: 0, shoes: 0 } };
+const $ = id => document.getElementById(id);
+
+Object.keys(S.ANIMS).forEach(a => $("anim").add(new Option(a, a)));
+S.HAIRSTYLES.forEach(h => $("hair").add(new Option(h, h)));
+for (const ramp of ["skin", "hair", "top", "pants", "shoes"]) {
+  S.PRESETS[ramp].forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "sw" + (i === 0 ? " on" : "");
+    d.style.background = `linear-gradient(135deg, ${p[0]} 0 50%, ${p[Math.min(2, p.length - 1)]} 50%)`;
+    d.onclick = () => { st.colors[ramp] = i; [...d.parentNode.children].forEach(c => c.classList.remove("on")); d.classList.add("on"); redraw(); };
+    $("sw-" + ramp).appendChild(d);
+  });
+}
+["anim", "hair"].forEach(id => $(id).onchange = e => { st[id] = e.target.value; frame = 0; redraw(); });
+["item"].forEach(id => $(id).onchange = e => { st[id] = e.target.checked; redraw(); });
+["outline", "juice", "pause"].forEach(id => $(id).onchange = redraw);
+$("lightbg").onchange = e => $("stage").classList.toggle("light", e.target.checked);
+
+function recipe(extra = {}) {
+  return { hair: st.hair, beard: st.beard, glasses: st.glasses, item: st.item ? "coffee" : "none", colors: st.colors, ...extra };
+}
+function frameImage(i, extra) {
+  const data = S.renderFrame(recipe(extra), st.anim, i, { outline: $("outline").checked });
+  const c = document.createElement("canvas"); c.width = c.height = N;
+  c.getContext("2d").putImageData(new ImageData(data, N, N), 0, 0);
+  return c;
+}
+
+const live = $("live"), lctx = live.getContext("2d");
+const SCALE = 2;
+live.width = 420; live.height = 260;
+let frame = 0, last = 0, blinkUntil = 0, t0 = performance.now();
+
+function drawLive(now) {
+  const A = S.ANIMS[st.anim];
+  const juice = $("juice").checked;
+  if (!$("pause").checked && now - last > 1000 / A.fps) { frame = (frame + 1) % A.frames.length; last = now; }
+  if (juice && st.anim === "idle" && now > blinkUntil + 2500 && Math.random() < 0.01) blinkUntil = now + 140;
+  const blink = juice && now < blinkUntil;
+  lctx.clearRect(0, 0, live.width, live.height);
+  lctx.imageSmoothingEnabled = false;
+  const ox = 210 - N * SCALE / 2, oy = 240 - N * SCALE;
+  // Schatten
+  if (juice) {
+    lctx.fillStyle = "rgba(40,25,30,.22)";
+    lctx.beginPath(); lctx.ellipse(ox + 36 * SCALE, oy + 69.5 * SCALE, 13 * SCALE, 2.5 * SCALE, 0, 0, Math.PI * 2); lctx.fill();
+  }
+  const img = frameImage(frame, { forceBlink: blink });
+  lctx.drawImage(img, ox, oy, N * SCALE, N * SCALE);
+  // Dampf (Laufzeit-Partikel, auf Pixelraster)
+  const f = S.frameDef(st.anim, frame), anchor = f.pose === "ben-hold" ? S.mugAnchor(st.anim, frame) : null;
+  if (juice && st.item && anchor) {
+    const tt = (now - t0) / 1000;
+    for (let k = 0; k < 6; k++) {
+      const ph = (tt * 0.7 + k / 6) % 1;
+      const sx = anchor[0] + 2 + Math.round(Math.sin(ph * 7 + (k % 2) * 3) * 1.5) + (k % 2) * 3, sy = anchor[1] - 1 - Math.round(ph * 9);
+      lctx.globalAlpha = 0.85 * (1 - ph);
+      lctx.fillStyle = "#ffffff"; lctx.fillRect(ox + sx * SCALE, oy + sy * SCALE, SCALE, SCALE);
+    }
+    lctx.globalAlpha = 1;
+  }
+  // Zoom
+  const z = $("zoom").getContext("2d"); z.imageSmoothingEnabled = false;
+  z.clearRect(0, 0, 432, 432); z.drawImage(img, 0, 0, 432, 432);
+  requestAnimationFrame(drawLive);
+}
+
+function redraw() {
+  const A = S.ANIMS[st.anim], sh = $("sheet"), sc = 4;
+  sh.width = A.frames.length * N * sc; sh.height = N * sc;
+  const ctx = sh.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  A.frames.forEach((_, i) => ctx.drawImage(frameImage(i), i * N * sc, 0, N * sc, N * sc));
+  const c = $("cmpClaude"); c.width = sh.width / 2; c.height = sh.height / 2;
+  const cc = c.getContext("2d"); cc.imageSmoothingEnabled = false; cc.drawImage(sh, 0, 0, c.width, c.height);
+  c.style.width = "100%";
+}
+$("gptfile").onchange = e => { const f = e.target.files[0]; if (f) $("cmpGpt").src = URL.createObjectURL(f); };
+
+redraw(); requestAnimationFrame(drawLive);
+</script>
+</body>
+</html>
