@@ -45,6 +45,25 @@ public record SendResult(SendStatus Status, Guid? RequestId, TimeSpan? Remaining
     public static SendResult Cooldown(TimeSpan remaining) => new(SendStatus.Cooldown, null, remaining);
 }
 
+/// <summary>Gefühl einer Nachricht; der Avatar des Absenders spielt die passende Animation.</summary>
+public enum Emotion { Happy, Sad, Wave }
+
+/// <summary>Kurze Nachricht an bestimmte Buddies, vom Avatar des Absenders mit einer <see cref="Emotion"/> überbracht.</summary>
+public record BuddyMessage(
+    Guid Id,
+    string FromUserId,
+    string FromDisplayName,
+    AvatarRecipe? FromAvatar,
+    Emotion Emotion,
+    string Text,
+    DateTimeOffset At)
+{
+    public const int MaxTextLength = 140;
+}
+
+/// <summary>Ergebnis einer Nachricht: wer sie nicht bekommen hat (offline, abwesend, beschäftigt). Stumm zählt als erreicht.</summary>
+public record MessageResult(IReadOnlyList<string> NotReached);
+
 public static class HubRoutes
 {
     public const string Buddy = "/hub";
@@ -65,6 +84,8 @@ public interface IBuddyHub
     Task AcceptLater(Guid requestId, string responderId);
     Task SetMuted(string buddyId, bool muted);
     Task SaveAvatar(AvatarRecipe recipe);
+    /// <summary>Nachricht an bestimmte Buddies (mindestens einer); Text darf leer sein, höchstens <see cref="BuddyMessage.MaxTextLength"/> Zeichen.</summary>
+    Task<MessageResult> SendMessage(string[] targets, Emotion emotion, string text);
 }
 
 public interface IBuddyClient
@@ -76,4 +97,5 @@ public interface IBuddyClient
     Task ReceiveResponse(Guid requestId, BuddyResponse response);
     Task LaterConfirmed(Guid requestId, DateTimeOffset at, string withId);
     Task Reminder(Guid requestId, string withId, string typeId);
+    Task ReceiveMessage(BuddyMessage message);
 }

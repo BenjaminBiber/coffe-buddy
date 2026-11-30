@@ -1,29 +1,66 @@
 using System.Windows;
-using System.Windows.Controls;
+using CoffeeBuddy.Client.Messages;
+using CoffeeBuddy.Client.Requests;
 
 namespace CoffeeBuddy.Client.Tray;
 
-/// <summary>Verbindungszustand und Liste der Buddies, die gerade online sind.</summary>
-public sealed class OnlineBuddiesMenu(BuddyConnection connection, BuddyDirectory directory) : ITrayMenuContributor
+/// <summary>
+/// Verbindungszustand und die Buddies, die gerade online sind. Je Person ein Untermenü mit allem, was man ihr
+/// schicken kann: jeder Anfragetyp, „Nachricht“ mit den Emotionen und „Stummschalten“ bzw. „Stumm aufheben“.
+/// </summary>
+public sealed class OnlineBuddiesMenu(
+    IBuddyConnection connection,
+    BuddyDirectory directory,
+    RequestTypeCatalog types,
+    OutgoingRequestStore outgoing,
+    MuteList mutes,
+    UserActions actions,
+    MessageComposer composer) : ITrayMenuContributor
 {
     public int Order => TrayMenuOrder.Buddies;
 
-    public IEnumerable<FrameworkElement> CreateItems()
+    public IEnumerable<FrameworkElement> CreateItems() => CreateNodes().Select(n => n.ToWpf());
+
+    public IReadOnlyList<MenuNode> CreateNodes()
     {
         if (connection.Status != ConnectionStatus.Connected)
-        {
-            yield return Info(connection.Status == ConnectionStatus.Connecting ? "Verbinde mit Server …" : "Keine Verbindung zum Server");
-            yield break;
-        }
+            return [MenuNode.Info(connection.Status == ConnectionStatus.Connecting ? "Verbinde mit Server …" : "Keine Verbindung zum Server")];
 
         var online = directory.Buddies
-            .Where(b => b.Online && b.UserId != connection.Me.UserId)
+            .Where(b => b.Online && !string.Equals(b.UserId, connection.Me.UserId, StringComparison.OrdinalIgnoreCase))
             .OrderBy(b => b.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        yield return Info(online.Count == 0 ? "Niemand sonst online" : $"Online ({online.Count})");
-        foreach (var buddy in online)
-            yield return new MenuItem { Header = buddy.DisplayName, ToolTip = buddy.UserId };
-    }
 
-    private static MenuItem Info(string text) => new() { Header = text, IsEnabled = false };
+        var nodes = new List<MenuNode> { MenuNode.Info(online.Count == 0 ? "Niemand sonst online" : $"Online ({online.Count})") };
+        foreach (var buddy in online)
+        {
+            var muted = mutes.IsMuted(buddy.UserId);
+            var children = types.Types
+                .Select(type => new MenuNode(type.Label)
+                {
+                    Click = () => _ = actions.RunAsync("Anfrage nicht verschickt",
+                        () => outgoing.SendAsync(type.Id, [buddy.UserId])),
+                })
+                .ToList();
+            children.Add(MenuNode.Separator);
+            children.Add(new MenuNode("Nachricht")
+            {
+                Children = MessageTexts.All
+                    .Select(e => new MenuNode(MessageTexts.Label(e)) { Click = () => composer.Compose([buddy.UserId], e) })
+                    .ToList(),
+            });
+            children.Add(MenuNode.Separator);
+            children.Add(new MenuNode(muted ? "Stumm aufheben" : "Stummschalten")
+            {
+                Click = () => _ = actions.RunAsync("Stummschalten fehlgeschlagen",
+                    () => mutes.SetMutedAsync(buddy.UserId, !muted)),
+            });
+            nodes.Add(new MenuNode(muted ? $"{buddy.DisplayName} (stumm)" : buddy.DisplayName)
+            {
+                ToolTip = buddy.UserId,
+                Children = children,
+            });
+        }
+        return nodes;
+    }
 }

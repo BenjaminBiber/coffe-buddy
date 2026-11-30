@@ -150,7 +150,7 @@
       // am Gelenk (merge) verschmilzt das Teil mit dem gleichfarbigen Nachbarn: weiche Schattenkante statt Kontur
       if (edge && o.merge && allSame && (x - o.merge[0]) ** 2 + (y - o.merge[1]) ** 2 <= o.merge[2] ** 2) tone = 2;
       else if (edge) tone = soft && allOver ? 3 : 4;
-      else if (v === 2) tone = 3;
+      else if (v === 2) tone = 3; else if (v === 3) tone = 0;
       else if (hair) {
         // große Farbflächen von hell (oben links) nach dunkel (unten rechts), in 2x2-Blöcken gebrochen wie die Strähnen der Referenz
         const u = ((x - 40.5) * 0.55 + (y - 24) * 0.83) / 15 + (hash(x >> 1, y >> 1) - 0.5) * 0.55;
@@ -217,6 +217,8 @@
   const HATS = { none: { label: "Keine" }, beanie: { label: "Mütze", clip: 25 }, pompom: { label: "Bommelmütze", clip: 25 }, cap: { label: "Cap", clip: 25 },
     tophat: { label: "Zylinder", clip: 22 }, cowboy: { label: "Cowboyhut", clip: 22 }, crown: { label: "Krone", clip: 22 }, chef: { label: "Kochmütze", clip: 22 },
     santa: { label: "Weihnachtsmütze", clip: 25 }, party: { label: "Partyhut" }, headband: { label: "Stirnband" }, bow: { label: "Schleife" }, headphones: { label: "Kopfhörer" } };
+  const PHONE_KEY = { O: code(ACC, 4), A: code(ACC, 1), H: code(ACC, 0), S: code(ACC, 2), D: code(ACC, 3) };
+  const NECK_KEY = { O: code(ACC, 4), A: code(ACC, 1), S: code(ACC, 3), w: fx("cord") };
   const NECK = { none: { label: "Nichts" }, scarf: { label: "Schal" }, tie: { label: "Krawatte" }, bowtie: { label: "Fliege" }, badge: { label: "Ausweis" }, necklace: { label: "Kette" } };
   const EXTRAS = { none: { label: "Nichts" }, freckles: { label: "Sommersprossen" }, blush: { label: "Rote Wangen" }, earring: { label: "Ohrring" }, plaster: { label: "Pflaster" } };
   const BEARDS = { none: { label: "Kein Bart" }, stubble: { label: "Stoppeln" }, mustache: { label: "Schnurrbart" }, goatee: { label: "Kinnbart" }, full: { label: "Vollbart" } };
@@ -262,7 +264,7 @@
     } },
     wave: { label: "Winken", fps: 8, n: 8, pose(i, b) { b.near = [-115, -50 + (i % 4 < 2 ? -18 : 16), 1]; b.eyes = "happy"; b.mouth = "big"; b.bob = i % 4 === 1 ? 1 : 0; } },
     happy: { label: "Freuen", fps: 10, n: 8, pose(i, b, r) {
-      b.jump = [0, 0, -3, -6, -6, -3, 0, 0][i];
+      b.jump = [0, 0, -3, -5, -5, -3, 0, 0][i];
       const cr = [12, 26, 0, 0, 0, 0, 26, 12][i]; b.legF = [cr * 0.6, cr * 1.6]; b.legN = [cr * 0.6, cr * 1.6];
       const up = [0, 0, .6, 1, 1, .6, 0, 0][i];
       b.far = lerp(r.item !== "none" ? holdOf(r) : HANG_F, [125, 35, 1], up); b.itemT = up ? 0.001 : 0; b.near = lerp(HANG_N, [-140, -25, 1], up);
@@ -312,7 +314,7 @@
 
     // 1) Haare hinten, Kapuze
     if (hair.back) paint(T, shift(hair.back, hx, hy), HAIR, { hair: true });
-    if (top === "hoodie") { const m = mk(); disc(m, 52.5, 42 + uy, 4.6); paint(T, m, TOP, { sh: 2 }); }
+    
 
     // 2) Beine und Schuhe (ferner Fuß steht 2 Pixel höher, wie in der Referenz)
     const leg = (hip, ang, near) => {
@@ -330,8 +332,19 @@
     // 3) Rumpf: Pixel aus der Referenz, Varianten ändern nur Details
     stamp(T, REF_TORSO, OX + 15, OY + 28 + uy, { stripe });
     const tp = (x, y, c) => px(T, x, y + uy, c);
-    if (top === "hoodie") { for (let x = 38; x <= 45; x++) tp(x, 51, code(TOP, 2)); for (const x of [39, 43]) for (let y = 43; y <= 47; y++) tp(x, y, fx("cord")); }
-    if (top === "shirt") { for (let y = 44; y <= 55; y++) tp(41, y, code(TOP, 2)); for (const [x, y] of [[36, 41], [37, 41], [38, 41], [37, 42], [38, 42], [44, 41], [45, 41], [44, 42]]) tp(x, y, code(TOP, 0)); }
+    if (top === "hoodie") {
+      const m = mk(); capsule(m, 35.5, 41.6 + uy, 38, 42.6 + uy, 2); capsule(m, 44.5, 42.8 + uy, 49.5, 42 + uy, 2.1);   // flacher Kapuzenwulst auf den Schultern
+      paint(T, m, TOP, { sh: 1 });
+      for (let x = 38; x <= 45; x++) tp(x, 50, code(TOP, 2));
+      for (let y = 51; y <= 55; y++) { tp(37, y, code(TOP, 2)); tp(46, y, code(TOP, 2)); }
+      for (const x of [39, 43]) { for (let y = 43; y <= 47; y++) tp(x, y, fx("cord")); tp(x, 48, fx("mug3")); }
+    }
+    if (top === "shirt") {   // Kragenspitzen, Knopfleiste, Knöpfe
+      for (let y = 44; y <= 55; y++) tp(41, y, code(TOP, 2));
+      for (const y of [46, 50, 54]) tp(41, y, code(TOP, 4));
+      for (const [x, y] of [[36, 41], [37, 41], [38, 41], [37, 42], [38, 42], [38, 43], [44, 41], [45, 41], [46, 41], [44, 42], [45, 42], [44, 43]]) tp(x, y, code(TOP, 0));
+      for (const [x, y] of [[36, 42], [37, 43], [38, 44], [39, 43], [46, 42], [45, 43], [44, 44], [43, 43]]) tp(x, y, code(TOP, 3));
+    }
     if (top === "cardigan") for (let y = 43; y <= 56; y++) for (let x = 38; x <= 43; x++) tp(x, y, code(ACC, x === 38 || x === 43 ? 2 : 1));
 
     // 4) Kopf: berechneter Schädel, darüber das Gesicht aus der Referenz
@@ -344,7 +357,7 @@
     }
     stamp(T, REF_FACE, OX + 9 + hx, OY + 16 + hy);
     const beard = recipe.beard;
-    if (beard === "stubble") { for (let y = 34; y <= 39; y++) for (let x = 30; x <= 46; x++) { const p = (y + hy) * W + x + hx; if ((x + y) % 2 === 0 && matOf(T[p]) === SKIN && toneOf(T[p]) < 3) T[p] = code(HAIR, 1); } }
+    if (beard === "stubble") { for (let y = 34; y <= 39; y++) for (let x = 30; x <= 46; x++) { const p = (y + hy) * W + x + hx; if ((x + 2 * y) % 4 === 0 && matOf(T[p]) === SKIN && toneOf(T[p]) < 3) T[p] = code(HAIR, 0); } }
     else if (beard !== "none") {
       const m = mk(), face = (x, y) => { const c = T[(y + hy) * W + x + hx]; return matOf(c) === SKIN || c === fx("mouth"); };
       if (beard === "full") for (let y = 33; y <= 40; y++) for (let x = 28; x <= 47; x++) if (face(x, y) && (y >= 37 || x >= 44 || x <= 31)) m[y * W + x] = 1;
@@ -365,15 +378,25 @@
       const p = y * W + x; if (y - hy < 27 && head[p] && matOf(T[p]) === SKIN && toneOf(T[p]) < 2 && (matOf(T[p - W]) === HAIR || matOf(T[p - 2 * W]) === HAIR)) T[p] = code(SKIN, 2);
     }
     if (hair.ear || (clipY && !hair.back && recipe.hair !== "bob" && recipe.hair !== "afro")) stamp(T, REF_EAR, OX + 28 + hx, OY + 19 + hy);
+    let hairTop = 15;
+    for (let y = 1; y < 30 + hy; y++) if ([39, 40, 41, 42, 43].some(x => T[y * W + x + hx])) { hairTop = y - hy; break; }
     if (hat !== "none" && hat !== "headphones") {
       const m = mk(), hp = (x, y, c) => px(T, x + hx, y + hy, c); let o = { hl: 2, sh: 2, soft: true }, post = null;
       const dome = (g, lim) => { for (let y = 6; y <= lim; y++) for (let x = 20; x < 62; x++) if (inSkull(x, y, g)) m[y * W + x] = 1; };
       switch (hat) {
-        case "beanie": case "pompom":
-          dome(3.2, 25); for (let y = 23; y <= 25; y++) for (let x = 20; x < 62; x++) if (m[y * W + x] && (x % 2 === 0 || y === 23)) m[y * W + x] = 2;
-          if (hat === "pompom") disc(m, 41, 11.5, 3.4); break;
-        case "cap": dome(2.6, 24); capsule(m, 21, 24, 31, 24, 1.5); break;
-        case "tophat": rect(m, 31, 8, 50, 20); capsule(m, 25, 21, 56, 21, 1.6); rect(m, 32, 17, 49, 18, 2); break;
+        case "beanie": case "pompom": {
+          // runde Strickkuppel, darunter ein gerippter Umschlag
+          for (let y = 9; y <= 21; y++) for (let x = 20; x < 62; x++) if (((x - 40.5) / 14.3) ** 2 + ((y - 23) / 12) ** 2 <= 1) m[y * W + x] = 1;
+          for (let y = 22; y <= 25; y++) for (let x = 20; x < 62; x++) if (inSkull(x, y, 3.6)) m[y * W + x] = y === 22 ? 2 : x % 2 === 0 ? 3 : 1;
+          o = { hl: 1, sh: 2, soft: true };
+          if (hat === "pompom") post = () => { const b = mk(); disc(b, 41 + hx, 8.6 + hy, 3.1); b[(8 + hy) * W + 40 + hx] = 3; b[(10 + hy) * W + 42 + hx] = 2; paint(T, b, ACC, { hl: 1, sh: 1 }); };
+          break; }
+        case "cap":
+          for (let y = 11; y <= 24; y++) for (let x = 20; x < 62; x++) if (((x - 41) / 13.6) ** 2 + ((y - 24.5) / 11.6) ** 2 <= 1) m[y * W + x] = 1;
+          for (let i = 0; i <= 9; i++) set(m, 40 - i * 0.45, 14 + i, 2);                       // Naht
+          capsule(m, 20.5, 24.8, 33, 23.6, 1.9); set(m, 41, 13, 3); set(m, 42, 13, 3);        // Schirm, Knopf
+          o = { hl: 1, sh: 2, soft: true }; break;
+        case "tophat": rect(m, 31, 8, 50, 20); capsule(m, 25, 21, 56, 21, 1.6); rect(m, 32, 16, 49, 18, 3); break;
         case "cowboy":
           rect(m, 33, 12, 48, 20); rect(m, 32, 14, 49, 20); m[12 * W + 40] = 0; m[12 * W + 41] = 0;
           capsule(m, 23, 21, 58, 21, 1.7); disc(m, 23, 19.6, 1.6); disc(m, 58, 19.6, 1.6); rect(m, 33, 18, 48, 19, 2); break;
@@ -381,11 +404,19 @@
           rect(m, 31, 15, 50, 21); for (const cx of [32.5, 38, 43, 48.5]) tri(m, cx - 2.6, 15, cx + 2.6, 15, cx, 9);
           post = () => { hp(35, 18, fx("gemR")); hp(36, 18, fx("gemR")); hp(40, 18, fx("gemB")); hp(41, 18, fx("gemB")); hp(45, 18, fx("gemR")); hp(46, 18, fx("gemR")); }; break;
         case "chef": rect(m, 32, 15, 49, 22); disc(m, 34, 13, 4.5); disc(m, 41, 11.5, 5); disc(m, 48, 13, 4.5); rect(m, 33, 19, 48, 19, 2); break;
-        case "party":
-          tri(m, 31, 22, 51, 22, 43, 9); for (let y = 9; y <= 22; y++) for (let x = 30; x < 52; x++) if (m[y * W + x] && (x + y) % 5 === 0) m[y * W + x] = 2;
-          post = () => { for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= 5) hp(43 + x, 8 + y, fx(x * x + y * y > 2 ? "mug3" : x + y < 0 ? "white" : "mug2")); }; break;
+        case "party": {
+          // sitzt oben auf der Frisur, leicht schräg; Höhe richtet sich nach den Haaren
+          const base = Math.min(hairTop + 5, 21), tip = Math.max(8, base - 12);
+          const half = Math.max(4.5, (base - tip) * 0.62);   // Breite passt sich der Höhe an, damit der Kegel nicht flach wird
+          tri(m, 43 - half, base, 43 + half, base - 1, 44, tip); capsule(m, 43 - half, base, 43 + half, base - 1, 0.7);
+          for (let y = tip; y < base; y++) for (let x = 30; x < 54; x++) if (m[y * W + x] && (x + y) % 4 === 0) m[y * W + x] = 3;
+          o = { hl: 0, sh: 1, soft: true };
+          post = () => { const b = mk(); disc(b, 44 + hx, tip - 1 + hy, 1.5); paint(T, b, ACC, { hl: 1, sh: 0 }); };   // Bommel in Hutfarbe mit Kontur
+          break; }
         case "headband": for (let y = 21; y <= 24; y++) for (let x = 20; x < 62; x++) if (inSkull(x, y, 2.6)) m[y * W + x] = 1; o = { sh: 1, soft: true }; break;
-        case "bow": tri(m, 48, 15, 42, 10.5, 42, 19.5); tri(m, 48, 15, 54, 10.5, 54, 19.5); disc(m, 48, 15, 1.7); o = { sh: 1, soft: true }; break;
+        case "bow": { const by2 = Math.max(hairTop + 3, 14);   // sitzt seitlich oben auf den Haaren bzw. auf dem Kopf
+          tri(m, 47, by2, 41.5, by2 - 4.5, 41.5, by2 + 4.5); tri(m, 47, by2, 52.5, by2 - 4.5, 52.5, by2 + 4.5); disc(m, 47, by2, 1.7); set(m, 47, by2, 2);
+          o = { hl: 1, sh: 1 }; break; }
         case "santa":
           dome(3.2, 22); capsule(m, 47, 12, 56, 19, 3);
           post = () => {
@@ -397,10 +428,18 @@
       if (post) post();
     }
     if (hat === "headphones") {
-      const m = mk();
-      for (let y = 10; y <= 32; y++) for (let x = 42; x < 58; x++) { const d = Math.pow((x - 42) / 8.5, 2) + Math.pow((y - 32) / 19, 2); if (d <= 1.12 && d >= 0.74) m[y * W + x] = 1; }
-      paint(T, shift(m, hx, hy), ACC, { sh: 0, soft: true });
-      const c = mk(); disc(c, 50.5 + hx, 33 + hy, 4.2); paint(T, c, ACC, { hl: 1 });
+      // Bügel: Viertelbogen von der Ohrmuschel hinauf zum Scheitel. Die Höhe richtet sich nach der Frisur,
+      // damit er aufliegt. Hinter dem Scheitel läuft er auf der abgewandten Seite weiter und ist dort verdeckt.
+      let topY = 15 + hy;
+      for (let y = 1; y < 30 + hy; y++) if ([39, 40, 41, 42, 43].some(x => T[y * W + x + hx])) { topY = y; break; }
+      const cx = 41 + hx, cy = 29 + hy, rx = 10, ry = cy - topY + 0.2;
+      const arc = (t0, t1) => { const m = mk(); for (let t = t0; t <= t1; t += 1.5) disc(m, cx + rx * Math.cos(rad(t)), cy - ry * Math.sin(rad(t)), 1.9); return m; };
+      const seen = T.slice();
+      paint(T, arc(90, 128), ACC, { hl: 1, sh: 0 });
+      for (let p = 0; p < W * W; p++) if (seen[p]) T[p] = seen[p];
+      paint(T, arc(2, 90), ACC, { hl: 1, sh: 0 });
+      // Muschel: runde Schale, Polster (dunkel) zur Gesichtsseite
+      stamp(T, ["..OOOO..", ".ODHAAO.", "ODDHAAAO", "ODDAAAAO", "ODDAAAAO", "ODDAASAO", "ODDAAASO", "ODDAASSO", "ODDASSSO", ".ODSSSO.", "..OOOO.."], 47 + hx, 28 + hy, { key: PHONE_KEY });
     }
 
     // 6) Gesichts-Extras und Brille
@@ -419,8 +458,9 @@
           if (border || dark) p(x, y, F);
         }
         if (g === "sun") { p(ex - 1, 30, fx("sunHi")); p(ex, 30, fx("sunHi")); p(ex - 1, 31, fx("sunHi")); }
+        else if (g !== "patch") { p(ex + 2, 30, fx("white")); p(ex + 2, 31, fx("gl2")); }   // Glanz im Glas
       }
-      if (g === "monocle") for (const [x, y] of [[42, 35], [43, 36], [43, 37], [44, 38], [44, 39]]) p(x, y, fx("gold"));
+      if (g === "monocle") for (const [x, y] of [[42, 35], [43, 36], [43, 37], [44, 38], [44, 39], [45, 40], [45, 41]]) p(x, y, fx("gold"));
       else if (g === "patch") { for (let i = 0; i <= 10; i++) p(36 + i, 29 - Math.round(i * 0.45), F); p(29, 29, F); }
       else { p(36, 31, F); for (let x = 43; x <= 48; x++) p(x, 31, F); }
     }
@@ -432,13 +472,11 @@
       rect(m, 43, 43 + uy, 46, 50 + uy); for (let x = 36; x <= 46; x += 3) m[(41 + uy) * W + x] = 2;
       paint(T, m, ACC, { sh: 1 }); np(43, 51, code(ACC, 4)); np(45, 51, code(ACC, 4));
     } else if (neck === "tie") {
-      const m = mk(); rect(m, 40, 42 + uy, 42, 49 + uy); rect(m, 39, 46 + uy, 43, 49 + uy); rect(m, 40, 50 + uy, 42, 50 + uy); set(m, 41, 51 + uy); for (let x = 40; x <= 42; x++) m[(44 + uy) * W + x] = 2;
-      paint(T, m, ACC, { sh: 1 });
+      stamp(T, ["w.OOO.w", "wwOAOww", ".wOSOw.", "..OAO..", "..OAO..", ".OAAAO.", ".OASAO.", ".OAAAO.", ".OAAAO.", ".OAAAO.", "..OAO..", "...O..."], 38, 40 + uy, { key: NECK_KEY });
     } else if (neck === "bowtie") {
-      const m = mk(); tri(m, 36, 40 + uy, 36, 44 + uy, 41, 42 + uy); tri(m, 46, 40 + uy, 46, 44 + uy, 41, 42 + uy); disc(m, 41, 42 + uy, 1.3);
-      paint(T, m, ACC, { sh: 1 });
+      stamp(T, ["OO.....OO", "OAOO.OOAO", "OAAASAAAO", "OASO.OSAO", "OO.....OO"], 37, 40 + uy, { key: NECK_KEY });
     } else if (neck === "badge") {
-      for (let i = 0; i <= 8; i++) { np(37 + Math.round(i * 0.5), 41 + i, fx("cord")); np(45 - Math.round(i * 0.5), 41 + i, fx("cord")); }
+      for (let i = 0; i <= 8; i++) { np(37 + Math.round(i * 0.5), 41 + i, code(ACC, 1)); np(45 - Math.round(i * 0.5), 41 + i, code(ACC, 2)); }
       for (let y = 50; y <= 55; y++) for (let x = 39; x <= 43; x++) np(x, y, x === 39 || x === 43 || y === 50 || y === 55 ? fx("frame") : y === 51 ? code(ACC, 1) : fx("white"));
       np(41, 53, fx("mug3"));
     } else if (neck === "necklace") {
