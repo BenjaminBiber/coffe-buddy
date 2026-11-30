@@ -5,7 +5,14 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>CoffeeBuddy.Client.ClientEntryPoint</StartupObject>
   </PropertyGroup>
+
+  <!-- Eigener Einstiegspunkt in Program.cs (Velopack vor WPF), daher App.xaml ohne generiertes Main. -->
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
 
   <!-- Standard-Server; im Release-Build per -p:DefaultServerUrl=https://… überschreiben. -->
   <PropertyGroup Condition="'$(DefaultServerUrl)' == ''">
@@ -25,6 +32,7 @@
     <PackageReference Include="H.NotifyIcon.Wpf" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
 
   <ItemGroup>
