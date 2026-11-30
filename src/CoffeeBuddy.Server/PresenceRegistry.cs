@@ -8,8 +8,9 @@ public class PresenceRegistry
     private readonly Lock _lock = new();
     private readonly Dictionary<string, Entry> _users = new(StringComparer.OrdinalIgnoreCase);
 
-    private sealed class Entry(string displayName)
+    private sealed class Entry(string userId, string displayName)
     {
+        public readonly string UserId = userId;
         public string DisplayName = displayName;
         public PresenceState Presence = new(PresenceKind.Free, null);
         public readonly HashSet<string> Connections = [];
@@ -20,7 +21,7 @@ public class PresenceRegistry
         lock (_lock)
         {
             if (!_users.TryGetValue(profile.UserId, out var entry))
-                _users[profile.UserId] = entry = new Entry(profile.DisplayName);
+                _users[profile.UserId] = entry = new Entry(profile.UserId, profile.DisplayName);
             entry.DisplayName = profile.DisplayName;
             entry.Connections.Add(connectionId);
         }
@@ -40,11 +41,20 @@ public class PresenceRegistry
                 entry.Presence = state;
     }
 
+    /// <summary>Bekannter Nutzer (auch offline) oder null.</summary>
+    public BuddyInfo? Find(string userId)
+    {
+        lock (_lock)
+            return _users.TryGetValue(userId, out var entry) ? ToInfo(entry) : null;
+    }
+
+    private static BuddyInfo ToInfo(Entry e) => new(e.UserId, e.DisplayName, e.Presence, e.Connections.Count > 0, null);
+
     public IReadOnlyList<BuddyInfo> Snapshot()
     {
         lock (_lock)
             return _users
-                .Select(u => new BuddyInfo(u.Key, u.Value.DisplayName, u.Value.Presence, u.Value.Connections.Count > 0, null))
+                .Select(u => ToInfo(u.Value))
                 .OrderBy(b => b.DisplayName, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
     }
