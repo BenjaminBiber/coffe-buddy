@@ -4,6 +4,7 @@ using CoffeeBuddy.Client.Overlay;
 using CoffeeBuddy.Client.Presence;
 using CoffeeBuddy.Client.Requests;
 using CoffeeBuddy.Client.Tray;
+using CoffeeBuddy.Client.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -76,6 +77,7 @@ public partial class App : Application
         builder.Services.AddAvatarEditor();
         builder.Services.AddOverlay();
         builder.Services.AddPresence();
+        builder.Services.AddUpdates();
 #if DEBUG
         builder.Services.AddSingleton<ITrayMenuContributor, DebugMenu>();
 #endif
