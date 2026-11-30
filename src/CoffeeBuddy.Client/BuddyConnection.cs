@@ -1,0 +1,146 @@
+using CoffeeBuddy.Shared;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace CoffeeBuddy.Client;
+
+public enum ConnectionStatus { Disconnected, Connecting, Connected }
+
+/// <summary>
+/// SignalR-Verbindung zum Server: Team-Schlüssel im Header, automatisches Wiederverbinden
+/// (<see cref="ReconnectPolicy"/>) plus Neustart-Schleife, nach jedem (Re)Connect automatisch <c>Join</c>.
+/// Ereignisse des Servers (<see cref="IBuddyClient"/>) werden als C#-Events weitergereicht – Aufruf auf einem Hintergrund-Thread.
+/// </summary>
+public sealed class BuddyConnection : IHostedService, IAsyncDisposable
+{
+    private readonly HubConnection _hub;
+    private readonly Profile _me;
+    private readonly ILogger<BuddyConnection> _logger;
+    private readonly CancellationTokenSource _stop = new();
+    private Task _runLoop = Task.CompletedTask;
+
+    public BuddyConnection(CommandLine cli, AppSettings settings, ILogger<BuddyConnection> logger)
+    {
+        _logger = logger;
+        _me = new Profile(cli.UserId, settings.DisplayName);
+        _hub = new HubConnectionBuilder()
+            .WithUrl(settings.ServerUrl.TrimEnd('/') + HubRoutes.Buddy,
+                o => o.Headers[HubRoutes.TeamKeyHeader] = settings.TeamKey)
+            .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
+            .WithAutomaticReconnect(new ReconnectPolicy())
+            .Build();
+
+        _hub.On<IReadOnlyList<BuddyInfo>>(nameof(IBuddyClient.BuddiesChanged), b => BuddiesChanged?.Invoke(b));
+        _hub.On<BuddyRequest>(nameof(IBuddyClient.ReceiveRequest), r => RequestReceived?.Invoke(r));
+        _hub.On<Guid>(nameof(IBuddyClient.RequestWithdrawn), id => RequestWithdrawn?.Invoke(id));
+        _hub.On<Guid, string, DeliveryState>(nameof(IBuddyClient.RecipientStatus), (id, who, s) => RecipientStatus?.Invoke(id, who, s));
+        _hub.On<Guid, BuddyResponse>(nameof(IBuddyClient.ReceiveResponse), (id, r) => ResponseReceived?.Invoke(id, r));
+        _hub.On<Guid, DateTimeOffset, string>(nameof(IBuddyClient.LaterConfirmed), (id, at, with) => LaterConfirmed?.Invoke(id, at, with));
+        _hub.On<Guid, string, string>(nameof(IBuddyClient.Reminder), (id, with, type) => Reminder?.Invoke(id, with, type));
+
+        _hub.Reconnecting += _ => { SetStatus(ConnectionStatus.Connecting); return Task.CompletedTask; };
+        _hub.Reconnected += async _ => await JoinAsync();
+        _hub.Closed += ex =>
+        {
+            SetStatus(ConnectionStatus.Disconnected);
+            if (!_stop.IsCancellationRequested)
+            {
+                _logger.LogWarning(ex, "Verbindung geschlossen, starte neu");
+                _runLoop = RunAsync(_stop.Token);
+            }
+            return Task.CompletedTask;
+        };
+    }
+
+    public ConnectionStatus Status { get; private set; } = ConnectionStatus.Disconnected;
+    public Profile Me => _me;
+
+    public event Action<ConnectionStatus>? StatusChanged;
+    public event Action<IReadOnlyList<BuddyInfo>>? BuddiesChanged;
+    public event Action<BuddyRequest>? RequestReceived;
+    public event Action<Guid>? RequestWithdrawn;
+    public event Action<Guid, string, DeliveryState>? RecipientStatus;
+    public event Action<Guid, BuddyResponse>? ResponseReceived;
+    public event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
+    public event Action<Guid, string, string>? Reminder;
+
+    /// <summary>Direkter Zugriff auf Hub-Methoden für Features (z. B. <c>InvokeAsync&lt;string&gt;("Ping")</c>).</summary>
+    public HubConnection Hub => _hub;
+
+    public Task<string> PingAsync() => _hub.InvokeAsync<string>(nameof(IBuddyHub.Ping));
+
+    public Task StartAsync(CancellationToken cancellationToken)
+    {
+        _runLoop = RunAsync(_stop.Token);
+        return Task.CompletedTask;
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await _stop.CancelAsync();
+        try { await _hub.StopAsync(cancellationToken); } catch (Exception ex) { _logger.LogDebug(ex, "Stop fehlgeschlagen"); }
+        try { await _runLoop; } catch (OperationCanceledException) { }
+    }
+
+    /// <summary>Startet, bis es klappt (Wartezeiten wie beim Wiederverbinden), und meldet sich dann an.</summary>
+    private async Task RunAsync(CancellationToken ct)
+    {
+        for (long attempt = 0; !ct.IsCancellationRequested; attempt++)
+        {
+            await Task.Delay(ReconnectPolicy.DelayFor(attempt), ct);
+            if (_hub.State != HubConnectionState.Disconnected) return;
+            SetStatus(ConnectionStatus.Connecting);
+            try
+            {
+                await _hub.StartAsync(ct);
+                await JoinAsync();
+                return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Verbindung zu {Url} fehlgeschlagen: {Message}", HubRoutes.Buddy, ex.Message);
+                SetStatus(ConnectionStatus.Disconnected);
+            }
+        }
+    }
+
+    private async Task JoinAsync()
+    {
+        try
+        {
+            var buddies = await _hub.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), _me);
+            _logger.LogInformation("Angemeldet als {UserId}, {Count} online", _me.UserId, buddies.Count);
+            SetStatus(ConnectionStatus.Connected);
+            BuddiesChanged?.Invoke(buddies);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Join fehlgeschlagen");
+            throw;
+        }
+    }
+
+    private void SetStatus(ConnectionStatus status)
+    {
+        if (Status == status) return;
+        Status = status;
+        StatusChanged?.Invoke(status);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _stop.Cancel();
+        await _hub.DisposeAsync();
+        _stop.Dispose();
+    }
+}
+
+public static class BuddyConnectionServiceCollectionExtensions
+{
+    public static IServiceCollection AddBuddyConnection(this IServiceCollection services) => services
+        .AddSingleton<BuddyConnection>()
+        .AddHostedService(sp => sp.GetRequiredService<BuddyConnection>());
+}

@@ -6,6 +6,26 @@
     <UseWPF>true</UseWPF>
   </PropertyGroup>
 
+  <!-- Standard-Server; im Release-Build per -p:DefaultServerUrl=https://… überschreiben. -->
+  <PropertyGroup Condition="'$(DefaultServerUrl)' == ''">
+    <DefaultServerUrl>http://localhost:5080</DefaultServerUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>DefaultServerUrl</_Parameter1>
+      <_Parameter2>$(DefaultServerUrl)</_Parameter2>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="CoffeeBuddy.Client.Tests" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="H.NotifyIcon.Wpf" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\CoffeeBuddy.Shared\CoffeeBuddy.Shared.csproj" />
     <ProjectReference Include="..\CoffeeBuddy.Avatar\CoffeeBuddy.Avatar.csproj" />
