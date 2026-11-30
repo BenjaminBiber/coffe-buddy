@@ -24,15 +24,16 @@ public static class AvatarCatalog
         ("santa", "Weihnachtsmütze"), ("party", "Partyhut"), ("headband", "Stirnband"), ("bow", "Schleife"), ("headphones", "Kopfhörer"));
 
     public static IReadOnlyList<AvatarOption> Neck { get; } = L(
-        ("none", "Nichts"), ("scarf", "Schal"), ("tie", "Krawatte"), ("bowtie", "Fliege"), ("badge", "Ausweis"), ("necklace", "Kette"));
+        ("none", "Nichts"), ("scarf", "Schal"), ("tie", "Krawatte"), ("bowtie", "Fliege"), ("badge", "Ausweis"), ("necklace", "Kette"), ("diamonds", "Diamantkette"));
 
     public static IReadOnlyList<AvatarOption> Extras { get; } = L(
         ("none", "Nichts"), ("freckles", "Sommersprossen"), ("blush", "Rote Wangen"), ("earring", "Ohrring"), ("plaster", "Pflaster"));
 
     public static IReadOnlyList<AvatarOption> Tops { get; } = L(
-        ("sweater", "Pulli"), ("hoodie", "Hoodie"), ("tshirt", "T-Shirt"), ("shirt", "Hemd"), ("striped", "Ringelpulli"), ("cardigan", "Strickjacke"));
+        ("sweater", "Pulli"), ("hoodie", "Hoodie"), ("tshirt", "T-Shirt"), ("shirt", "Hemd"), ("striped", "Ringelpulli"), ("cardigan", "Strickjacke"),
+        ("dress", "Kleid"), ("blazer", "Sakko"), ("overalls", "Latzhose"), ("apron", "Schürze"), ("gown", "Prinzessinnenkleid"));
 
-    public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(("long", "Lang"), ("shorts", "Kurz"));
+    public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(("long", "Lang"), ("shorts", "Kurz"), ("skirt", "Rock"));
 
     public static IReadOnlyList<AvatarOption> Items { get; } = L(
         ("none", "Nichts"), ("coffee", "Kaffee"), ("water", "Wasser"), ("cigarette", "Zigarette"), ("lunch", "Mittagessen"));

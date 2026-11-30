@@ -142,6 +142,22 @@ internal static class RigParts
         ["santa"] = 25, ["party"] = 0, ["headband"] = 0, ["bow"] = 0, ["headphones"] = 0,
     };
 
+    // Farbschlüssel für Kopfhörer-Muschel und Halszubehör (PHONE_KEY, NECK_KEY in rig.js)
+    public static readonly IReadOnlyDictionary<char, int> PhoneKey = new Dictionary<char, int>
+    {
+        ['O'] = Code(Acc, 4), ['A'] = Code(Acc, 1), ['H'] = Code(Acc, 0), ['S'] = Code(Acc, 2), ['D'] = Code(Acc, 3),
+    };
+
+    public static readonly IReadOnlyDictionary<char, int> NeckKey = new Dictionary<char, int>
+    {
+        ['O'] = Code(Acc, 4), ['A'] = Code(Acc, 1), ['S'] = Code(Acc, 3), ['w'] = Fx("cord"),
+    };
+
+    public static readonly IReadOnlyDictionary<char, int> DiamondKey = new Dictionary<char, int>
+    {
+        ['o'] = Fx("glO"), ['a'] = Fx("white"), ['b'] = Fx("gl2"), ['c'] = Fx("gl3"),
+    };
+
     // ---------- Gegenstände, rig.js Z. 226–236 ----------
     private static Dictionary<char, int> Key(params (char C, string Fx)[] k) => k.ToDictionary(e => e.C, e => Fx(e.Fx));
 
