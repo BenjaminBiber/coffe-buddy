@@ -3,7 +3,7 @@ using CoffeeBuddy.Shared;
 namespace CoffeeBuddy.Client.Overlay;
 
 /// <summary>Art eines Auftritts: eingehende Anfrage mit Antwort-Buttons, Reaktion auf eine Antwort oder Erinnerung.</summary>
-public enum OverlayMode { Request, Reaction, Reminder }
+public enum OverlayMode { Request, Reaction, Reminder, Message }
 
 /// <summary>Ein Auftritt im Overlay.</summary>
 /// <param name="Request">Bei Reaktion und Erinnerung: die Anfrage aus Sicht der anderen Person (Absender = wer erscheint).</param>
@@ -24,6 +24,12 @@ public sealed record OverlayItem(BuddyRequest Request, bool IsLocal = false, Res
 
     public static OverlayItem ForReaction(BuddyRequest request, ResponseKind kind, string text) =>
         new(request) { Mode = OverlayMode.Reaction, Reaction = kind, Text = text, Key = Guid.NewGuid() };
+
+    /// <summary>Nachrichtenmodus: welche Emotion der Avatar spielt.</summary>
+    public Emotion? Emotion { get; init; }
+
+    public static OverlayItem ForMessage(BuddyRequest request, Emotion emotion, string text) =>
+        new(request) { Mode = OverlayMode.Message, Emotion = emotion, Text = text, Key = Guid.NewGuid() };
 
     public static OverlayItem ForReminder(BuddyRequest request, string text) =>
         new(request) { Mode = OverlayMode.Reminder, Text = text, Key = Guid.NewGuid() };

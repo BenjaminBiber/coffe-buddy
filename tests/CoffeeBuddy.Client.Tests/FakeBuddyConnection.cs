@@ -20,6 +20,20 @@ public sealed class FakeBuddyConnection : IBuddyConnection
     public event Action<Guid, BuddyResponse>? ResponseReceived;
     public event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
     public event Action<Guid, string, string>? Reminder;
+    public event Action<BuddyMessage>? MessageReceived;
+
+    /// <summary>Antwort auf die nächste Nachricht; Standard: alle erreicht.</summary>
+    public MessageResult? NextMessageResult { get; set; }
+
+    public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text)
+    {
+        Record($"SendMessage {string.Join(",", targets)} {emotion} {text}");
+        var result = NextMessageResult ?? new MessageResult([]);
+        NextMessageResult = null;
+        return Task.FromResult(result);
+    }
+
+    public void RaiseMessage(BuddyMessage message) => MessageReceived?.Invoke(message);
 
     public List<string> Calls { get; } = [];
     public IReadOnlyList<RequestType> Types { get; set; } = RequestType.Defaults;

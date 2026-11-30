@@ -8,7 +8,7 @@ namespace CoffeeBuddy.Client.Overlay;
 /// (Annehmen → happy, Ablehnen → sad, Später → wave). Die Erinnerung zum Später-Termin zeigt den Avatar der anderen
 /// Person mit dem Gegenstand des Typs und einem „OK“. Beides läuft über die gemeinsame Overlay-Warteschlange.
 /// </summary>
-public sealed class ResponseReactionPresenter : IReminderPresenter
+public sealed class ResponseReactionPresenter : IReminderPresenter, Messages.IMessagePresenter
 {
     private readonly BuddyDirectory _directory;
     private readonly OutgoingRequestStore _outgoing;
@@ -39,6 +39,15 @@ public sealed class ResponseReactionPresenter : IReminderPresenter
 
     public void PresentReminder(Guid requestId, string withId, string typeId, string text) =>
         _overlay.Enqueue(OverlayItem.ForReminder(RequestOf(requestId, withId, typeId), text));
+
+    /// <summary>Nachricht: Avatar des Absenders (wie er ihn mitgeschickt hat) kommt ohne Gegenstand und spielt die Emotion.</summary>
+    public void PresentMessage(BuddyMessage message)
+    {
+        var request = new BuddyRequest(message.Id, "none", message.FromUserId, message.FromDisplayName,
+            message.FromAvatar ?? AvatarOf(message.FromUserId) ?? new AvatarRecipe { Name = message.FromDisplayName },
+            message.At, message.At);
+        _overlay.Enqueue(OverlayItem.ForMessage(request, message.Emotion, Messages.MessageTexts.Bubble(message)));
+    }
 
     /// <summary>Anfrage aus Sicht der anderen Person: sie ist es, die im Overlay erscheint.</summary>
     internal BuddyRequest RequestOf(Guid requestId, string userId, string typeId)

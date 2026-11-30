@@ -19,6 +19,7 @@ public interface IBuddyConnection
     event Action<Guid, BuddyResponse>? ResponseReceived;
     event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
     event Action<Guid, string, string>? Reminder;
+    event Action<BuddyMessage>? MessageReceived;
 
     Task<IReadOnlyList<RequestType>> GetRequestTypesAsync();
     /// <param name="targets">null = alle</param>
@@ -28,6 +29,7 @@ public interface IBuddyConnection
     Task AcceptLaterAsync(Guid requestId, string responderId);
     Task SetMutedAsync(string buddyId, bool muted);
     Task SaveAvatarAsync(AvatarRecipe recipe);
+    Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text);
     /// <summary>Ändert den Anzeigenamen; ist die Verbindung offen, meldet sich der Client damit neu an.</summary>
     Task SetDisplayNameAsync(string displayName);
     Task SetPresenceAsync(PresenceState state);

@@ -15,6 +15,7 @@ builder.Services.AddSingleton<ProfileStore>();
 builder.Services.AddSingleton<IMuteStore, SqliteMuteStore>();
 builder.Services.AddSingleton<IRequestNotifier, HubRequestNotifier>();
 builder.Services.AddSingleton<RequestService>();
+builder.Services.AddSingleton<MessageService>();
 builder.Services.AddHealthChecks();
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions));

@@ -106,7 +106,7 @@ public partial class OverlayWindow : Window
         if (_choreographer is not null) return;
         double dpi = _monitor?.DpiScale ?? VisualTreeHelper.GetDpi(this).DpiScaleX;
         int distance = RigCatalog.Size * PixelScaler.Factor(dpi) + OverlayPlacement.ToPixels(AvatarMargin, dpi);
-        _choreographer = new OverlayChoreographer(_time, distance, mode: _item.Mode, reaction: _item.Reaction);
+        _choreographer = new OverlayChoreographer(_time, distance, mode: _item.Mode, reaction: _item.Reaction, emotion: _item.Emotion);
         _choreographer.Changed += () => Dispatcher.BeginInvoke(Apply);
         CompositionTarget.Rendering += OnRendering;
         _choreographer.Start();
@@ -173,7 +173,7 @@ public partial class OverlayWindow : Window
         _bubbleShown = true;
         AnswerButtons.Visibility = _item.Mode == OverlayMode.Request ? Visibility.Visible : Visibility.Collapsed;
         LaterButtons.Visibility = Visibility.Collapsed;
-        ReminderButtons.Visibility = _item.Mode == OverlayMode.Reminder ? Visibility.Visible : Visibility.Collapsed;
+        ReminderButtons.Visibility = _item.Mode is OverlayMode.Reminder or OverlayMode.Message ? Visibility.Visible : Visibility.Collapsed;
         Bubble.Visibility = Visibility.Visible;
         var pop = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320))
         {

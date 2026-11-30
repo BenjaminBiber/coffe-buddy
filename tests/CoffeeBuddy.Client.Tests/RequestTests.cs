@@ -335,53 +335,28 @@ public sealed class RequestMenuTests : IDisposable
     private readonly RequestsFixture _f = new();
     public void Dispose() => _f.Dispose();
 
-    private SendRequestMenu SendMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Mutes, _f.Actions);
+    private SendRequestMenu SendMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Actions);
+    private OnlineBuddiesMenu BuddiesMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Mutes, _f.Actions,
+        new Messages.MessageComposer(_f.Connection, _f.Directory, new Messages.MessageSender(_f.Connection, _f.Directory, _f.Notifier)));
     private OpenRequestsMenu OpenMenu() => new(_f.Incoming, _f.Types, _f.Actions, _f.Time);
 
     [Fact]
-    public void SendMenu_PerType_AllSeparatorAndOnlineOthers()
+    public void SendMenu_OneEntryPerType_AlwaysToAll()
     {
         var nodes = SendMenu().CreateNodes();
 
-        Assert.Equal(["Kaffee", "Wasser", "Zigarette", "Mittagessen"], nodes.Select(n => n.Header));
-        var coffee = nodes[0];
-        Assert.Equal(["An alle", "—", "Bob", "Lisa"], coffee.Children.Select(n => n.Header));
-        Assert.True(coffee.Children[1].IsSeparator);
-        Assert.Equal(["Kaffee an Bob schicken", "—", "Stummschalten"], coffee.Child("Bob").Children.Select(n => n.Header));
+        Assert.Equal(["Kaffee an alle", "Wasser an alle", "Zigarette an alle", "Mittagessen an alle"], nodes.Select(n => n.Header));
+        Assert.All(nodes, n => Assert.Empty(n.Children));
+        nodes[0].Click!();
+
+        Assert.Equal(["SendRequest coffee alle"], _f.Connection.Calls);
     }
 
     [Fact]
-    public void SendMenu_ClickSendsToAllOrOnePerson()
-    {
-        var coffee = SendMenu().CreateNodes()[0];
-        coffee.Child("An alle").Click!();
-        coffee.Child("Lisa").Child("Kaffee an Lisa schicken").Click!();
-
-        Assert.Equal(["SendRequest coffee alle", "SendRequest coffee lisa"], _f.Connection.Calls);
-    }
-
-    [Fact]
-    public void SendMenu_Mute_TogglesAndShowsState()
-    {
-        SendMenu().CreateNodes()[0].Child("Bob").Child("Stummschalten").Click!();
-
-        Assert.Contains("SetMuted bob True", _f.Connection.Calls);
-        Assert.True(_f.Mutes.IsMuted("bob"));
-        var bob = SendMenu().CreateNodes()[0].Child("Bob (stumm)");
-        bob.Child("Stumm aufheben").Click!();
-
-        Assert.Contains("SetMuted bob False", _f.Connection.Calls);
-        Assert.False(_f.Mutes.IsMuted("bob"));
-    }
-
-    [Fact]
-    public void SendMenu_NobodyOnline_AllDisabled()
+    public void SendMenu_NobodyOnline_Disabled()
     {
         _f.Connection.RaiseBuddies(RequestsFixture.Buddy("alice", "Alice"));
-        var coffee = SendMenu().CreateNodes()[0];
-
-        Assert.False(coffee.Child("An alle").IsEnabled);
-        Assert.Contains(coffee.Children, n => n.Header == "Niemand sonst online" && !n.IsEnabled);
+        Assert.All(SendMenu().CreateNodes(), n => Assert.False(n.IsEnabled));
     }
 
     [Fact]
@@ -397,7 +372,56 @@ public sealed class RequestMenuTests : IDisposable
         _f.Connection.Types = [new RequestType("tea", "Tee", "will Tee!", 5)];
         await _f.Types.LoadAsync();
 
-        Assert.Equal(["Tee"], SendMenu().CreateNodes().Select(n => n.Header));
+        Assert.Equal(["Tee an alle"], SendMenu().CreateNodes().Select(n => n.Header));
+        Assert.Equal("Tee", BuddiesMenu().CreateNodes()[1].Children[0].Header);
+    }
+
+    [Fact]
+    public void BuddiesMenu_PerOnlineBuddy_TypesMessageAndMute()
+    {
+        var nodes = BuddiesMenu().CreateNodes();
+
+        Assert.Equal(["Online (2)", "Bob", "Lisa"], nodes.Select(n => n.Header));
+        Assert.False(nodes[0].IsEnabled);
+        Assert.Equal(["Kaffee", "Wasser", "Zigarette", "Mittagessen", "—", "Nachricht", "—", "Stummschalten"],
+            nodes[1].Children.Select(n => n.Header));
+        Assert.Equal(["Freude", "Winken", "Traurig"], nodes[1].Child("Nachricht").Children.Select(n => n.Header));
+    }
+
+    [Fact]
+    public void BuddiesMenu_TypeClick_SendsOnlyToThatBuddy()
+    {
+        BuddiesMenu().CreateNodes()[2].Child("Wasser").Click!();
+        Assert.Equal(["SendRequest water lisa"], _f.Connection.Calls);
+    }
+
+    [Fact]
+    public void BuddiesMenu_Mute_TogglesAndShowsState()
+    {
+        BuddiesMenu().CreateNodes()[1].Child("Stummschalten").Click!();
+
+        Assert.Contains("SetMuted bob True", _f.Connection.Calls);
+        Assert.True(_f.Mutes.IsMuted("bob"));
+        var bob = BuddiesMenu().CreateNodes().Single(n => n.Header == "Bob (stumm)");
+        bob.Child("Stumm aufheben").Click!();
+
+        Assert.Contains("SetMuted bob False", _f.Connection.Calls);
+        Assert.False(_f.Mutes.IsMuted("bob"));
+    }
+
+    [Fact]
+    public void BuddiesMenu_NobodyOnline_ShowsHint()
+    {
+        _f.Connection.RaiseBuddies(RequestsFixture.Buddy("alice", "Alice"));
+        var node = Assert.Single(BuddiesMenu().CreateNodes());
+        Assert.Equal("Niemand sonst online", node.Header);
+    }
+
+    [Fact]
+    public void BuddiesMenu_Disconnected_ShowsStatus()
+    {
+        _f.Connection.Status = ConnectionStatus.Disconnected;
+        Assert.Equal("Keine Verbindung zum Server", Assert.Single(BuddiesMenu().CreateNodes()).Header);
     }
 
     [Fact]
