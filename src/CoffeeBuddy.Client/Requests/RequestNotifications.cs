@@ -14,6 +14,7 @@ public sealed class RequestNotifications
     private readonly OutgoingRequestStore _outgoing;
     private readonly ITrayNotifier _notifier;
     private readonly TimeProvider _time;
+    private readonly IReminderPresenter _reminders;
     /// <summary>Typ eingehender Anfragen; nach der Antwort sind sie aus dem Store verschwunden, die Verabredung kommt erst danach.</summary>
     private readonly ConcurrentDictionary<Guid, string> _incomingTypes = new();
 
@@ -25,8 +26,10 @@ public sealed class RequestNotifications
         BuddyDirectory directory,
         IIncomingRequestPresenter presenter,
         ITrayNotifier notifier,
-        TimeProvider time)
+        TimeProvider time,
+        IReminderPresenter? reminders = null)
     {
+        _reminders = reminders ?? new TrayReminderPresenter(notifier);
         _types = types;
         _directory = directory;
         _outgoing = outgoing;
@@ -53,6 +56,6 @@ public sealed class RequestNotifications
     private void OnReminder(Guid requestId, string withId, string typeId)
     {
         _incomingTypes.TryRemove(requestId, out _);
-        _notifier.Notify("Coffee Buddy", $"Jetzt {_types.LabelOf(typeId)} mit {_directory.NameOf(withId)}!");
+        _reminders.PresentReminder(requestId, withId, typeId, RequestTexts.Reminder(_types.LabelOf(typeId), _directory.NameOf(withId)));
     }
 }

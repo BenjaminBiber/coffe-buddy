@@ -108,6 +108,72 @@ public sealed class OverlayChoreographerTests : IDisposable
         Assert.False(_c.TimedOut);
     }
 
+    [Theory]
+    [InlineData(ResponseKind.Accept, "happy")]
+    [InlineData(ResponseKind.Decline, "sad")]
+    [InlineData(ResponseKind.Later, "wave")]
+    public void ReactionMode_WalkIn_React_ShortIdle_WalkOut_WithoutClick(ResponseKind kind, string anim)
+    {
+        using var c = new OverlayChoreographer(_time, Distance, new Random(1), OverlayMode.Reaction, kind);
+        int finished = 0;
+        c.Finished += () => finished++;
+        c.Start();
+        _time.Advance(OverlayChoreographer.WalkDuration);
+
+        Assert.Equal(OverlayPhase.Reaction, c.Phase);
+        Assert.Equal(anim, c.Animation);
+        Assert.True(c.BubbleVisible);
+        Assert.Equal(kind, c.Response);
+        Assert.False(c.Respond(ResponseKind.Accept));
+
+        _time.Advance(OverlayChoreographer.AnimationLength(anim) * OverlayChoreographer.ReactionCycles);
+        Assert.Equal(OverlayPhase.Idle, c.Phase);
+        Assert.Equal("idle", c.Animation);
+        Assert.False(c.Respond(ResponseKind.Accept));
+
+        _time.Advance(OverlayChoreographer.ReactionIdle - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(OverlayPhase.Idle, c.Phase);
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal(OverlayPhase.WalkOut, c.Phase);
+        Assert.True(c.Mirrored);
+        Assert.False(c.BubbleVisible);
+
+        _time.Advance(OverlayChoreographer.WalkDuration);
+        Assert.Equal(OverlayPhase.Done, c.Phase);
+        Assert.Equal(1, finished);
+    }
+
+    [Fact]
+    public void ReactionMode_TakesAboutFourSecondsOnStage()
+    {
+        var onStage = OverlayChoreographer.AnimationLength("happy") * OverlayChoreographer.ReactionCycles + OverlayChoreographer.ReactionIdle;
+        Assert.InRange(onStage.TotalSeconds, 2.5, 5.5);
+    }
+
+    [Fact]
+    public void ReminderMode_IdlesWithBubble_UntilOk_NoAnswerButtons()
+    {
+        using var c = new OverlayChoreographer(_time, Distance, new Random(1), OverlayMode.Reminder);
+        c.Start();
+        _time.Advance(OverlayChoreographer.WalkDuration);
+
+        Assert.Equal(OverlayPhase.Idle, c.Phase);
+        Assert.True(c.BubbleVisible);
+        Assert.False(c.Respond(ResponseKind.Accept));
+
+        Assert.True(c.Dismiss());
+        Assert.Equal(OverlayPhase.WalkOut, c.Phase);
+        Assert.False(c.Dismiss());
+    }
+
+    [Fact]
+    public void Dismiss_InRequestMode_IsIgnored()
+    {
+        Land();
+        Assert.False(_c.Dismiss());
+        Assert.Equal(OverlayPhase.Idle, _c.Phase);
+    }
+
     [Fact]
     public void Click_DuringUse_StillReacts()
     {
@@ -276,6 +342,7 @@ public sealed class OverlayWiringTests
             .AddSingleton(TimeProvider.System)
             .AddSingleton(new AppSettings())
             .AddSingleton(new CommandLine("alice", Path.GetTempPath(), null, false))
+            .AddSingleton<BuddyDirectory>()
             .AddLogging()
             .AddRequests()
             .AddOverlay();
@@ -284,6 +351,45 @@ public sealed class OverlayWiringTests
         Assert.Contains(services, d => d.ServiceType == typeof(TrayNotificationPresenter));
         using var provider = services.BuildServiceProvider();
         Assert.IsType<OverlayRequestPresenter>(provider.GetRequiredService<IIncomingRequestPresenter>());
+        Assert.Single(services, d => d.ServiceType == typeof(IReminderPresenter));
+        Assert.IsType<ResponseReactionPresenter>(provider.GetRequiredService<IReminderPresenter>());
+    }
+
+    [Theory]
+    [InlineData(ResponseKind.Accept, null, "Bob kommt mit!")]
+    [InlineData(ResponseKind.Decline, null, "Bob kann nicht")]
+    [InlineData(ResponseKind.Later, 10, "Bob: später (10 Min.)")]
+    public void ReactionTexts(ResponseKind kind, int? minutes, string expected) =>
+        Assert.Equal(expected, RequestTexts.Reaction("Bob", kind, minutes));
+
+    [Fact]
+    public void ReminderText() => Assert.Equal("Jetzt Kaffee mit Lisa!", RequestTexts.Reminder("Kaffee", "Lisa"));
+
+    [Fact]
+    public void Reaction_UsesAvatarFromDirectory_ElseDefaultWithName()
+    {
+        var connection = new FakeBuddyConnection();
+        var services = new ServiceCollection()
+            .AddSingleton<IBuddyConnection>(connection)
+            .AddSingleton(TimeProvider.System)
+            .AddSingleton(new AppSettings())
+            .AddSingleton(new CommandLine("alice", Path.GetTempPath(), null, false))
+            .AddSingleton<BuddyDirectory>()
+            .AddLogging()
+            .AddRequests()
+            .AddOverlay();
+        using var provider = services.BuildServiceProvider();
+        var directory = provider.GetRequiredService<BuddyDirectory>();
+        var bobAvatar = new AvatarRecipe { Name = "Bob", Hair = "bun" };
+        directory.Update([new BuddyInfo("bob", "Bob", new PresenceState(PresenceKind.Free, null), true, bobAvatar)]);
+        var presenter = provider.GetRequiredService<ResponseReactionPresenter>();
+
+        var bob = presenter.RequestOf(Guid.NewGuid(), "bob", "coffee");
+        Assert.Equal(bobAvatar, bob.FromAvatar);
+        Assert.Equal("Bob", bob.FromDisplayName);
+        var carl = presenter.RequestOf(Guid.NewGuid(), "carl", "water");
+        Assert.Equal("carl", carl.FromAvatar!.Name);
+        Assert.Equal("water", carl.TypeId);
     }
 
     [Theory]
@@ -358,6 +464,35 @@ public sealed class OverlayQueueTests
         Assert.Equal([a], _shown);
         _queue.CurrentDone();
         Assert.Equal([a, b], _shown);
+    }
+
+    private static OverlayItem Reaction(string from = "bob") => OverlayItem.ForReaction(Item(from).Request, ResponseKind.Accept, $"{from} kommt mit!");
+
+    [Fact]
+    public void Requests_JumpAheadOfWaitingReactions_InOrder()
+    {
+        var current = Reaction("x"); var r1 = Reaction("r1"); var r2 = Reaction("r2");
+        var a = Item("a"); var b = Item("b");
+        _queue.Enqueue(current);
+        _queue.Enqueue(r1);
+        _queue.Enqueue(a);
+        _queue.Enqueue(r2);
+        _queue.Enqueue(b);
+
+        Assert.Equal([a, b, r1, r2], _queue.Waiting);
+    }
+
+    [Fact]
+    public void SeveralReactionsForSameRequest_AreAllShown_OneAfterAnother()
+    {
+        var request = Item().Request;
+        var bob = OverlayItem.ForReaction(request, ResponseKind.Accept, "Bob kommt mit!");
+        var carl = OverlayItem.ForReaction(request, ResponseKind.Decline, "Carl kann nicht");
+        _queue.Enqueue(bob);
+        _queue.Enqueue(carl);
+        Assert.Equal([bob], _shown);
+        _queue.CurrentDone();
+        Assert.Equal([bob, carl], _shown);
     }
 
     [Fact]

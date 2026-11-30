@@ -13,6 +13,9 @@ public static class OverlayServiceCollectionExtensions
         services.AddSingleton<Tray.ITrayMenuContributor, Sound.SoundMenu>();
         services.AddSingleton<OverlayRequestPresenter>();
         services.Replace(ServiceDescriptor.Singleton<IIncomingRequestPresenter>(sp => sp.GetRequiredService<OverlayRequestPresenter>()));
+        // Erzeugt mit RequestNotifications (StartRequests), hört dann auf Antworten.
+        services.AddSingleton<ResponseReactionPresenter>();
+        services.Replace(ServiceDescriptor.Singleton<IReminderPresenter>(sp => sp.GetRequiredService<ResponseReactionPresenter>()));
 #if DEBUG
         services.AddSingleton<Tray.ITrayMenuContributor, OverlayDebugMenu>();
 #endif

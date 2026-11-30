@@ -16,6 +16,7 @@ public static class RequestsServiceCollectionExtensions
         .AddSingleton<UserActions>()
         .AddSingleton<TrayNotificationPresenter>()
         .AddSingleton<IIncomingRequestPresenter>(sp => sp.GetRequiredService<TrayNotificationPresenter>())
+        .AddSingleton<IReminderPresenter, TrayReminderPresenter>()
         .AddSingleton<RequestNotifications>()
         .AddSingleton<ResponsePanelViewModel>()
         .AddSingleton<ResponsePanelController>()

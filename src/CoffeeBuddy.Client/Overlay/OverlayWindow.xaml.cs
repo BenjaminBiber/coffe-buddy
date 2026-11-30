@@ -106,7 +106,7 @@ public partial class OverlayWindow : Window
         if (_choreographer is not null) return;
         double dpi = _monitor?.DpiScale ?? VisualTreeHelper.GetDpi(this).DpiScaleX;
         int distance = RigCatalog.Size * PixelScaler.Factor(dpi) + OverlayPlacement.ToPixels(AvatarMargin, dpi);
-        _choreographer = new OverlayChoreographer(_time, distance);
+        _choreographer = new OverlayChoreographer(_time, distance, mode: _item.Mode, reaction: _item.Reaction);
         _choreographer.Changed += () => Dispatcher.BeginInvoke(Apply);
         CompositionTarget.Rendering += OnRendering;
         _choreographer.Start();
@@ -171,8 +171,9 @@ public partial class OverlayWindow : Window
     private void PopBubble()
     {
         _bubbleShown = true;
-        AnswerButtons.Visibility = Visibility.Visible;
+        AnswerButtons.Visibility = _item.Mode == OverlayMode.Request ? Visibility.Visible : Visibility.Collapsed;
         LaterButtons.Visibility = Visibility.Collapsed;
+        ReminderButtons.Visibility = _item.Mode == OverlayMode.Reminder ? Visibility.Visible : Visibility.Collapsed;
         Bubble.Visibility = Visibility.Visible;
         var pop = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320))
         {
@@ -207,6 +208,8 @@ public partial class OverlayWindow : Window
 
     private void OnAcceptClick(object sender, RoutedEventArgs e) => Answer(ResponseKind.Accept, null);
     private void OnDeclineClick(object sender, RoutedEventArgs e) => Answer(ResponseKind.Decline, null);
+
+    private void OnOkClick(object sender, RoutedEventArgs e) => _choreographer?.Dismiss();
 
     private void OnLaterClick(object sender, RoutedEventArgs e)
     {
