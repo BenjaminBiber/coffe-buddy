@@ -14,11 +14,12 @@ public class AvatarEditorViewModelTests
     {
         var vm = Create();
 
-        Assert.Equal(["Haut", "Haare", "Bart", "Brille", "Kopfbedeckung", "Hals", "Extras im Gesicht", "Oberteil", "Hose & Schuhe"],
+        Assert.Equal(["Haut", "Haare", "Bart", "Brille", "Kopfbedeckung", "Hals", "Extras im Gesicht", "Oberteil", "Hose & Schuhe", "Strümpfe & Stiefel"],
             vm.Sections.Select(s => s.Title));
         Assert.Equal(AvatarCatalog.Hairstyles.Select(o => o.Label), vm.Section("hair").Tiles.Select(t => t.Label));
         Assert.Equal(AvatarCatalog.Hats.Select(o => o.Id), vm.Section("hat").Tiles.Select(t => t.Id));
         Assert.Equal(AvatarCatalog.PantsStyles.Select(o => o.Id), vm.Section("pants").Tiles.Select(t => t.Id));
+        Assert.Equal(AvatarCatalog.Legwear.Select(o => o.Id), vm.Section("legs").Tiles.Select(t => t.Id));
         Assert.Empty(vm.Sections[0].Tiles);
         Assert.Equal(["Farbe", "Akzentfarbe"], vm.Section("top").ColorRows.Select(r => r.Label));
         Assert.Equal(AvatarCatalog.Swatches.Shoes, vm.Section("pants").ColorRows[1].Swatches.Select(s => s.Hex));
@@ -186,7 +187,7 @@ public class AvatarEditorViewModelTests
         var json = vm.CopyRecipe();
 
         using var doc = JsonDocument.Parse(json);
-        Assert.Equal(["name", "hair", "beard", "glasses", "hat", "neck", "extra", "top", "pants", "item", "colors"],
+        Assert.Equal(["name", "hair", "beard", "glasses", "hat", "neck", "extra", "top", "pants", "legs", "item", "colors"],
             doc.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["skin", "hair", "top", "pants", "shoes", "accent"],
             doc.RootElement.GetProperty("colors").EnumerateObject().Select(p => p.Name));
@@ -356,7 +357,7 @@ public class AvatarEditorWindowTests
 
             var buttons = Descendants(root).OfType<System.Windows.Controls.Button>().ToList();
             int options = AvatarCatalog.Hairstyles.Count + AvatarCatalog.Beards.Count + AvatarCatalog.Glasses.Count + AvatarCatalog.Hats.Count
-                          + AvatarCatalog.Neck.Count + AvatarCatalog.Extras.Count + AvatarCatalog.Tops.Count + AvatarCatalog.PantsStyles.Count;
+                          + AvatarCatalog.Neck.Count + AvatarCatalog.Extras.Count + AvatarCatalog.Tops.Count + AvatarCatalog.PantsStyles.Count + AvatarCatalog.Legwear.Count;
             Assert.Equal(options, buttons.Count(b => b.DataContext is OptionTile));
             Assert.Equal(options, Descendants(root).OfType<RigThumbnail>().Count());
             Assert.Equal(vm.Sections.SelectMany(s => s.ColorRows).Sum(r => r.Swatches.Count), buttons.Count(b => b.DataContext is ColorSwatch));

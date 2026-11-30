@@ -155,7 +155,7 @@ public partial class OverlayWindow : Window
         if (c.Phase != OverlayPhase.Waiting && c.Animation != _lastAnim)
         {
             if (c.Phase == OverlayPhase.WalkIn) _sound?.Play(Jingle.Hello);
-            else if (c.Animation == "happy") _sound?.Play(Jingle.Happy);
+            else if (c.Animation is "happy" or "backflip" or "dance" or "spin") _sound?.Play(Jingle.Happy);
             else if (c.Animation == "sad") _sound?.Play(Jingle.Sad);
             _lastAnim = c.Animation;
         }

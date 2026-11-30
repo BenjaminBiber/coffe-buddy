@@ -8,7 +8,7 @@ public class SharedContractTests
 {
     // DEFAULT aus tools/sprite-lab/rig.js, wie „Rezept kopieren“ es liefert (JSON.stringify)
     private const string DefaultRecipeJson =
-        """{"name":"Ben","hair":"messy","beard":"none","glasses":"none","hat":"none","neck":"none","extra":"none","top":"sweater","pants":"long","item":"coffee","colors":{"skin":"#fccc8c","hair":"#663d31","top":"#3c74a4","pants":"#62a6ba","shoes":"#335a86","accent":"#e9b949"}}""";
+        """{"name":"Ben","hair":"messy","beard":"none","glasses":"none","hat":"none","neck":"none","extra":"none","top":"sweater","pants":"long","legs":"none","item":"coffee","colors":{"skin":"#fccc8c","hair":"#663d31","top":"#3c74a4","pants":"#62a6ba","shoes":"#335a86","accent":"#e9b949"}}""";
 
     [Fact]
     public void Recipe_RoundTripsConfiguratorJson()
@@ -23,7 +23,7 @@ public class SharedContractTests
     public void Recipe_RoundTripsNonDefaultValues()
     {
         const string json =
-            """{"name":"Alice","hair":"afro","beard":"full","glasses":"sun","hat":"crown","neck":"tie","extra":"blush","top":"hoodie","pants":"shorts","item":"lunch","colors":{"skin":"#5e3a2a","hair":"#8a5ac8","top":"#2f4a78","pants":"#b8b2ac","shoes":"#e2a83a","accent":"#e8823c"}}""";
+            """{"name":"Alice","hair":"afro","beard":"full","glasses":"sun","hat":"crown","neck":"tie","extra":"blush","top":"hoodie","pants":"shorts","legs":"thighhighs","item":"lunch","colors":{"skin":"#5e3a2a","hair":"#8a5ac8","top":"#2f4a78","pants":"#b8b2ac","shoes":"#e2a83a","accent":"#e8823c"}}""";
         var recipe = JsonSerializer.Deserialize<AvatarRecipe>(json, CoffeeBuddyJson.Options)!;
         Assert.Equal(json, JsonSerializer.Serialize(recipe, CoffeeBuddyJson.Options));
         Assert.Equal(recipe, recipe.Sanitize());
@@ -69,6 +69,7 @@ public class SharedContractTests
         { "EXTRAS", nameof(AvatarCatalog.Extras) },
         { "TOPS", nameof(AvatarCatalog.Tops) },
         { "PANTS_STYLES", nameof(AvatarCatalog.PantsStyles) },
+        { "LEGWEAR", nameof(AvatarCatalog.Legwear) },
         { "ITEMS", nameof(AvatarCatalog.Items) },
     };
 

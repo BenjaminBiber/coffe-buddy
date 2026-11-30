@@ -27,7 +27,7 @@ for (const item of Object.keys(R.ITEMS))
   for (const a of Object.keys(R.ANIMS)) for (let i = 0; i < R.ANIMS[a].n; i++) add(`default-${item}`, v({ item }), a, i);
 
 // je Option eine Variante (idle, Frame 0)
-const options = { hair: R.HAIRSTYLES, beard: R.BEARDS, glasses: R.GLASSES, hat: R.HATS, neck: R.NECK, extra: R.EXTRAS, top: R.TOPS, pants: R.PANTS_STYLES };
+const options = { hair: R.HAIRSTYLES, beard: R.BEARDS, glasses: R.GLASSES, hat: R.HATS, neck: R.NECK, extra: R.EXTRAS, top: R.TOPS, pants: R.PANTS_STYLES, legs: R.LEGWEAR };
 for (const [prop, cat] of Object.entries(options)) for (const k of Object.keys(cat)) add(`${prop}-${k}`, v({ [prop]: k }), "idle", 0);
 
 // die Mischungen aus export.js (Galerie mix@3x.png und zubehoer@3x.png)
@@ -51,7 +51,12 @@ const moving = { tshirt: v({ top: "tshirt", pants: "shorts", hair: "long" }, { t
   hoodie: v({ top: "hoodie", beard: "full", glasses: "sun", item: "cigarette" }, { top: "#8a8a96" }),
   dress: v({ top: "dress", hair: "long", item: "none" }, { top: "#8662b8" }), skirt: v({ pants: "skirt", top: "blazer", hair: "ponytail" }, { pants: "#3e5a8c", accent: "#ece6dc" }),
   apron: v({ top: "apron", hair: "bun" }, { accent: "#7a5a40" }), overalls: v({ top: "overalls", item: "water" }, { top: "#ece6dc", pants: "#3e5a8c" }),
-  gown: v({ top: "gown", neck: "diamonds", hat: "crown", hair: "long" }, { top: "#e07a9a", accent: "#ece6dc" }) };
+  gown: v({ top: "gown", neck: "diamonds", hat: "crown", hair: "long" }, { top: "#e07a9a", accent: "#ece6dc" }),
+  flannel: v({ top: "flannel", pants: "lederhose", legs: "kneesocks", beard: "full" }, { top: "#c8504a", accent: "#2e2a33", pants: "#7a5a40" }),
+  croptop: v({ top: "croptop", pants: "dolphin", legs: "thighhighs", hat: "catears", hair: "ponytail", item: "none" }, { top: "#e07a9a", pants: "#2e2c36", accent: "#ece6dc" }),
+  baggy: v({ top: "polo", pants: "baggy", legs: "furboots", item: "water" }, { top: "#4c9a5c", accent: "#ece6dc", shoes: "#7a5a40" }),
+  panther: v({ top: "panther", item: "coffee" }), cow: v({ top: "cow", hair: "long", item: "none" }),
+  skirtboots: v({ pants: "skirt", legs: "furboots", top: "croptop", hair: "bun", item: "none" }, { shoes: "#ece8e4", pants: "#3c3844", top: "#3c3844" }) };
 for (const [name, r] of Object.entries(moving)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`moving-${name}`, r, a, i);
 
 // Blinzeln und ohne Sticker-Rand

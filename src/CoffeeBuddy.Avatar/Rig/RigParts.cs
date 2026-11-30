@@ -139,7 +139,7 @@ internal static class RigParts
     public static readonly IReadOnlyDictionary<string, int> HatClip = new Dictionary<string, int>
     {
         ["none"] = 0, ["beanie"] = 25, ["pompom"] = 25, ["cap"] = 25, ["tophat"] = 22, ["cowboy"] = 22, ["crown"] = 22, ["chef"] = 22,
-        ["santa"] = 25, ["party"] = 0, ["headband"] = 0, ["bow"] = 0, ["headphones"] = 0,
+        ["santa"] = 25, ["party"] = 0, ["headband"] = 0, ["bow"] = 0, ["headphones"] = 0, ["catears"] = 0,
     };
 
     // Farbschlüssel für Kopfhörer-Muschel und Halszubehör (PHONE_KEY, NECK_KEY in rig.js)
@@ -157,6 +157,17 @@ internal static class RigParts
     {
         ['o'] = Fx("glO"), ['a'] = Fx("white"), ['b'] = Fx("gl2"), ['c'] = Fx("gl3"),
     };
+
+    // Kostüme mit fester Farbe (COSTUMES in rig.js); Pfoten, Hufe, Schwanzquaste und Hörner
+    public static readonly IReadOnlyDictionary<string, string> Costumes = new Dictionary<string, string> { ["panther"] = "#ec8fb5", ["cow"] = "#f4f0ea" };
+    public static readonly IReadOnlyDictionary<char, int> PawKey = new Dictionary<char, int> { ['F'] = Code(Top, 1), ['G'] = Code(Top, 4) };
+    public static readonly IReadOnlyDictionary<char, int> HoofKey = new Dictionary<char, int> { ['F'] = Fx("spot"), ['G'] = Fx("frame") };
+    public static readonly IReadOnlyDictionary<char, int> TuftKey = new Dictionary<char, int> { ['o'] = Fx("frame"), ['s'] = Fx("spot") };
+    public static readonly IReadOnlyDictionary<char, int> HornKey = new Dictionary<char, int> { ['o'] = Fx("mugO"), ['a'] = Fx("mug1"), ['b'] = Fx("mug3") };
+
+    // Kragenspitzen hell, Schatten darunter (SHIRT_COLLAR in rig.js)
+    public static readonly (int X, int Y)[] ShirtCollarLight = [(36, 41), (37, 41), (38, 41), (37, 42), (38, 42), (38, 43), (44, 41), (45, 41), (46, 41), (44, 42), (45, 42), (44, 43)];
+    public static readonly (int X, int Y)[] ShirtCollarDark = [(36, 42), (37, 43), (38, 44), (39, 43), (46, 42), (45, 43), (44, 44), (43, 43)];
 
     // ---------- Gegenstände, rig.js Z. 226–236 ----------
     private static Dictionary<char, int> Key(params (char C, string Fx)[] k) => k.ToDictionary(e => e.C, e => Fx(e.Fx));

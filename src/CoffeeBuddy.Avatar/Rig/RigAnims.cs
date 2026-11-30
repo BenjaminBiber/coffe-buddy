@@ -1,6 +1,6 @@
 namespace CoffeeBuddy.Avatar.Rig;
 
-/// <summary>Pose eines Frames (Objekt b in poseOf, rig.js Z. 277). Arme: [Schulter, Ellbogen, Unterarm-Verkürzung]; Beine: [Hüfte, Knie, Schuhstellung].</summary>
+/// <summary>Pose eines Frames (Objekt b in poseOf, rig.js Z. 277). Arme: [Schulter, Ellbogen, Unterarm-Verkürzung]; Beine: [Hüfte, Knie, Schuhstellung, Länge (Standard 1)].</summary>
 internal sealed class Pose
 {
     public double[] Far = [];
@@ -9,6 +9,14 @@ internal sealed class Pose
     public double[] LegN = [0, 0];
     public int Bob;
     public int Jump;
+    /// <summary>Ganze Figur waagerecht versetzen (Tanzen).</summary>
+    public int Dx;
+    /// <summary>Ganze Figur in Achteldrehungen im Uhrzeigersinn drehen (Salto).</summary>
+    public int Rot;
+    /// <summary>Ganze Figur waagerecht spiegeln (Wirbelsturm: halbe Drehung).</summary>
+    public bool Flip;
+    /// <summary>Phase des Wirbelsturms um die Figur (0 = keiner) und Dicke seiner Bänder (von 24).</summary>
+    public int Tornado, Swirl;
     public int[] Head = [0, 0];
     public string Eyes = "open";
     public string Mouth = "flat";
@@ -80,6 +88,55 @@ internal static class RigAnims
         {
             b.Head = [-1, 2]; b.Bob = i == 2 || i == 3 ? 2 : 1; b.Eyes = i == 3 ? "closed" : "sad"; b.Brows = "sad"; b.Mouth = "sad";
             if (item != "none") { b.Far = [5, 50, 0.6]; b.LowArm = true; }
+        }),
+        new("backflip", "Salto", 12, 12, (i, b, _) =>
+        {
+            // Hocke, Absprung, sieben Achteldrehungen in der Luft (Rot), Landung und „Ta-da!“
+            b.Rot = new[] { 0, 0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0 }[i];
+            b.Jump = new[] { 0, -4, -14, -18, -20, -21, -21, -20, -18, -6, 0, 0 }[i];
+            var tuck = b.Rot != 0;
+            double cr = i == 0 || i == 10 ? 26 : i == 9 ? 6 : 0;
+            b.LegF = tuck ? [95, 110] : [cr * 0.6, cr * 1.6]; b.LegN = tuck ? [100, 110] : [cr * 0.6, cr * 1.6];
+            b.Far = i == 0 ? [-40, 20, 1] : tuck ? [70, 70, 1] : i == 10 ? [70, 20, 1] : i == 11 ? [125, 35, 1] : [165, 5, 1];
+            b.Near = i == 0 ? [-40, 20, 1] : tuck ? [75, 70, 1] : i == 10 ? [70, 20, 1] : i == 11 ? [-140, -25, 1] : [170, 5, 1];
+            b.ItemT = 0.001;
+            b.Eyes = tuck ? "closed" : "happy"; b.Mouth = tuck ? "o" : "big";
+        }),
+        new("karate", "Karate", 8, 12, (i, b, _) =>
+        {
+            // breiter Stand mit Deckung; Fauststoß mit dem fernen, dann dem nahen Arm, danach Vorwärtstritt mit dem nahen Bein
+            b.LegF = [-16, 12]; b.LegN = [18, 12]; b.Head = [-1, 0]; b.Brows = "angry";
+            b.Far = i == 2 || i == 3 ? [90, 0, 1] : i == 5 || i == 6 ? [-35, 40, 1] : [45, 105, 0.9];
+            b.Near = i == 5 || i == 6 ? [88, 0, 1.9] : [25, 115, 0.9];   // der nahe Arm muss am Rumpf vorbei
+            if (i == 8 || i == 11) b.LegN = [85, 110];
+            if (i == 9 || i == 10) { b.LegN = [86, 0, 1, 1.9]; b.LegF = [-8, 6]; }   // gestreckt, damit der Fuß vor dem Rumpf erscheint
+            b.Mouth = i == 2 || i == 5 || i == 9 ? "big" : i == 3 || i == 6 || i == 10 ? "o" : "flat";
+            b.ItemT = 0.001;
+        }),
+        new("dance", "Tanzen", 8, 8, (i, b, _) =>
+        {
+            // Disco: abwechselnd mit einem Arm nach oben zeigen, Hüfte wiegt hin und her, im Takt in die Knie
+            var first = i < 4;
+            b.Dx = new[] { 0, -1, -2, -1, 0, 1, 2, 1 }[i]; b.Bob = i % 2; b.Head = [first ? -1 : 1, 0];
+            b.Near = first ? [-150, -10, 1] : [30, -95, 0.8];
+            b.Far = first ? [-25, 95, 0.8] : [155, 10, 1];
+            b.LegF = i % 2 == 1 && !first ? [14, 32] : [4, 2]; b.LegN = i % 2 == 1 && first ? [14, 32] : [-4, 2];
+            b.ItemT = 0.001;
+            b.Eyes = i % 4 == 3 ? "closed" : "happy"; b.Mouth = "big";
+        }),
+        new("spin", "Wirbelsturm", 12, 16, (i, b, _) =>
+        {
+            // Easter Egg: hochspringen, nach hinten ausholen, treten, herumdrehen, dann im Wirbelsturm kreiseln
+            b.Brows = "angry";
+            if (i == 0) { b.LegF = [15.6, 41.6]; b.LegN = [15.6, 41.6]; b.Far = [-40, 20, 1]; b.Near = [-40, 20, 1]; return; }
+            if (i == 1) { b.Jump = -8; b.Far = [165, 5, 1]; b.Near = [170, 5, 1]; b.Mouth = "o"; return; }
+            if (i == 2) { b.Jump = -10; b.Far = [-60, 10, 1]; b.Near = [-60, 10, 1]; b.Head = [1, 0]; return; }
+            if (i == 3) { b.Jump = -8; b.LegN = [86, 0, 1, 1.9]; b.LegF = [-8, 6]; b.Far = [45, 105, 0.9]; b.Near = [25, 115, 0.9]; b.Mouth = "big"; return; }
+            if (i == 15) { b.LegF = [-16, 12]; b.LegN = [18, 12]; b.Far = [45, 105, 0.9]; b.Near = [25, 115, 0.9]; b.Mouth = "big"; b.Tornado = 12; b.Swirl = 4; return; }
+            // 4–14: Arme ausgebreitet, jedes zweite Frame gespiegelt (= halbe Drehung); der Wirbel schließt sich um die Figur und öffnet sich wieder
+            b.Flip = i % 2 == 0; b.Jump = i == 4 ? -8 : -6 - i % 2; b.Far = [90, 0, 1]; b.Near = [-90, 0, 1];
+            b.Tornado = i - 3; b.Swirl = i == 4 ? 8 : i == 5 ? 16 : i == 14 ? 12 : 24;
+            b.Eyes = "closed"; b.ItemT = 0.001;
         }),
     ];
 

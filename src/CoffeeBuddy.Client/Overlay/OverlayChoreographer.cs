@@ -91,6 +91,10 @@ public sealed class OverlayChoreographer : IDisposable
     {
         Emotion.Happy => "happy",
         Emotion.Sad => "sad",
+        Emotion.Backflip => "backflip",
+        Emotion.Karate => "karate",
+        Emotion.Dance => "dance",
+        Emotion.Spin => "spin",
         _ => "wave",
     };
 

@@ -45,10 +45,10 @@ public sealed class MessageComposeWindow : Window
         panel.Children.Add(people);
 
         panel.Children.Add(new TextBlock { Text = "Gefühl:", FontWeight = FontWeights.Bold });
-        var feelings = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 10) };
+        var feelings = new WrapPanel { MaxWidth = 300, Margin = new Thickness(0, 4, 0, 10) };
         foreach (var e in MessageTexts.All)
         {
-            var radio = new RadioButton { Content = MessageTexts.Label(e), GroupName = "emotion", Margin = new Thickness(0, 0, 12, 0) };
+            var radio = new RadioButton { Content = MessageTexts.Label(e), GroupName = "emotion", Margin = new Thickness(0, 0, 12, 4) };
             _emotions[e] = radio;
             feelings.Children.Add(radio);
         }

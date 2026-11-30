@@ -22,7 +22,7 @@ public static partial class RigRenderer
         ArgumentNullException.ThrowIfNull(recipe);
         opts ??= new RigRenderOptions();
         var t = DrawFrame(recipe, anim, frame, opts.Blink, opts.Info);
-        var pal = Palette(recipe.Colors ?? DefaultColors);
+        var pal = Palette(recipe.Colors ?? DefaultColors, recipe.Top);
         var data = new byte[W * W * 4];
         for (var p = 0; p < W * W; p++)   // rig.js Z. 476–480
         {
@@ -53,9 +53,10 @@ public static partial class RigRenderer
     private static byte ClampByte(double v) => (byte)Math.Clamp(Math.Round(v, MidpointRounding.ToEven), 0, 255);
 
     // palette (rig.js Z. 471) – fehlende oder ungültige Farben fallen auf DEFAULT zurück
-    private static int[][][] Palette(AvatarColors c)
+    private static int[][][] Palette(AvatarColors c, string? top)
     {
-        string[] hex = [Pick(c.Skin, DefaultColors.Skin), Pick(c.Hair, DefaultColors.Hair), Pick(c.Top, DefaultColors.Top),
+        var topHex = top != null && Costumes.TryGetValue(top, out var costumeHex) ? costumeHex : Pick(c.Top, DefaultColors.Top);   // Kostüme haben eine feste Farbe
+        string[] hex = [Pick(c.Skin, DefaultColors.Skin), Pick(c.Hair, DefaultColors.Hair), topHex,
             Pick(c.Pants, DefaultColors.Pants), Pick(c.Shoes, DefaultColors.Shoes), Pick(c.Accent, DefaultColors.Accent)];
         return PaletteCache.GetOrAdd(string.Join(",", hex), _ => hex.Select(Ramp).ToArray());
     }
@@ -71,8 +72,9 @@ public static partial class RigRenderer
         string item = recipe.Item ?? "none", hairStyle = recipe.Hair ?? "", top = recipe.Top ?? "", pants = recipe.Pants ?? "";
         var t = new int[W * W];
         var P = RigAnims.PoseOf(item, anim, i);
-        var lf0 = Limb(HipF, P.LegF[0], -P.LegF[1], TH, SN);
-        var ln0 = Limb(HipN, P.LegN[0], -P.LegN[1], TH, SN);
+        static double LegLen(double[] a) => a.Length > 3 ? a[3] : 1;   // [Hüfte, Knie, Schuh, Länge]
+        var lf0 = Limb(HipF, P.LegF[0], -P.LegF[1], TH * LegLen(P.LegF), SN * LegLen(P.LegF));
+        var ln0 = Limb(HipN, P.LegN[0], -P.LegN[1], TH * LegLen(P.LegN), SN * LegLen(P.LegN));
         int by = Round(68 - Math.Max(lf0[1][1], ln0[1][1] - 2)) + P.Jump, uy = by + P.Bob;   // der tiefere Fuß steht, daraus entsteht das Wippen
         int hx = P.Head[0], hy = uy + P.Head[1];
         var hair = GetHairMasks(hairStyle);
@@ -80,38 +82,119 @@ public static partial class RigRenderer
         var hat = recipe.Hat != null && HatClip.ContainsKey(recipe.Hat) ? recipe.Hat : "none";
         var clipY = HatClip[hat];
 
-        // 1) Haare hinten
+        // 1) Haare hinten, Kostüm-Schwanz
         if (hair.Back != null) Paint(t, Shift(hair.Back, hx, hy), Hair, new PaintOptions { Hair = true });
+        var costume = Costumes.ContainsKey(top) ? top : null;
+        // Kuh-Flecken: färbt Kostüm-Pixel (ohne Kontur) in den Kreisen dunkel
+        void Spots(params (double Cx, double Cy, double R)[] discs)
+        {
+            foreach (var (cx, cy, r) in discs)
+                for (var y = (int)Math.Floor(cy - r); y <= Math.Ceiling(cy + r); y++)
+                    for (var x = (int)Math.Floor(cx - r); x <= Math.Ceiling(cx + r); x++)
+                    {
+                        if (!Inb(x, y) || Sq(x - cx) + Sq(y - cy) > r * r) continue;
+                        var c = t[y * W + x];
+                        if (MatOf(c) == Top && ToneOf(c) != 4) t[y * W + x] = Fx("spot");
+                    }
+        }
+        if (costume != null)   // Schwanz hinter dem Körper: Panther lang und hochgebogen, Kuh hängend mit Quaste
+        {
+            var m = Mk();
+            int[][] pts = costume == "panther" ? [[49, 56], [54, 58], [58, 56], [60, 51], [60, 46], [62, 43]] : [[49, 55], [53, 59], [55, 64]];
+            for (var k = 1; k < pts.Length; k++) Capsule(m, pts[k - 1][0], pts[k - 1][1] + uy, pts[k][0], pts[k][1] + uy, costume == "panther" ? 1.3 : 1);
+            Paint(t, m, Top, new PaintOptions { Sh = 0 });
+            if (costume == "cow") Stamp(t, [".oo.", "osso", "osso", ".oo."], 54, 64 + uy, TuftKey);
+        }
 
-        // 2) Beine und Schuhe, ferner Fuß steht 2 Pixel höher; unter dem Rock sind die Beine nackt
-        var bare = pants == "skirt";
+        // 2) Beine und Schuhe, ferner Fuß steht 2 Pixel höher; unter kurzen Hosen und Röcken sind die Beine nackt
+        var legs = recipe.Legs != null && AvatarCatalog.Legwear.Any(o => o.Id == recipe.Legs) ? recipe.Legs : "none";
+        if (costume != null) pants = "long";
+        var pm = costume != null ? Top : Pants;
+        bool skinThigh = pants == "skirt" || pants == "dolphin", skinShin = skinThigh || pants == "shorts" || pants == "lederhose";
+        static double[] At(double[] a, double[] b, double f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
         void Leg(double[] hip, double[] ang, bool near)
         {
             double[] h = [hip[0], hip[1] + by];
-            var l = Limb(h, ang[0], -ang[1], TH, SN);
+            var l = Limb(h, ang[0], -ang[1], TH * LegLen(ang), SN * LegLen(ang));
             double[] knee = l[0], ank = l[1];
-            if (pants == "shorts" || bare)
+            if (skinShin)
             {
                 var s = Mk();
-                if (bare) Capsule(s, h[0], h[1], knee[0], knee[1], 3);
+                if (skinThigh) Capsule(s, h[0], h[1], knee[0], knee[1], 3);
                 Capsule(s, knee[0], knee[1], ank[0], ank[1], 2.8);
                 Paint(t, s, Skin);
+                if (legs is "kneesocks" or "thighhighs")   // Strümpfe in Akzentfarbe mit dunklem Bündchen
+                {
+                    var thigh = legs == "thighhighs";
+                    var s0 = thigh ? At(h, knee, 0.45) : At(knee, ank, 0.2);
+                    var st = Mk();
+                    if (thigh) Capsule(st, s0[0], s0[1], knee[0], knee[1], 3.1);
+                    var k0 = thigh ? knee : s0;
+                    Capsule(st, k0[0], k0[1], ank[0], ank[1], 2.9);
+                    var end = thigh ? knee : ank;
+                    double nx = end[0] - s0[0], ny = end[1] - s0[1], nl = double.Hypot(nx, ny);
+                    if (nl == 0) nl = 1;
+                    for (var p = 0; p < W * W; p++) if (st[p] != 0 && ((p % W - s0[0]) * nx + (p / W - s0[1]) * ny) / nl < 1.5) st[p] = 2;
+                    Paint(t, st, Acc);
+                }
             }
             var m = Mk();
-            if (!bare) Capsule(m, h[0], h[1], knee[0], knee[1], LegR);
-            if (!bare && pants != "shorts") Capsule(m, knee[0], knee[1], ank[0], ank[1], LegR);
-            if (near && !bare) Rect(m, 35, 57 + by, 49, 61 + by);
-            Paint(t, m, Pants);
+            var hem = Mk();
+            var r = pants == "baggy" ? LegR + 1 : LegR;
+            if (pants == "dolphin")
+            {
+                var e = At(h, knee, 0.45);
+                Capsule(m, h[0], h[1], e[0], e[1], LegR + 0.3); Capsule(hem, h[0], h[1], e[0], e[1], LegR + 0.3);
+            }
+            else if (pants != "skirt") Capsule(m, h[0], h[1], knee[0], knee[1], r);
+            if (pants is "long" or "baggy") Capsule(m, knee[0], knee[1], ank[0], ank[1] + (pants == "baggy" ? 1.5 : 0), r);
+            if (near && pants != "skirt") Rect(m, 35, 57 + by, 49, 61 + by);
+            void Shoe()   // Pfoten bzw. Hufe beim Kostüm
+            {
+                var pose = ang.Length > 2 ? (int)ang[2] : 0;   // ang[2] | 0
+                Stamp(t, ShoePoses[pose], Round(ank[0]) - 7, Math.Min(Round(ank[1]), (near ? 70 : 68) + P.Jump) + 1,
+                    costume == "cow" ? HoofKey : costume != null ? PawKey : null);
+            }
+            if (pants == "baggy") Shoe();   // weite Hosenbeine fallen über den Schuh
+            Paint(t, m, pm);
             for (var y = 57 + by; y <= 59 + by; y++)
                 for (var x = 30; x < 56; x++)
                 {
                     var p = y * W + x;
-                    if (MatOf(t[p]) == Pants && ToneOf(t[p]) == 1) t[p] = Code(Pants, 2);
+                    if (MatOf(t[p]) == pm && ToneOf(t[p]) == 1) t[p] = Code(pm, 2);
                 }
-            var shoe = ang.Length > 2 ? (int)ang[2] : 0;   // ang[2] | 0
-            Stamp(t, ShoePoses[shoe], Round(ank[0]) - 7, Math.Min(Round(ank[1]), (near ? 70 : 68) + P.Jump) + 1);
+            if (pants == "dolphin")   // Einfassung in Akzentfarbe am Saum
+                for (var p = W; p < W * (W - 2); p++)
+                    if (hem[p] != 0 && m[p + W] == 0) { t[p] = Code(Acc, 2); if (hem[p - W] != 0) t[p - W] = Code(Acc, 1); }
+            if (costume == "cow")
+            {
+                var c = near ? At(h, knee, 0.5) : At(knee, ank, 0.4);
+                Spots((c[0], c[1], near ? 1.8 : 1.6));
+            }
+            if (pants != "baggy") Shoe();
+            if (legs == "furboots")   // flauschiger Schaft bis über die halbe Wade, ausgefranster Rand
+            {
+                var b = Mk(); var o = Mk();
+                var t0 = At(ank, knee, 0.6);
+                int ax = Round(ank[0]), ay = Round(ank[1]);
+                Capsule(b, t0[0], t0[1], ank[0], ank[1] + 1, 3.8); Capsule(o, t0[0], t0[1], ank[0], ank[1] + 1, 4.8);
+                for (var y = 0; y < W; y++)
+                    for (var x = 0; x < W; x++)
+                    {
+                        var p = y * W + x;
+                        if (o[p] != 0 && b[p] == 0 && Hash(x - ax, y - ay) < 0.45) b[p] = 1;
+                        if (b[p] != 0) { var n = Hash(x - ax + 7, y - ay + 3); if (n < 0.18) b[p] = 3; else if (n < 0.3) b[p] = 2; }
+                    }
+                Paint(t, b, Shoes, new PaintOptions { Hl = 1, Sh = 1 });
+            }
         }
         Leg(HipF, P.LegF, false); Leg(HipN, P.LegN, true);
+        if (pants == "lederhose")   // Hosenlatz mit Hirschhorn-Knöpfen
+        {
+            for (var y = 57; y <= 60; y++) { Px(t, 38, y + by, Code(Pants, 3)); Px(t, 44, y + by, Code(Pants, 3)); }
+            for (var x = 39; x <= 43; x++) Px(t, x, 60 + by, Code(Pants, 3));
+            Px(t, 39, 58 + by, Fx("mug2")); Px(t, 43, 58 + by, Fx("mug2"));
+        }
 
         // Rock und Kleid: ausgestellter Saum über den Oberschenkeln, oben vom Rumpf verdeckt, mit Falten
         void Skirt(int mat, int y1, double flare = 0.32, double[]? folds = null, double spread = 0.03)
@@ -138,7 +221,47 @@ public static partial class RigRenderer
 
         // 3) Rumpf: Pixel aus der Referenz, Varianten ändern nur Details
         Stamp(t, RefTorso, OX + 15, OY + 28 + uy, stripe: stripe);
+        void Tp(int x, int y, int c) => Px(t, x, y + uy, c);
+        // Karomuster: senkrechte Streifen in Akzentfarbe, waagerechte als dunkler Ton, Kreuzungen dunkler Akzent
+        void Plaid(int p)
+        {
+            var c = t[p];
+            if (MatOf(c) != Top || ToneOf(c) == 4) return;
+            int tone = ToneOf(c), x = p % W, y = p / W;
+            bool hz = ((y - uy - 41) % 5 + 5) % 5 < 2, vt = x % 5 < 2;
+            if (hz && vt) t[p] = Code(Acc, Math.Min(3, tone + 1)); else if (vt) t[p] = Code(Acc, tone); else if (hz) t[p] = Code(Top, Math.Min(3, tone + 2));
+        }
+        if (top == "flannel") for (var y = 39 + uy; y <= 57 + uy; y++) for (var x = 33; x <= 50; x++) if (Inb(x, y)) Plaid(y * W + x);
+        if (top is "shirt" or "flannel" or "polo")   // Kragenspitzen; Hemd mit Knopfleiste, Polo mit kurzer Leiste und Logo
+        {
+            var polo = top == "polo";
+            for (var y = 44; y <= (polo ? 47 : 55); y++) Tp(41, y, Code(Top, 2));
+            foreach (var y in polo ? new[] { 44, 46 } : [46, 50, 54]) Tp(41, y, Code(Top, 4));
+            foreach (var (x, y) in ShirtCollarLight) Tp(x, y, Code(Top, 0));
+            foreach (var (x, y) in ShirtCollarDark) Tp(x, y, Code(Top, 3));
+            if (polo) { Tp(45, 46, Code(Acc, 1)); Tp(46, 46, Code(Acc, 1)); Tp(45, 47, Code(Acc, 2)); Tp(46, 47, Code(Acc, 2)); }
+        }
+        if (top == "croptop")   // endet über dem Bauchnabel: darunter Haut, Saum etwas dunkler
+        {
+            for (var y = 50; y <= 56; y++)
+                for (var x = 34; x <= 49; x++)
+                {
+                    var c = t[(y + uy) * W + x];
+                    if (MatOf(c) != Top) continue;
+                    var tone = ToneOf(c);
+                    if (y == 50) { if (tone != 4) Tp(x, y, Code(Top, 3)); }
+                    else Tp(x, y, Code(Skin, tone == 4 ? 4 : tone >= 2 ? 2 : 1));
+                }
+            Tp(41, 54, Code(Skin, 3));
+        }
+        if (costume == "cow") Spots((37, 46 + uy, 2.2), (46, 51 + uy, 2.6), (40, 55 + uy, 1.8), (47, 43 + uy, 1.4));
         DrawTopDetails(t, top, uy);
+        if (pants == "lederhose" && top is not ("dress" or "gown" or "apron" or "overalls"))   // Hosenträger mit Quersteg und Stickerei
+        {
+            var m = Mk(); Rect(m, 37, 41 + uy, 38, 56 + uy); Rect(m, 45, 41 + uy, 46, 56 + uy); Rect(m, 37, 46 + uy, 46, 48 + uy);
+            Paint(t, m, Pants, new PaintOptions { Sh = 0 });
+            Tp(41, 47, Code(Acc, 1)); Tp(42, 47, Code(Acc, 1)); Tp(40, 47, Fx("white")); Tp(43, 47, Fx("white"));
+        }
 
         // 4) Kopf: berechneter Schädel, darüber das Gesicht aus der Referenz (rig.js Z. 338–356)
         var skull = Mk();
@@ -193,7 +316,8 @@ public static partial class RigRenderer
         var hairTop = 15;   // oberste belegte Zeile über der Kopfmitte, relativ zum Kopf
         for (var y = 1; y < 30 + hy; y++)
             if (Enumerable.Range(39, 5).Any(x => t[y * W + x + hx] != 0)) { hairTop = y - hy; break; }
-        if (hat != "none" && hat != "headphones") DrawHat(t, hat, hx, hy, hairTop);
+        if (hat == "catears" || (hat == "none" && costume != null)) DrawEars(t, hat, costume, hx, hy);
+        if (hat is not ("none" or "headphones" or "catears")) DrawHat(t, hat, hx, hy, hairTop);
         if (hat == "headphones")
         {
             // Bügel: Viertelbogen von der Ohrmuschel hinauf zum Scheitel, Höhe nach der Frisur; hinter dem Scheitel verdeckt
@@ -255,7 +379,7 @@ public static partial class RigRenderer
             double[] el = l[0], wr = l[1], d2 = l[2];
             double[] hand = [wr[0] + d2[0] * 2.5, wr[1] + d2[1] * 2.5];
             int hxr = Round(hand[0]), hyr = Round(hand[1]);
-            if (top == "tshirt" || top == "dress" || top == "gown")
+            if (top is "tshirt" or "dress" or "gown" or "polo" or "croptop")
             {
                 var sk = Mk(); Capsule(sk, s[0], s[1], el[0], el[1], 2.7); Capsule(sk, el[0], el[1], wr[0], wr[1], 2.7); Paint(t, sk, Skin);
                 var d1 = Dir(ang[0]);
@@ -267,6 +391,8 @@ public static partial class RigRenderer
             {
                 var m = Mk(); Capsule(m, s[0], s[1], el[0], el[1], ArmR); Capsule(m, el[0], el[1], wr[0], wr[1], ArmR);
                 Paint(t, m, Top, new PaintOptions { Stripe = stripe, Merge = [s[0], s[1], 5.5] });
+                if (top == "flannel") for (var p = 0; p < W * W; p++) if (m[p] != 0) Plaid(p);
+                if (costume == "cow") Spots((el[0], el[1], 1.6));
             }
             var it = withItem && item != "none" ? Items.GetValueOrDefault(item) : null;
             if (!(it != null && it.HideHand && P.ItemT == 0 && !P.LowArm)) Stamp(t, RefHand, hxr - 4, hyr - 3);
@@ -281,7 +407,62 @@ public static partial class RigRenderer
         Arm(ShN, P.Near, false);
         Arm(ShF, P.Far, true);
         if (info != null) { info.Mouth = (36 + hx, 36 + hy); info.Puff = P.Puff; }
+        if (P.Dx != 0 || P.Rot != 0 || P.Flip) Transform(t, P, by, info);
+        if (P.Tornado != 0) Tornado(t, P.Tornado, P.Swirl);
         return t;
+    }
+
+    // cos/sin der Achteldrehungen als Literale wie in rig.js, damit beide Bit für Bit gleich rechnen
+    private const double R2 = 0.7071067811865476;
+    private static readonly (double C, double S)[] Rot8 = [(1, 0), (R2, R2), (0, 1), (-R2, R2), (-1, 0), (-R2, -R2), (0, -1), (R2, -R2)];
+
+    private static readonly int[] Wob = [0, 1, 1, 1, 0, -1, -1, -1];
+
+    /// <summary>
+    /// Wirbelsturm in Akzentfarbe: Trichter mit Spitze am Boden, der sich windet (Wob). Gebogene Ringe (k) steigen mit der Phase auf,
+    /// Licht und Schatten (sh) laufen als Spiralbänder seitwärts, das wirkt wie Drehen. swirl = Dicke der Ringe von 24:
+    /// klein lässt die Figur durchscheinen, 24 verhüllt sie ganz.
+    /// </summary>
+    private static void Tornado(int[] t, int phase, int swirl)
+    {
+        if (swirl >= 24) Array.Clear(t);   // ganz geschlossen: die Figur ist im Wirbel verschwunden
+        for (var y = 6; y <= 76; y++)
+        {
+            int hw = 2 + (76 - y) * 2 / 5, cx = 41 + Wob[(phase + (y >> 3)) % 8];
+            for (var x = cx - hw; x <= cx + hw; x++)
+            {
+                int u = x - cx + hw, d = u - hw, k = (y * 3 + d * d * 12 / (hw * hw + 1) + phase * 7) % 24;
+                if (k >= swirl) continue;
+                var sh = (u * 3 + 240 - y * 2 + phase * 9) % 24;   // schräge Spiralbänder, laufen seitwärts
+                var edge = u < 2 || u > 2 * hw - 2;
+                Px(t, x, y, k == 0 && sh < 8 ? Fx("white") : Code(Acc, edge || sh >= 15 ? 3 : sh < 8 ? 1 : 2));
+            }
+        }
+        if (swirl < 12) return;
+        for (var s = 0; s < 6; s++)   // Funken, die um den Wirbel fliegen
+        {
+            int sx = 41 + (phase * 7 + s * 13) % 56 - 28, sy = 8 + (phase * 5 + s * 11) % 56;
+            Px(t, sx, sy, Fx("white")); Px(t, sx + 1, sy, Fx("white")); Px(t, sx + 2, sy, Code(Acc, 1)); Px(t, sx - 1, sy, Code(Acc, 1));
+        }
+    }
+
+    /// <summary>Ganze Figur versetzen (Dx), in Achteldrehungen um die Körpermitte drehen (Rot, im Uhrzeigersinn) und spiegeln (Flip).</summary>
+    private static void Transform(int[] t, Pose P, int by, RigRenderInfo? info)
+    {
+        var src = (int[])t.Clone();
+        var (c, s) = Rot8[P.Rot & 7];
+        double cx = 41.5, cy = 50.5 + by;
+        Array.Clear(t);
+        for (var y = 0; y < W; y++)
+            for (var x = 0; x < W; x++)
+            {
+                double u = (P.Flip ? 83 - x : x) - P.Dx - cx, v = y - cy;
+                int sx = Round(cx + c * u + s * v), sy = Round(cy - s * u + c * v);
+                if (Inb(sx, sy)) t[y * W + x] = src[sy * W + sx];
+            }
+        if (info == null) return;
+        info.Mouth = (P.Flip ? 83 - P.Dx - info.Mouth.X : info.Mouth.X + P.Dx, info.Mouth.Y);
+        if (info.Item is { } it) info.Item = P.Rot != 0 || P.Flip ? null : it with { X = it.X + P.Dx };
     }
 
     private static int FirstNonDot(string row)
@@ -311,6 +492,12 @@ public static partial class RigRenderer
             for (var x = 39; x <= 41; x++) { Pp(x, 27, s); Pp(x, 28, s); }
             Pp(30, 29, b); Pp(31, 28, b); Pp(32, 28, b); Pp(33, 27, b); Pp(39, 27, b); Pp(40, 28, b); Pp(41, 28, b); Pp(42, 29, b);
         }
+        if (P.Brows == "angry")   // entschlossen: Brauen zur Mitte hin gesenkt
+        {
+            for (var x = 30; x <= 33; x++) { Pp(x, 27, x >= 31 ? s : Code(Skin, 4)); Pp(x, 28, s); }
+            for (var x = 39; x <= 41; x++) { Pp(x, 27, s); Pp(x, 28, s); }
+            Pp(30, 27, b); Pp(31, 28, b); Pp(32, 28, b); Pp(33, 29, b); Pp(39, 29, b); Pp(40, 28, b); Pp(41, 28, b); Pp(42, 27, b);
+        }
         var m = P.Mouth;
         if (m != "flat")
         {
@@ -336,12 +523,6 @@ public static partial class RigRenderer
                 foreach (var x in new[] { 39, 43 }) { for (var y = 43; y <= 47; y++) Tp(x, y, Fx("cord")); Tp(x, 48, Fx("mug3")); }
                 break;
             }
-            case "shirt":   // Kragenspitzen, Knopfleiste, Knöpfe
-                for (var y = 44; y <= 55; y++) Tp(41, y, Code(Top, 2));
-                foreach (var y in new[] { 46, 50, 54 }) Tp(41, y, Code(Top, 4));
-                foreach (var (x, y) in new[] { (36, 41), (37, 41), (38, 41), (37, 42), (38, 42), (38, 43), (44, 41), (45, 41), (46, 41), (44, 42), (45, 42), (44, 43) }) Tp(x, y, Code(Top, 0));
-                foreach (var (x, y) in new[] { (36, 42), (37, 43), (38, 44), (39, 43), (46, 42), (45, 43), (44, 44), (43, 43) }) Tp(x, y, Code(Top, 3));
-                break;
             case "cardigan":
                 for (var y = 43; y <= 56; y++) for (var x = 38; x <= 43; x++) Tp(x, y, Code(Acc, x == 38 || x == 43 ? 2 : 1));
                 break;
@@ -387,6 +568,29 @@ public static partial class RigRenderer
                 break;
             }
         }
+    }
+
+    // Katzenohren bzw. Kostüm-Kopf (Panther: spitze Ohren, Kuh: Schlappohren und Hörner), sitzen auf der Frisur
+    private static void DrawEars(int[] t, string hat, string? costume, int hx, int hy)
+    {
+        int TopAt(int x) { for (var y = 1; y < 40 + hy; y++) if (t[y * W + x + hx] != 0) return y - hy; return 20; }   // oberste belegte Zeile der Spalte, relativ zum Kopf
+        if (costume == "cow" && hat == "none")
+        {
+            var m = Mk(); Capsule(m, 50.5, 23, 55, 27, 1.9); Capsule(m, 30.5, 22.5, 27, 26, 1.6);
+            Paint(t, Shift(m, hx, hy), Top, new PaintOptions { Sh = 1 });
+            foreach (var (x, y) in new[] { (52, 24), (53, 25), (54, 26), (29, 24), (28, 25) }) Px(t, x + hx, y + hy, Fx("ham"));
+            Stamp(t, ["o...", "oo..", "oao.", "oabo", ".oao"], 32 + hx, TopAt(34) - 3 + hy, HornKey);
+            Stamp(t, ["...o", "..oo", ".oao", "obao", "oao."], 45 + hx, TopAt(47) - 3 + hy, HornKey);
+            return;
+        }
+        var mat = hat == "catears" ? Acc : Top;
+        int fb = TopAt(34) + 3, bb = TopAt(47) + 3;
+        var ears = Mk(); var inner = Mk();
+        Tri(ears, 29.5, fb + 1, 37.5, fb - 1, 31.5, fb - 7); Tri(ears, 44, bb - 1, 52, bb + 1, 50, bb - 7);
+        Tri(inner, 31.5, fb, 35.5, fb - 1, 32.2, fb - 4.5); Tri(inner, 46, bb - 1, 50, bb, 49.4, bb - 4.5);
+        Paint(t, Shift(ears, hx, hy), mat, new PaintOptions { Hl = 1, Sh = 1 });
+        var sim = Shift(inner, hx, hy);
+        for (var p = 0; p < W * W; p++) if (sim[p] != 0 && MatOf(t[p]) == mat && ToneOf(t[p]) != 4) t[p] = Fx("ham");
     }
 
     // Kopfbedeckungen außer Kopfhörern; hairTop = oberste Haarzeile relativ zum Kopf

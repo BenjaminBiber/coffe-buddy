@@ -16,6 +16,7 @@ internal static class RigColors
         ("br1", "#f6d28e"), ("br2", "#d49a4e"), ("brO", "#6e4420"), ("lettuce", "#8fce6a"), ("ham", "#e8787a"),
         ("frame", "#2a2028"), ("sun", "#2a2430"), ("sunHi", "#5a5066"), ("cord", "#f4f0ea"),
         ("blush", "#f59a78"), ("gold", "#f2c14e"), ("gemR", "#d8434e"), ("gemB", "#4a8ee0"),
+        ("spot", "#3a3436"),
     ];
 
     private static readonly Dictionary<string, int> FxIndex =

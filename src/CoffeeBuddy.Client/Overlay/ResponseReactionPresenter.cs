@@ -46,7 +46,7 @@ public sealed class ResponseReactionPresenter : IReminderPresenter, Messages.IMe
         var request = new BuddyRequest(message.Id, "none", message.FromUserId, message.FromDisplayName,
             message.FromAvatar ?? AvatarOf(message.FromUserId) ?? new AvatarRecipe { Name = message.FromDisplayName },
             message.At, message.At);
-        _overlay.Enqueue(OverlayItem.ForMessage(request, message.Emotion, Messages.MessageTexts.Bubble(message)));
+        _overlay.Enqueue(OverlayItem.ForMessage(request, Messages.MessageTexts.EffectiveEmotion(message), Messages.MessageTexts.Bubble(message)));
     }
 
     /// <summary>Anfrage aus Sicht der anderen Person: sie ist es, die im Overlay erscheint.</summary>

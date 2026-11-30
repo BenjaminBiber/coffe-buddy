@@ -54,9 +54,24 @@ public sealed class MessageTests : IDisposable
     [InlineData(Emotion.Happy, "", "Bob freut sich!")]
     [InlineData(Emotion.Sad, " ", "Bob ist traurig …")]
     [InlineData(Emotion.Wave, "", "Bob winkt dir zu!")]
+    [InlineData(Emotion.Backflip, "", "Bob schlägt einen Salto!")]
+    [InlineData(Emotion.Karate, "", "Bob zeigt dir Karate. Hai-ya!")]
+    [InlineData(Emotion.Dance, "", "Bob tanzt für dich!")]
     [InlineData(Emotion.Happy, "Danke!", "Bob: Danke!")]
     public void Bubble_UsesTextOrEmotionDefault(Emotion emotion, string text, string expected) =>
         Assert.Equal(expected, MessageTexts.Bubble(Message(emotion, text)));
+
+    [Theory]
+    [InlineData("jump up whip back kick around and spin", true)]
+    [InlineData("Jump up, whip back, kick around and SPIN!", true)]
+    [InlineData("  jump   up whip back kick around and spin  ", true)]
+    [InlineData("jump up whip back kick around", false)]
+    [InlineData("", false)]
+    public void SpinPhrase_TurnsAnyEmotionIntoSpin(string text, bool spins) =>
+        Assert.Equal(spins ? Emotion.Spin : Emotion.Sad, MessageTexts.EffectiveEmotion(Message(Emotion.Sad, text)));
+
+    [Fact]
+    public void Spin_IsNotOfferedInDialog() => Assert.DoesNotContain(Emotion.Spin, MessageTexts.All);
 
     [Fact]
     public void Incoming_GoesToPresenter()
@@ -118,6 +133,10 @@ public sealed class MessageChoreographyTests
     [InlineData(Emotion.Happy, "happy")]
     [InlineData(Emotion.Sad, "sad")]
     [InlineData(Emotion.Wave, "wave")]
+    [InlineData(Emotion.Backflip, "backflip")]
+    [InlineData(Emotion.Karate, "karate")]
+    [InlineData(Emotion.Dance, "dance")]
+    [InlineData(Emotion.Spin, "spin")]
     public void MessageMode_PlaysEmotion_ThenIdlesWithBubble_UntilOk(Emotion emotion, string anim)
     {
         using var c = new OverlayChoreographer(_time, Distance, new Random(1), OverlayMode.Message, emotion: emotion);

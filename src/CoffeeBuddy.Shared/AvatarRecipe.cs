@@ -14,6 +14,7 @@ public sealed record AvatarRecipe
     public string Extra { get; init; } = "none";
     public string Top { get; init; } = "sweater";
     public string Pants { get; init; } = "long";
+    public string Legs { get; init; } = "none";
     public string Item { get; init; } = "coffee";
     public AvatarColors Colors { get; init; } = new();
 
@@ -33,6 +34,7 @@ public sealed record AvatarRecipe
             Extra = Pick(AvatarCatalog.Extras, Extra, d.Extra),
             Top = Pick(AvatarCatalog.Tops, Top, d.Top),
             Pants = Pick(AvatarCatalog.PantsStyles, Pants, d.Pants),
+            Legs = Pick(AvatarCatalog.Legwear, Legs, d.Legs),
             Item = Pick(AvatarCatalog.Items, Item, d.Item),
             Colors = new AvatarColors
             {
