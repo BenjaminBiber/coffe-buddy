@@ -1,0 +1,35 @@
+name: client-release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (SemVer, z. B. 1.2.0)'
+        required: true
+      server_url:
+        description: 'Server-URL (leer = Repo-Variable COFFEE_SERVER_URL)'
+        required: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      SERVER_URL: ${{ inputs.server_url || vars.COFFEE_SERVER_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet test CoffeeBuddy.sln
+      - name: Publish
+        shell: pwsh
+        run: |
+          if (-not $env:SERVER_URL) { throw 'Server-URL fehlt (Eingabe server_url oder Repo-Variable COFFEE_SERVER_URL).' }
+          dotnet publish src/CoffeeBuddy.Client -p:PublishProfile=win-x64 "-p:Version=$env:VERSION" "-p:DefaultServerUrl=$env:SERVER_URL" -o publish
+      - run: dotnet tool install -g vpk
+      - name: Pack
+        shell: pwsh
+        run: vpk pack -u CoffeeBuddy -v $env:VERSION -p publish -e CoffeeBuddy.Client.exe --packTitle "Coffee Buddy" -o releases
+      - name: Upload
+        shell: pwsh
+        run: vpk upload github -o releases --repoUrl "https://github.com/${{ github.repository }}" --publish --releaseName "Coffee Buddy $env:VERSION" --tag "v$env:VERSION" --token "${{ secrets.GITHUB_TOKEN }}"
