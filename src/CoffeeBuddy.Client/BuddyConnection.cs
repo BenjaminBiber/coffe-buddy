@@ -99,6 +99,9 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
     public Task SetMutedAsync(string buddyId, bool muted) =>
         _hub.InvokeAsync(nameof(IBuddyHub.SetMuted), buddyId, muted);
 
+    public Task SetPresenceAsync(PresenceState state) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.SetPresence), state);
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _runLoop = RunAsync(_stop.Token);

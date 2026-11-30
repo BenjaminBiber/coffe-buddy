@@ -1,5 +1,6 @@
 using System.Windows;
 using CoffeeBuddy.Client.Overlay;
+using CoffeeBuddy.Client.Presence;
 using CoffeeBuddy.Client.Requests;
 using CoffeeBuddy.Client.Tray;
 using Microsoft.Extensions.DependencyInjection;
@@ -72,12 +73,14 @@ public partial class App : Application
         builder.Services.AddSingleton<ITrayMenuContributor, ExitMenu>();
         builder.Services.AddRequests();
         builder.Services.AddOverlay();
+        builder.Services.AddPresence();
 #if DEBUG
         builder.Services.AddSingleton<ITrayMenuContributor, DebugMenu>();
 #endif
         _host = builder.Build();
         _host.Services.GetRequiredService<BuddyDirectory>();
         _host.Services.StartRequests();
+        _host.Services.StartPresence();
         await _host.StartAsync();
         _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server}", cli.UserId, settings.ServerUrl);
     }
