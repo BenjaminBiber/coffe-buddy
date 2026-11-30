@@ -14,6 +14,9 @@ public sealed class AppSettings
     public string DisplayName { get; set; } = "";
     public bool SoundOn { get; set; } = true;
 
+    /// <summary>Stummgeschaltete Buddies (User-Ids); der Server speichert das ebenfalls, hier nur für die Menüanzeige.</summary>
+    public List<string> MutedBuddies { get; set; } = [];
+
     public static string DefaultServerUrl { get; } =
         typeof(AppSettings).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "DefaultServerUrl")?.Value is { Length: > 0 } url ? url : "http://localhost:5080";
