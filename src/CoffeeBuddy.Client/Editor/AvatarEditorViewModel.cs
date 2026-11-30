@@ -156,7 +156,8 @@ public sealed class AvatarEditorViewModel : Observable
         var neck = Some(AvatarCatalog.Neck, .3);
         var extra = Some(AvatarCatalog.Extras, .25);
         var top = Pick(Ids(AvatarCatalog.Tops));
-        var pants = _random.NextDouble() < .2 ? "shorts" : "long";
+        var pr = _random.NextDouble();
+        var pants = pr < .15 ? "shorts" : pr < .3 ? "skirt" : "long";
         var s = AvatarCatalog.Swatches.Hair;
         Recipe = Recipe with
         {
