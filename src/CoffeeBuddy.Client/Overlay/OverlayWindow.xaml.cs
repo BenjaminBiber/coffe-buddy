@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using CoffeeBuddy.Avatar;
 using CoffeeBuddy.Avatar.Rig;
 using CoffeeBuddy.Client.Requests;
+using CoffeeBuddy.Client.Sound;
 using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client.Overlay;
@@ -27,11 +28,17 @@ public partial class OverlayWindow : Window
     private ITimer? _demoTimer;
     private bool _bubbleShown;
     private bool _demoStarted;
+    private readonly SoundService? _sound;
+    private readonly OverlayEffects _effects;
+    private readonly Dictionary<(string Anim, int Frame), RigRenderInfo> _infos = [];
+    private string? _lastAnim;
 
-    public OverlayWindow(OverlayItem item, AvatarRecipe recipe, string text, TimeProvider time)
+    public OverlayWindow(OverlayItem item, AvatarRecipe recipe, string text, TimeProvider time, SoundService? sound = null)
     {
         _item = item;
         _time = time;
+        _sound = sound;
+        _effects = new OverlayEffects(time);
         InitializeComponent();
 
         Avatar.Recipe = recipe;
@@ -110,6 +117,33 @@ public partial class OverlayWindow : Window
         if (_choreographer is null) return;
         double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
         WalkOffset.X = _choreographer.Offset / dpi;
+        UpdateEffects(dpi);
+    }
+
+    /// <summary>Juice pro gezeichnetem Frame: Blinzeln, Hüpfer, Squash, Schatten und Partikel.</summary>
+    private void UpdateEffects(double dpi)
+    {
+        string anim = Avatar.Animation;
+        int frame = Avatar.CurrentFrame;
+        _effects.Update(new EffectInput(anim, frame, Avatar.Mirrored, _choreographer!.IsMoving, Avatar.ItemOverride, InfoOf(anim, frame)));
+        if (Avatar.Blink != _effects.Blink) Avatar.Blink = _effects.Blink;
+
+        double unit = PixelScaler.Factor(dpi) / dpi;
+        BounceOffset.Y = -_effects.Bounce * unit;
+        SquashScale.ScaleX = _effects.Squash ? (RigCatalog.Size + 1.0) / RigCatalog.Size : 1;
+        SquashScale.ScaleY = _effects.Squash ? (RigCatalog.Size - 1.0) / RigCatalog.Size : 1;
+        BackEffects.Show(_effects.Back());
+        FrontEffects.Show(_effects.Front());
+    }
+
+    /// <summary>Lage von Gegenstand und Mund im Frame (für Dampf und Rauch), je Frame einmal berechnet.</summary>
+    private RigRenderInfo InfoOf(string anim, int frame)
+    {
+        if (_infos.TryGetValue((anim, frame), out var info)) return info;
+        info = new RigRenderInfo();
+        if (RigCatalog.Anims.Any(a => a.Id == anim))
+            RigRenderer.RenderFrame(Avatar.Recipe with { Item = Avatar.ItemOverride ?? Avatar.Recipe.Item }, anim, frame, new RigRenderOptions { Info = info });
+        return _infos[(anim, frame)] = info;
     }
 
     private void Apply()
@@ -118,6 +152,13 @@ public partial class OverlayWindow : Window
         Avatar.Mirrored = c.Mirrored;
         Avatar.Loop = c.Loop;
         Avatar.Animation = c.Animation;
+        if (c.Phase != OverlayPhase.Waiting && c.Animation != _lastAnim)
+        {
+            if (c.Phase == OverlayPhase.WalkIn) _sound?.Play(Jingle.Hello);
+            else if (c.Animation == "happy") _sound?.Play(Jingle.Happy);
+            else if (c.Animation == "sad") _sound?.Play(Jingle.Sad);
+            _lastAnim = c.Animation;
+        }
 
         if (c.BubbleVisible && !_bubbleShown) PopBubble();
         else if (!c.BubbleVisible && _bubbleShown) HideBubble();
