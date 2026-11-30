@@ -39,6 +39,7 @@ public sealed class FakeNotifier : IRequestNotifier
         public Task LaterConfirmed(Guid requestId, DateTimeOffset at, string withId) =>
             Add(nameof(LaterConfirmed), requestId, at, withId);
         public Task Reminder(Guid requestId, string withId, string typeId) => Add(nameof(Reminder), requestId, withId, typeId);
+        public Task ReceiveMessage(BuddyMessage message) => Add(nameof(ReceiveMessage), message);
     }
 }
 

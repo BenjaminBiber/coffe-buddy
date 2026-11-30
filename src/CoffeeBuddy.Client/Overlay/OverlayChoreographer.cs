@@ -36,10 +36,12 @@ public sealed class OverlayChoreographer : IDisposable
     /// <param name="mode">Reaktion: WalkIn → Reaktion → kurze Idle → WalkOut, ohne Klick. Erinnerung: Idle bis <see cref="Dismiss"/> oder Zeitablauf.</param>
     /// <param name="reaction">Im Reaktionsmodus die gezeigte Antwort.</param>
     public OverlayChoreographer(TimeProvider time, int walkDistance, Random? random = null,
-        OverlayMode mode = OverlayMode.Request, ResponseKind? reaction = null)
+        OverlayMode mode = OverlayMode.Request, ResponseKind? reaction = null, Emotion? emotion = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(walkDistance);
         if (mode == OverlayMode.Reaction && reaction is null) throw new ArgumentNullException(nameof(reaction));
+        if (mode == OverlayMode.Message && emotion is null) throw new ArgumentNullException(nameof(emotion));
+        _emotion = emotion;
         _time = time;
         _random = random ?? Random.Shared;
         WalkDistance = walkDistance;
@@ -49,6 +51,7 @@ public sealed class OverlayChoreographer : IDisposable
     }
 
     private readonly ResponseKind? _reaction;
+    private readonly Emotion? _emotion;
 
     public OverlayMode Mode { get; }
     public int WalkDistance { get; }
@@ -81,6 +84,13 @@ public sealed class OverlayChoreographer : IDisposable
     {
         ResponseKind.Accept => "happy",
         ResponseKind.Decline => "sad",
+        _ => "wave",
+    };
+
+    public static string EmotionAnimation(Emotion emotion) => emotion switch
+    {
+        Emotion.Happy => "happy",
+        Emotion.Sad => "sad",
         _ => "wave",
     };
 
@@ -122,12 +132,14 @@ public sealed class OverlayChoreographer : IDisposable
         return true;
     }
 
-    /// <summary>Erinnerung mit „OK“ bestätigt: hinaus. Nur im Idle des Erinnerungsmodus wirksam.</summary>
+    /// <summary>Erinnerung oder Nachricht mit „OK“ bestätigt: hinaus. Im Idle dieser Modi wirksam, bei Nachrichten auch während der Emotion.</summary>
     public bool Dismiss()
     {
         lock (_lock)
         {
-            if (Phase != OverlayPhase.Idle || Mode != OverlayMode.Reminder) return false;
+            var idle = Phase == OverlayPhase.Idle && Mode is OverlayMode.Reminder or OverlayMode.Message;
+            var reacting = Phase == OverlayPhase.Reaction && Mode == OverlayMode.Message;
+            if (!idle && !reacting) return false;
             StopIdleTimers();
         }
         BeginWalkOut();
@@ -173,6 +185,13 @@ public sealed class OverlayChoreographer : IDisposable
                 SetAnim(anim, loop: true, mirrored: false);
                 _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, RestAfterReaction);
             }
+            else if (Mode == OverlayMode.Message)
+            {
+                Phase = OverlayPhase.Reaction;
+                var anim = EmotionAnimation(_emotion!.Value);
+                SetAnim(anim, loop: true, mirrored: false);
+                _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, RestAfterMessage);
+            }
             else
             {
                 Phase = OverlayPhase.Idle;
@@ -193,6 +212,19 @@ public sealed class OverlayChoreographer : IDisposable
             Phase = OverlayPhase.Idle;
             SetAnim("idle", loop: true, mirrored: false);
             _phaseTimer = Once(ReactionIdle, BeginWalkOut);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Nachrichtenmodus: nach der Emotion stehen bleiben, bis „OK“ oder Zeitablauf.</summary>
+    private void RestAfterMessage()
+    {
+        lock (_lock)
+        {
+            if (Phase != OverlayPhase.Reaction) return;
+            Phase = OverlayPhase.Idle;
+            SetAnim("idle", loop: true, mirrored: false);
+            _timeoutTimer = Once(Timeout, OnTimeout);
         }
         Changed?.Invoke();
     }

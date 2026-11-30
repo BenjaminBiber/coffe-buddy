@@ -49,6 +49,7 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         _hub.On<Guid, BuddyResponse>(nameof(IBuddyClient.ReceiveResponse), (id, r) => ResponseReceived?.Invoke(id, r));
         _hub.On<Guid, DateTimeOffset, string>(nameof(IBuddyClient.LaterConfirmed), (id, at, with) => LaterConfirmed?.Invoke(id, at, with));
         _hub.On<Guid, string, string>(nameof(IBuddyClient.Reminder), (id, with, type) => Reminder?.Invoke(id, with, type));
+        _hub.On<BuddyMessage>(nameof(IBuddyClient.ReceiveMessage), m => MessageReceived?.Invoke(m));
 
         _hub.Reconnecting += _ => { SetStatus(ConnectionStatus.Connecting); return Task.CompletedTask; };
         _hub.Reconnected += async _ => await JoinAsync();
@@ -75,6 +76,7 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
     public event Action<Guid, BuddyResponse>? ResponseReceived;
     public event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
     public event Action<Guid, string, string>? Reminder;
+    public event Action<BuddyMessage>? MessageReceived;
 
     /// <summary>Direkter Zugriff auf Hub-Methoden für Features (z. B. <c>InvokeAsync&lt;string&gt;("Ping")</c>).</summary>
     public HubConnection Hub => _hub;
@@ -101,6 +103,9 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
 
     public Task SaveAvatarAsync(AvatarRecipe recipe) =>
         _hub.InvokeAsync(nameof(IBuddyHub.SaveAvatar), recipe);
+
+    public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text) =>
+        _hub.InvokeAsync<MessageResult>(nameof(IBuddyHub.SendMessage), targets, emotion, text);
 
     public async Task SetDisplayNameAsync(string displayName)
     {

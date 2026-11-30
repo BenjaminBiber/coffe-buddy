@@ -245,7 +245,7 @@ public class RequestService(
     }
 
     /// <summary>Busy/DoNotDisturb mit erreichtem „Until“ gilt als frei.</summary>
-    private static PresenceKind Effective(PresenceState presence, DateTimeOffset now) =>
+    internal static PresenceKind Effective(PresenceState presence, DateTimeOffset now) =>
         presence.Kind is PresenceKind.Busy or PresenceKind.DoNotDisturb && presence.Until <= now
             ? PresenceKind.Free
             : presence.Kind;

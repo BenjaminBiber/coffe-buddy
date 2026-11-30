@@ -22,7 +22,12 @@ public static class RequestsServiceCollectionExtensions
         .AddSingleton<ResponsePanelController>()
         .AddSingleton<ITrayMenuContributor, OpenRequestsMenu>()
         .AddSingleton<ITrayMenuContributor, SendRequestMenu>()
-        .AddSingleton<ITrayMenuContributor, ShowPanelMenu>();
+        .AddSingleton<ITrayMenuContributor, ShowPanelMenu>()
+        .AddSingleton<Messages.MessageSender>()
+        .AddSingleton<Messages.MessageComposer>()
+        .AddSingleton<Messages.IMessagePresenter, Messages.TrayMessagePresenter>()
+        .AddSingleton<Messages.MessageNotifications>()
+        .AddSingleton<ITrayMenuContributor, Messages.SendMessageMenu>();
 
     /// <summary>Erzeugt die Dienste, die nur über Server-Ereignisse leben, vor dem Verbindungsaufbau.</summary>
     public static void StartRequests(this IServiceProvider services)
@@ -30,5 +35,6 @@ public static class RequestsServiceCollectionExtensions
         services.GetRequiredService<RequestTypeCatalog>();
         services.GetRequiredService<RequestNotifications>();
         services.GetRequiredService<ResponsePanelController>();
+        services.GetRequiredService<Messages.MessageNotifications>();
     }
 }

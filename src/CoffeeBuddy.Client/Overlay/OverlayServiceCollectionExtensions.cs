@@ -16,6 +16,7 @@ public static class OverlayServiceCollectionExtensions
         // Erzeugt mit RequestNotifications (StartRequests), hört dann auf Antworten.
         services.AddSingleton<ResponseReactionPresenter>();
         services.Replace(ServiceDescriptor.Singleton<IReminderPresenter>(sp => sp.GetRequiredService<ResponseReactionPresenter>()));
+        services.Replace(ServiceDescriptor.Singleton<Messages.IMessagePresenter>(sp => sp.GetRequiredService<ResponseReactionPresenter>()));
 #if DEBUG
         services.AddSingleton<Tray.ITrayMenuContributor, OverlayDebugMenu>();
 #endif
