@@ -9,7 +9,10 @@ builder.Services.AddOptions<CoffeeBuddyOptions>()
     .ValidateOnStart();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<PresenceRegistry>();
-builder.Services.AddSingleton<IMuteStore, InMemoryMuteStore>();
+builder.Services.AddSingleton(_ => new SqliteDatabase(
+    builder.Configuration.GetConnectionString("Db") ?? SqliteDatabase.DefaultConnectionString));
+builder.Services.AddSingleton<ProfileStore>();
+builder.Services.AddSingleton<IMuteStore, SqliteMuteStore>();
 builder.Services.AddSingleton<IRequestNotifier, HubRequestNotifier>();
 builder.Services.AddSingleton<RequestService>();
 builder.Services.AddHealthChecks();

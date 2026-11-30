@@ -13,16 +13,18 @@ public class PresenceRegistry
         public readonly string UserId = userId;
         public string DisplayName = displayName;
         public PresenceState Presence = new(PresenceKind.Free, null);
+        public AvatarRecipe? Avatar;
         public readonly HashSet<string> Connections = [];
     }
 
-    public void Add(string connectionId, Profile profile)
+    public void Add(string connectionId, Profile profile, AvatarRecipe? avatar = null)
     {
         lock (_lock)
         {
             if (!_users.TryGetValue(profile.UserId, out var entry))
                 _users[profile.UserId] = entry = new Entry(profile.UserId, profile.DisplayName);
             entry.DisplayName = profile.DisplayName;
+            entry.Avatar = avatar;
             entry.Connections.Add(connectionId);
         }
     }
@@ -41,6 +43,13 @@ public class PresenceRegistry
                 entry.Presence = state;
     }
 
+    public void SetAvatar(string userId, AvatarRecipe avatar)
+    {
+        lock (_lock)
+            if (_users.TryGetValue(userId, out var entry))
+                entry.Avatar = avatar;
+    }
+
     /// <summary>Bekannter Nutzer (auch offline) oder null.</summary>
     public BuddyInfo? Find(string userId)
     {
@@ -48,7 +57,7 @@ public class PresenceRegistry
             return _users.TryGetValue(userId, out var entry) ? ToInfo(entry) : null;
     }
 
-    private static BuddyInfo ToInfo(Entry e) => new(e.UserId, e.DisplayName, e.Presence, e.Connections.Count > 0, null);
+    private static BuddyInfo ToInfo(Entry e) => new(e.UserId, e.DisplayName, e.Presence, e.Connections.Count > 0, e.Avatar);
 
     public IReadOnlyList<BuddyInfo> Snapshot()
     {

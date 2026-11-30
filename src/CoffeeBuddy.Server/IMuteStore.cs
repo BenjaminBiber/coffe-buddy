@@ -8,7 +8,33 @@ public interface IMuteStore
     void SetMuted(string userId, string buddyId, bool muted);
 }
 
-/// <summary>Stumm-Liste im Speicher; geht beim Neustart verloren.</summary>
+/// <summary>Stumm-Liste in SQLite (Tabelle <c>mutes</c>); überlebt Neustarts.</summary>
+public class SqliteMuteStore(SqliteDatabase db) : IMuteStore
+{
+    public bool IsMuted(string userId, string buddyId)
+    {
+        using var connection = db.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM mutes WHERE user_id = $u AND muted_id = $m;";
+        cmd.Parameters.AddWithValue("$u", userId);
+        cmd.Parameters.AddWithValue("$m", buddyId);
+        return cmd.ExecuteScalar() is not null;
+    }
+
+    public void SetMuted(string userId, string buddyId, bool muted)
+    {
+        using var connection = db.Open();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = muted
+            ? "INSERT OR IGNORE INTO mutes(user_id, muted_id) VALUES ($u, $m);"
+            : "DELETE FROM mutes WHERE user_id = $u AND muted_id = $m;";
+        cmd.Parameters.AddWithValue("$u", userId);
+        cmd.Parameters.AddWithValue("$m", buddyId);
+        cmd.ExecuteNonQuery();
+    }
+}
+
+/// <summary>Stumm-Liste im Speicher (Tests); geht beim Neustart verloren.</summary>
 public class InMemoryMuteStore : IMuteStore
 {
     private readonly Lock _lock = new();

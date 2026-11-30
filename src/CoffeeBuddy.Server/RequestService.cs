@@ -51,7 +51,7 @@ public class RequestService(
                 return SendResult.Cooldown(cooldown - (now - last));
             _lastSent[sender.UserId] = now;
 
-            dto = new BuddyRequest(Guid.NewGuid(), type.Id, sender.UserId, sender.DisplayName, null,
+            dto = new BuddyRequest(Guid.NewGuid(), type.Id, sender.UserId, sender.DisplayName, sender.Avatar,
                 now, now.AddMinutes(type.ValidityMinutes));
             var request = new ActiveRequest(dto);
             _requests[dto.Id] = request;
