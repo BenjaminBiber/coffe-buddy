@@ -1,0 +1,49 @@
+namespace CoffeeBuddy.Shared;
+
+public sealed record AvatarOption(string Id, string Label);
+
+/// <summary>Gültige Avatar-IDs mit Labels und Reihenfolge wie in tools/sprite-lab/rig.js.</summary>
+public static class AvatarCatalog
+{
+    private static AvatarOption[] L(params (string Id, string Label)[] o) => o.Select(x => new AvatarOption(x.Id, x.Label)).ToArray();
+
+    public static IReadOnlyList<AvatarOption> Hairstyles { get; } = L(
+        ("messy", "Wuschelig"), ("short", "Kurz"), ("sidepart", "Seitenscheitel"), ("quiff", "Tolle"),
+        ("buzz", "Raspelkurz"), ("curly", "Locken"), ("afro", "Afro"), ("bob", "Bob"), ("long", "Lang"),
+        ("ponytail", "Zopf"), ("bun", "Dutt"), ("sides", "Halbglatze"), ("none", "Glatze"));
+
+    public static IReadOnlyList<AvatarOption> Beards { get; } = L(
+        ("none", "Kein Bart"), ("stubble", "Stoppeln"), ("mustache", "Schnurrbart"), ("goatee", "Kinnbart"), ("full", "Vollbart"));
+
+    public static IReadOnlyList<AvatarOption> Glasses { get; } = L(
+        ("none", "Keine"), ("round", "Rund"), ("square", "Eckig"), ("sun", "Sonnenbrille"), ("monocle", "Monokel"), ("patch", "Augenklappe"));
+
+    public static IReadOnlyList<AvatarOption> Hats { get; } = L(
+        ("none", "Keine"), ("beanie", "Mütze"), ("pompom", "Bommelmütze"), ("cap", "Cap"),
+        ("tophat", "Zylinder"), ("cowboy", "Cowboyhut"), ("crown", "Krone"), ("chef", "Kochmütze"),
+        ("santa", "Weihnachtsmütze"), ("party", "Partyhut"), ("headband", "Stirnband"), ("bow", "Schleife"), ("headphones", "Kopfhörer"));
+
+    public static IReadOnlyList<AvatarOption> Neck { get; } = L(
+        ("none", "Nichts"), ("scarf", "Schal"), ("tie", "Krawatte"), ("bowtie", "Fliege"), ("badge", "Ausweis"), ("necklace", "Kette"));
+
+    public static IReadOnlyList<AvatarOption> Extras { get; } = L(
+        ("none", "Nichts"), ("freckles", "Sommersprossen"), ("blush", "Rote Wangen"), ("earring", "Ohrring"), ("plaster", "Pflaster"));
+
+    public static IReadOnlyList<AvatarOption> Tops { get; } = L(
+        ("sweater", "Pulli"), ("hoodie", "Hoodie"), ("tshirt", "T-Shirt"), ("shirt", "Hemd"), ("striped", "Ringelpulli"), ("cardigan", "Strickjacke"));
+
+    public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(("long", "Lang"), ("shorts", "Kurz"));
+
+    public static IReadOnlyList<AvatarOption> Items { get; } = L(
+        ("none", "Nichts"), ("coffee", "Kaffee"), ("water", "Wasser"), ("cigarette", "Zigarette"), ("lunch", "Mittagessen"));
+
+    public static class Swatches
+    {
+        public static IReadOnlyList<string> Skin { get; } = ["#ffe2c6", "#fccc8c", "#eeb07a", "#d4915f", "#b0714a", "#84523a", "#5e3a2a"];
+        public static IReadOnlyList<string> Hair { get; } = ["#663d31", "#2e2a33", "#8a5a3a", "#c98a4a", "#ecc66a", "#f4ead2", "#b9482e", "#e8804a", "#9a9aa6", "#e87a9c", "#5a7ed8", "#4aa88a", "#8a5ac8"];
+        public static IReadOnlyList<string> Top { get; } = ["#3c74a4", "#c8504a", "#4c9a5c", "#e2a83a", "#8662b8", "#e07a9a", "#3aa39a", "#e8823c", "#ece6dc", "#8a8a96", "#3c3844", "#2f4a78"];
+        public static IReadOnlyList<string> Pants { get; } = ["#62a6ba", "#3e5a8c", "#56505e", "#2e2c36", "#c4a674", "#7a5a40", "#6a8a56", "#b8b2ac"];
+        public static IReadOnlyList<string> Shoes { get; } = ["#335a86", "#7a4a34", "#2e2a33", "#ece8e4", "#c8504a", "#4c9a5c", "#e2a83a"];
+        public static IReadOnlyList<string> Accent { get; } = ["#e9b949", "#c8504a", "#ece6dc", "#3c3844", "#4c9a5c", "#e07a9a", "#3c74a4", "#8662b8", "#e8823c"];
+    }
+}
