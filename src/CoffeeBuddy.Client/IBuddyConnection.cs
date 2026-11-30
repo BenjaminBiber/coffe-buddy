@@ -30,4 +30,5 @@ public interface IBuddyConnection
     Task SaveAvatarAsync(AvatarRecipe recipe);
     /// <summary>Ändert den Anzeigenamen; ist die Verbindung offen, meldet sich der Client damit neu an.</summary>
     Task SetDisplayNameAsync(string displayName);
+    Task SetPresenceAsync(PresenceState state);
 }

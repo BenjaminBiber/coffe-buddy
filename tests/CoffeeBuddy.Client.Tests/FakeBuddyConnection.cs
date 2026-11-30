@@ -71,6 +71,8 @@ public sealed class FakeBuddyConnection : IBuddyConnection
         return Task.CompletedTask;
     }
 
+    public Task SetPresenceAsync(PresenceState state) { Record($"SetPresence {state.Kind} {state.Until:O}"); return Task.CompletedTask; }
+
     private void Record(string call)
     {
         if (FailNext is { } ex)
