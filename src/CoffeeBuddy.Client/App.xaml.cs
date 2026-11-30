@@ -1,4 +1,5 @@
 using System.Windows;
+using CoffeeBuddy.Client.Overlay;
 using CoffeeBuddy.Client.Requests;
 using CoffeeBuddy.Client.Tray;
 using Microsoft.Extensions.DependencyInjection;
@@ -70,6 +71,7 @@ public partial class App : Application
         builder.Services.AddSingleton<ITrayMenuContributor, OnlineBuddiesMenu>();
         builder.Services.AddSingleton<ITrayMenuContributor, ExitMenu>();
         builder.Services.AddRequests();
+        builder.Services.AddOverlay();
 #if DEBUG
         builder.Services.AddSingleton<ITrayMenuContributor, DebugMenu>();
 #endif

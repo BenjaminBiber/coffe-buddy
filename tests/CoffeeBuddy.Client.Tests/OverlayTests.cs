@@ -1,5 +1,7 @@
 using CoffeeBuddy.Client.Overlay;
+using CoffeeBuddy.Client.Requests;
 using CoffeeBuddy.Shared;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
 namespace CoffeeBuddy.Client.Tests;
@@ -262,6 +264,33 @@ public sealed class OverlayPlacementTests
         Assert.Equal(new PixelRect(800 - 501, 560 - 375, 501, 375), OverlayPlacement.WindowRect(m125, 400.5, 300));
         Assert.Equal(new PixelRect(0, 0, 800, 560), OverlayPlacement.WindowRect(m125, 2000, 2000));
     }
+}
+
+public sealed class OverlayWiringTests
+{
+    [Fact]
+    public void AddOverlay_ReplacesTrayPresenter_TrayStaysAvailableAsFallback()
+    {
+        var services = new ServiceCollection()
+            .AddSingleton<IBuddyConnection>(new FakeBuddyConnection())
+            .AddSingleton(TimeProvider.System)
+            .AddLogging()
+            .AddRequests()
+            .AddOverlay();
+
+        Assert.Single(services, d => d.ServiceType == typeof(IIncomingRequestPresenter));
+        Assert.Contains(services, d => d.ServiceType == typeof(TrayNotificationPresenter));
+        using var provider = services.BuildServiceProvider();
+        Assert.IsType<OverlayRequestPresenter>(provider.GetRequiredService<IIncomingRequestPresenter>());
+    }
+
+    [Theory]
+    [InlineData("coffee", "coffee")]
+    [InlineData("lunch", "lunch")]
+    [InlineData("tea", null)]
+    [InlineData("none", null)]
+    public void ItemInHand_IsTheRequestType_WhenTheRigKnowsIt(string typeId, string? expected) =>
+        Assert.Equal(expected, OverlayWindow.ItemOf(typeId));
 }
 
 public sealed class OverlayQueueTests
