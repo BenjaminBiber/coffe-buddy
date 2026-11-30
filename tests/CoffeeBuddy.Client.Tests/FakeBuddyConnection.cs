@@ -55,6 +55,8 @@ public sealed class FakeBuddyConnection : IBuddyConnection
 
     public Task SetMutedAsync(string buddyId, bool muted) { Record($"SetMuted {buddyId} {muted}"); return Task.CompletedTask; }
 
+    public Task SetPresenceAsync(PresenceState state) { Record($"SetPresence {state.Kind} {state.Until:O}"); return Task.CompletedTask; }
+
     private void Record(string call)
     {
         if (FailNext is { } ex)
