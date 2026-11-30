@@ -7,13 +7,17 @@ public sealed class BuddyDirectory
 {
     private IReadOnlyList<BuddyInfo> _buddies = [];
 
-    public BuddyDirectory(BuddyConnection connection)
+    public BuddyDirectory(IBuddyConnection connection)
     {
         connection.BuddiesChanged += Update;
         connection.StatusChanged += s => { if (s == ConnectionStatus.Disconnected) Update([]); };
     }
 
     public IReadOnlyList<BuddyInfo> Buddies => Volatile.Read(ref _buddies);
+
+    /// <summary>Anzeigename, sonst die Id.</summary>
+    public string NameOf(string userId) =>
+        Buddies.FirstOrDefault(b => string.Equals(b.UserId, userId, StringComparison.OrdinalIgnoreCase))?.DisplayName ?? userId;
 
     public event Action<IReadOnlyList<BuddyInfo>>? Changed;
 
