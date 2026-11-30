@@ -343,4 +343,4 @@ networks:
 - **Optional später:** Automatisches Ausrollen per SSH-Schritt in der Action oder Watchtower. Für v1 bewusst manuell, damit kein SSH-Schlüssel bei GitHub liegt.
 - **Backup:** Die SQLite-Datei im Volume `coffee-data` wird vom vorhandenen Hetzner-Backup erfasst oder per Cron mit `sqlite3 .backup` gesichert.
 
-**Lokal (`docker-compose.yml` im Repo-Root):** gleicher Service, aber `build:` statt `image:`, Port `5080:8080` veröffentlicht, fester Dev-Team-Schlüssel. Damit funktioniert `docker compose up` aus Abschnitt 8 unverändert.
+**Lokal (`docker-compose.yml` im Repo-Root):** gleiches Image `benjaminbiber/coffe-buddy:latest` wie in der Action, Port `5080:8080` veröffentlicht, fester Dev-Team-Schlüssel. Start mit `docker compose pull && docker compose up -d`. Für Änderungen am Server-Code ohne neues Image: `dotnet run --project src/CoffeeBuddy.Server`.
