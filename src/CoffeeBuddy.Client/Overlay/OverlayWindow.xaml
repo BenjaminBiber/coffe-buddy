@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:av="clr-namespace:CoffeeBuddy.Avatar;assembly=CoffeeBuddy.Avatar"
+        xmlns:local="clr-namespace:CoffeeBuddy.Client.Overlay"
         Title="Coffee Buddy"
         Width="440" Height="300"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
@@ -88,11 +89,21 @@
             </StackPanel>
         </StackPanel>
 
-        <av:AvatarView x:Name="Avatar" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Right"
-                       Margin="0,0,12,0" Animation="walk" Loop="True">
-            <av:AvatarView.RenderTransform>
+        <!-- Schatten hinter, Partikel vor dem Avatar; alle drei laufen gemeinsam herein. -->
+        <Grid x:Name="Stage" Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,12,0">
+            <Grid.RenderTransform>
                 <TranslateTransform x:Name="WalkOffset" X="10000" />
-            </av:AvatarView.RenderTransform>
-        </av:AvatarView>
+            </Grid.RenderTransform>
+            <local:EffectLayer x:Name="BackEffects" />
+            <av:AvatarView x:Name="Avatar" Animation="walk" Loop="True" RenderTransformOrigin="0.5,0.95">
+                <av:AvatarView.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="SquashScale" />
+                        <TranslateTransform x:Name="BounceOffset" />
+                    </TransformGroup>
+                </av:AvatarView.RenderTransform>
+            </av:AvatarView>
+            <local:EffectLayer x:Name="FrontEffects" />
+        </Grid>
     </Grid>
 </Window>
