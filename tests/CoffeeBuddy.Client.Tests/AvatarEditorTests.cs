@@ -304,6 +304,96 @@ public class AvatarEditorViewModelTests
     private static string Json(AvatarRecipe r) => JsonSerializer.Serialize(r, CoffeeBuddyJson.Options);
 }
 
+public class AvatarEditorWindowTests
+{
+    private static void Sta(Action action)
+    {
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo? error = null;
+        var thread = new Thread(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { error = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        error?.Throw();
+    }
+
+    [Theory]
+    [InlineData(TileCrop.Head, 92, 92)]
+    [InlineData(TileCrop.Body, 92, 64)]
+    [InlineData(TileCrop.Legs, 92, 52)]
+    public void Thumbnail_IsCroppedAndNotEmpty(TileCrop crop, int width, int height)
+    {
+        var bitmap = RigThumbnail.Render(new AvatarRecipe(), crop);
+
+        Assert.Equal(width, bitmap.PixelWidth);
+        Assert.Equal(height, bitmap.PixelHeight);
+        var pixels = new byte[width * height * 4];
+        bitmap.CopyPixels(pixels, width * 4, 0);
+        Assert.Contains(pixels.Where((_, i) => i % 4 == 3), a => a > 0);
+    }
+
+    [Fact]
+    public void Window_ShowsATileForEveryCatalogOption_AndAllSwatches()
+    {
+        Sta(() =>
+        {
+            var vm = new AvatarEditorViewModel(new AvatarRecipe { Name = "Alice" }, greeting: AvatarOnboarding.Greeting);
+            var dir = Path.Combine(Path.GetTempPath(), "cb-win-" + Guid.NewGuid().ToString("N"));
+            var connection = new FakeBuddyConnection();
+            var profile = new AvatarProfile(connection, new AppSettings(), new CommandLine("alice", dir, null, false),
+                new BuddyDirectory(connection), Microsoft.Extensions.Logging.Abstractions.NullLogger<AvatarProfile>.Instance);
+            var window = new AvatarEditorWindow(vm, profile)
+            {
+                WindowStartupLocation = System.Windows.WindowStartupLocation.Manual,
+                Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false,
+            };
+            window.Show();
+            window.UpdateLayout();
+            var root = (System.Windows.FrameworkElement)window.Content;
+
+            var buttons = Descendants(root).OfType<System.Windows.Controls.Button>().ToList();
+            int options = AvatarCatalog.Hairstyles.Count + AvatarCatalog.Beards.Count + AvatarCatalog.Glasses.Count + AvatarCatalog.Hats.Count
+                          + AvatarCatalog.Neck.Count + AvatarCatalog.Extras.Count + AvatarCatalog.Tops.Count + AvatarCatalog.PantsStyles.Count;
+            Assert.Equal(options, buttons.Count(b => b.DataContext is OptionTile));
+            Assert.Equal(options, Descendants(root).OfType<RigThumbnail>().Count());
+            Assert.Equal(vm.Sections.SelectMany(s => s.ColorRows).Sum(r => r.Swatches.Count), buttons.Count(b => b.DataContext is ColorSwatch));
+            Assert.Equal(vm.Animations.Count + vm.Items.Count + vm.Backgrounds.Count, buttons.Count(b => b.DataContext is EditorChoice));
+            Assert.Contains(Descendants(root).OfType<System.Windows.Controls.TextBlock>(), t => t.Text == AvatarOnboarding.Greeting);
+            window.Close();
+        });
+    }
+
+    private static IEnumerable<System.Windows.DependencyObject> Descendants(System.Windows.DependencyObject parent)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var d in Descendants(child)) yield return d;
+        }
+    }
+
+    [Fact]
+    public void TrayMenu_OffersEditAvatar()
+    {
+        var opener = new RecordingOpener();
+        var node = Assert.Single(new EditAvatarMenu(opener).CreateNodes());
+
+        Assert.Equal("Avatar bearbeiten …", node.Header);
+        node.Click!();
+        Assert.Equal(1, opener.Count);
+    }
+
+    private sealed class RecordingOpener : IAvatarEditorOpener
+    {
+        public int Count { get; private set; }
+        public void Open(string? greeting = null) => Count++;
+    }
+}
+
 public sealed class AvatarProfileTests : IDisposable
 {
     private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "cb-avatar-" + Guid.NewGuid().ToString("N"));
@@ -417,6 +507,21 @@ public sealed class AvatarProfileTests : IDisposable
 
         Assert.Empty(_opener.Opened);
         Assert.Equal("crown", _connection.SavedAvatars.Single().Hat);
+    }
+
+    [Fact]
+    public void Onboarding_UploadFailed_RetriesWithNextBuddyList()
+    {
+        _settings.Avatar = new AvatarRecipe { Name = "Alice", Hat = "crown" };
+        using var onboarding = Onboarding();
+
+        _connection.FailNext = new InvalidOperationException("weg");
+        _connection.RaiseBuddies(Me(null));
+        Assert.Empty(_connection.SavedAvatars);
+
+        _connection.RaiseBuddies(Me(null));
+        Assert.Single(_connection.SavedAvatars);
+        Assert.Empty(_opener.Opened);
     }
 
     [Fact]

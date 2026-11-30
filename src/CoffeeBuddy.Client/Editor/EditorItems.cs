@@ -118,6 +118,8 @@ public sealed partial class ColorRow : Observable
 public sealed class EditorSection(string title, string? key, IReadOnlyList<OptionTile> tiles, IReadOnlyList<ColorRow> colorRows)
 {
     public string Title { get; } = title;
+    /// <summary>Überschrift in Großbuchstaben wie im Konfigurator.</summary>
+    public string Heading => Title.ToUpperInvariant();
     /// <summary>Rezept-Feld der Kacheln (z. B. „hair“) oder null bei reinen Farbabschnitten.</summary>
     public string? Key { get; } = key;
     public IReadOnlyList<OptionTile> Tiles { get; } = tiles;
