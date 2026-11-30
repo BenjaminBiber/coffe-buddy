@@ -1,0 +1,161 @@
+using System.Collections.Concurrent;
+using static CoffeeBuddy.Avatar.Rig.RigColors;
+using static CoffeeBuddy.Avatar.Rig.RigMasks;
+
+namespace CoffeeBuddy.Avatar.Rig;
+
+/// <summary>Gegenstand in der Hand (rig.js Z. 227–236).</summary>
+internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, double[]? Pose = null, bool HideHand = false);
+
+/// <summary>Haarmasken einer Frisur (rig.js Z. 213).</summary>
+internal sealed record HairMasks(byte[] Front, byte[]? Back, bool Ear, bool Ref);
+
+/// <summary>Pixelraster aus der Referenz, Geometrie, Frisuren, Kopfbedeckungen und Gegenstände (rig.js Z. 59–236).</summary>
+internal static class RigParts
+{
+    // ---------- Pixelraster aus der Referenz (Ursprung der Referenz liegt bei x=20, y=11), rig.js Z. 60–91 ----------
+    public const int OX = 20, OY = 11;
+
+    public static readonly IReadOnlyDictionary<char, int> Ch = new Dictionary<char, int>
+    {
+        ['a'] = Code(Skin, 0), ['b'] = Code(Skin, 1), ['c'] = Code(Skin, 2), ['d'] = Code(Skin, 3), ['D'] = Code(Skin, 4),
+        ['1'] = Code(Hair, 0), ['2'] = Code(Hair, 1), ['3'] = Code(Hair, 2), ['4'] = Code(Hair, 3), ['5'] = Code(Hair, 4), ['H'] = Code(Hair, 4), ['h'] = Code(Hair, 0),
+        ['T'] = Code(Top, 0), ['U'] = Code(Top, 1), ['V'] = Code(Top, 2), ['X'] = Code(Top, 4), ['P'] = Code(Pants, 1), ['Q'] = Code(Pants, 2), ['R'] = Code(Pants, 4),
+        ['F'] = Code(Shoes, 1), ['G'] = Code(Shoes, 4), ['e'] = Fx("eye"), ['m'] = Fx("mouth"), ['u'] = Fx("mug1"), ['v'] = Fx("mug2"), ['x'] = Fx("mug3"), ['y'] = Fx("mugO"), ['k'] = Fx("coffee"),
+    };
+
+    public static readonly string[] RefHair =   // Zeile 0..23, Spalte 0..34
+    [
+        ".........................55........", ".............5555555555..535.......", ".............5222233344555325......",
+        "..............542333333445425......", "..........5555322333344334425555...", ".........54422222333333334455445...",
+        "........5422222223333334444443335..", "......5522222222234333333345444445.", "......4222422212244343333444444455.",
+        ".......54422212344323333444334445..", "........52222234423233454433444445.", ".......532433344444224554434444445.",
+        "......53344344551422451544444444435", "......544454455..4344...54444444435", ".......5551555...554....54444444445",
+        ".........5.......5.......5545444445", ".........................555455445.", "..........................54455545.",
+        "..........................55555555.", "..........................555...55.", "..........................55....5..",
+        "................................5..", "...............................45..", "...............................5...",
+    ];
+
+    public static readonly string[] RefFace =   // ab Referenz-Zeile 16, Spalte 9
+    [
+        "DdHHHbbbbbHHHbbb...", "Dhhhhdbbbbhhhdbbd..", ".Dbbbbbbbbbbbbbbb..", ".Dbeebbbbbeebbbbc..", ".Dbeebbbbbeebbbbc..",
+        ".Dbeebcbbbeebbbbcdc", ".Dbbbdbbbbbbbbbbcdd", ".Dbbbdbbbbbbbbbccdd", ".DbbbbdbbbbbbbbcddD", ".DdbbbbmmmbbbbccdD.",
+        "..DdbbbbbbbbbccdD..", "...DdbbbbbbccddD...", "....DDdddddddddd...",
+    ];
+
+    public static readonly string[] RefEar = ["DdbdD", "dddcD", "ddccD", "ddcD.", "cccD.", "DDD.."];   // ab Zeile 19, Spalte 28
+
+    public static readonly string[] RefTorso =   // ab Zeile 28, Spalte 15
+    [
+        "..........XXX.", "DDDDDDddddXXV.", "XVVXdddddXVVV.", "XUVXcccdXVUUU.", "XUUVXXXVUUUUU.", "XUUUUUUUUUUUV.", "XUUUUUUUUUUUV.",
+        "XUUUUUUUUUUVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUVVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUUVX.", "XUUUUUUUUUVVVX",
+        "XVUUUUUUUVVXVX", "XVVUUUUVVVVVVX", "XVVVUUUUUUUVVX", "XUVVVVVUUUVVVX",
+    ];
+
+    public static readonly string[] RefHand = [".DbcccDD", "DcabbbdD", "DcdbbbdD", "DdDcbcDD", ".DDccDD.", "..DDDD.."];
+    public static readonly string[] RefShoe = [".....GFFFFG.", "..GGGFFFFFG.", ".GFFFFFFFFG.", "GFFFFFFFFFFG", "GFFFFFFFFFFG", "GGGGGGGGGGGG"];
+    public static readonly string[] ShoeHeel = ["......GFFFG.", ".GGGGFFFFFG.", "GFFFFFFFFFG.", "GFFFFFFFFFFG", ".GGFFFFFFFFG", "...GGGGGGGGG"];   // Spitze angehoben
+    public static readonly string[] ShoeToe = [".......GFFG.", "....GGGFFFFG", "..GGFFFFFFFG", ".GFFFFFFFFFG", "GFFFFFFFFGG.", "GGGGGGGGG..."];    // Ferse angehoben
+    public static readonly string[][] ShoePoses = [RefShoe, ShoeHeel, ShoeToe];
+    public static readonly string[] RefMug = ["...yyyyyyy.", "..yxvuuuuxy", "..yxkkkkkxy", ".yyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", ".yyuuuuuuxy", "..yuuuuuuxy", "..yxuuuuvxy", "...yyyyyyy."];
+
+    // ---------- Geometrie (Blick nach links, 3/4-Ansicht), rig.js Z. 172–177 ----------
+    public static readonly double[] HC = [40.5, 27.5];
+
+    public static bool InSkull(double x, double y, double g = 0) =>
+        Math.Pow(Math.Abs((x - HC[0]) / (11 + g)), 2.6) + Math.Pow(Math.Abs((y - HC[1]) / (12 + g)), 2.6) <= 1;
+
+    public static readonly double[] ShF = [33.8, 44], ShN = [49.3, 43.3], HipF = [38.5, 58], HipN = [45.5, 60];
+    public const double UA = 7.5, FA = 7, TH = 5, SN = 5, ArmR = 3.2, LegR = 3.7;
+
+    private static double Rad(double d) => d * Math.PI / 180;
+
+    /// <summary>0° = unten, 90° = nach vorn (links).</summary>
+    public static double[] Dir(double a) => [-Math.Sin(Rad(a)), Math.Cos(Rad(a))];
+
+    /// <summary>limb (rig.js Z. 177) → [Gelenk, Ende, Richtung des zweiten Glieds].</summary>
+    public static double[][] Limb(double[] o, double a1, double a2, double l1, double l2)
+    {
+        var d1 = Dir(a1);
+        double[] j = [o[0] + d1[0] * l1, o[1] + d1[1] * l1];
+        var d2 = Dir(a1 + a2);
+        return [j, [j[0] + d2[0] * l2, j[1] + d2[1] * l2], d2];
+    }
+
+    // ---------- Frisuren, rig.js Z. 185–214 ----------
+    private static void Cap(byte[] m, double g, Func<int, double> fringe, Func<int, double> nape, double backX = 45)
+    {
+        for (var y = 4; y < 54; y++)
+            for (var x = 18; x < 66; x++)
+                if (InSkull(x, y, g) && (x <= backX ? y <= fringe(x) : y <= nape(x))) m[y * W + x] = 1;
+    }
+
+    private static readonly ConcurrentDictionary<string, HairMasks> HairCache = new();
+
+    /// <summary>Die Masken werden geteilt und dürfen nicht verändert werden.</summary>
+    public static HairMasks GetHairMasks(string style) => HairCache.GetOrAdd(style, BuildHairMasks);
+
+    private static HairMasks BuildHairMasks(string style)
+    {
+        var f = Mk();
+        byte[]? b = null;
+        bool ear = true, isRef = false;
+        switch (style)
+        {
+            case "messy": isRef = true; break;
+            case "short": Cap(f, 2, _ => 25, _ => 34); break;
+            case "sidepart":
+                Cap(f, 2, x => Round(21 + (x - 29) * 0.4), _ => 34);
+                for (var i = 0; i < 6; i++) Set(f, 33 + i, 17 + i, 2);
+                break;
+            case "quiff": Cap(f, 2, _ => 23, _ => 34); Disc(f, 33, 17.5, 5); Disc(f, 39, 16.5, 4.6); Disc(f, 29.5, 20, 3); break;
+            case "buzz": Cap(f, 1, _ => 23, _ => 33); break;
+            case "curly":
+                Cap(f, 2, _ => 25, _ => 36);
+                foreach (var (cx, cy) in new (double, double)[] { (28, 23), (30, 18), (35, 15), (41, 14), (47, 15), (51, 18), (54, 23), (54, 29), (53, 34), (32, 25), (37, 26), (42, 25), (46, 27) })
+                    Disc(f, cx, cy, 2.9);
+                break;
+            case "afro":
+                for (var y = 4; y < 48; y++)
+                    for (var x = 20; x < 64; x++)
+                        if (Sq(x - 41.5) + Sq(y - 25) <= Sq(15.6) && !(InSkull(x, y, 0) && x <= 45 && y > 25) && !(y > 38 && x < 48) && !(x < 30 && y > 33)) f[y * W + x] = 1;
+                ear = false; break;
+            case "bob": Cap(f, 2, _ => 25, _ => 42); Rect(f, 27, 24, 29, 40); ear = false; break;
+            case "long":
+                Cap(f, 2, _ => 25, _ => 42); Rect(f, 27, 24, 29, 41); Capsule(f, 52, 40, 52, 48, 3.2);
+                b = Mk(); Capsule(b, 49, 33, 49, 50, 6.5); ear = false; break;
+            case "ponytail": Cap(f, 2, x => Round(23 + (x - 29) * 0.2), _ => 34); Capsule(f, 54, 24, 58, 32, 3); Capsule(f, 58, 32, 57, 41, 2.5); break;
+            case "bun": Cap(f, 2, _ => 24, _ => 34); Disc(f, 47, 13.5, 4.4); break;
+            case "sides":
+                for (var y = 26; y <= 36; y++)
+                    for (var x = 46; x < 58; x++)
+                        if (InSkull(x, y, 1.5) && x >= 46 + Math.Max(0, 30 - y) * 1.3) f[y * W + x] = 1;
+                break;
+        }
+        return new HairMasks(f, b, ear, isRef);
+    }
+
+    // ---------- Kopfbedeckungen (clip: ab dieser Zeile abwärts bleiben die Haare sichtbar), rig.js Z. 217–219 ----------
+    public static readonly IReadOnlyDictionary<string, int> HatClip = new Dictionary<string, int>
+    {
+        ["none"] = 0, ["beanie"] = 25, ["pompom"] = 25, ["cap"] = 25, ["tophat"] = 22, ["cowboy"] = 22, ["crown"] = 22, ["chef"] = 22,
+        ["santa"] = 25, ["party"] = 0, ["headband"] = 0, ["bow"] = 0, ["headphones"] = 0,
+    };
+
+    // ---------- Gegenstände, rig.js Z. 226–236 ----------
+    private static Dictionary<char, int> Key(params (char C, string Fx)[] k) => k.ToDictionary(e => e.C, e => Fx(e.Fx));
+
+    public static readonly IReadOnlyDictionary<string, RigItem> Items = new Dictionary<string, RigItem>
+    {
+        ["coffee"] = new("coffee", [-8, -11], [-5, -6], RefMug, Ch, Pose: [8, 82, 0.3], HideHand: true),
+        ["water"] = new("water", [-4, -9], [-3, -6],
+            ["ooooooo", "oaaaaao", "oaaaaao", "oabbbco", "oabbbco", "oabbbco", "oabbbco", "obbbcco", ".ooooo."],
+            Key(('o', "glO"), ('a', "gl1"), ('b', "gl2"), ('c', "gl3"))),
+        ["cigarette"] = new("cigarette", [-9, -2], [-5, -1],
+            [".oooooooo.", "oeaaaaaffo", ".obbbbbffo", "..ooooooo."],
+            Key(('e', "ember"), ('a', "cig1"), ('b', "cig2"), ('f', "cigF"), ('o', "mugO"))),
+        ["lunch"] = new("lunch", [-7, -7], [-5, -5],
+            ["...oooooo.", "..oaaaaaao", ".oaaaaaabo", "ollllllllo", "ohhhhhhhho", "oabbbbbbbo", ".oooooooo."],
+            Key(('o', "brO"), ('a', "br1"), ('b', "br2"), ('l', "lettuce"), ('h', "ham"))),
+    };
+}
