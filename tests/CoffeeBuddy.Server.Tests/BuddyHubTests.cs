@@ -12,8 +12,14 @@ public class HubFactory : WebApplicationFactory<Program>
 {
     public const string Key = "test-key";
 
-    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
+    /// <summary>Eigene DB-Datei je Factory; eine zweite Factory auf derselben Datei simuliert einen Neustart.</summary>
+    public string DbPath { get; init; } = Path.GetTempFileName();
+
+    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
+    {
         builder.UseSetting("CoffeeBuddy:TeamKey", Key);
+        builder.UseSetting("ConnectionStrings:Db", $"Data Source={DbPath}");
+    }
 }
 
 public class BuddyHubTests(HubFactory factory) : IClassFixture<HubFactory>
