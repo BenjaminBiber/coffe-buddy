@@ -27,4 +27,5 @@ public interface IBuddyConnection
     Task RespondAsync(Guid requestId, ResponseKind kind, int? laterMinutes);
     Task AcceptLaterAsync(Guid requestId, string responderId);
     Task SetMutedAsync(string buddyId, bool muted);
+    Task SetPresenceAsync(PresenceState state);
 }
