@@ -1,5 +1,6 @@
 using System.Windows;
 using CoffeeBuddy.Client.Requests;
+using CoffeeBuddy.Client.Sound;
 using CoffeeBuddy.Shared;
 using Microsoft.Extensions.Logging;
 
@@ -18,6 +19,7 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
     private readonly TimeProvider _time;
     private readonly ILogger<OverlayRequestPresenter> _logger;
     private readonly OverlayQueue _queue;
+    private readonly SoundService? _sound;
     private OverlayWindow? _window;
 
     public OverlayRequestPresenter(
@@ -27,8 +29,10 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
         UserActions actions,
         TrayNotificationPresenter fallback,
         TimeProvider time,
-        ILogger<OverlayRequestPresenter> logger)
+        ILogger<OverlayRequestPresenter> logger,
+        SoundService? sound = null)
     {
+        _sound = sound;
         _incoming = incoming;
         _types = types;
         _actions = actions;
@@ -68,7 +72,7 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
         {
             var request = item.Request;
             var window = new OverlayWindow(item, request.FromAvatar?.Sanitize() ?? new AvatarRecipe(),
-                TrayNotificationPresenter.Text(request, _types), _time);
+                TrayNotificationPresenter.Text(request, _types), _time, _sound);
             window.Responded += (kind, minutes) => OnResponded(item, kind, minutes);
             window.Closed += (_, _) =>
             {
