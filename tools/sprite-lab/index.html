@@ -153,7 +153,7 @@ $("reset").onclick = () => { rc = clone(R.DEFAULT); save(); refresh(); };
 $("random").onclick = () => {
   const pick = o => { const k = Array.isArray(o) ? o : Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
   const some = (o, p) => Math.random() < p ? pick(Object.keys(o).filter(k => k !== "none")) : "none";
-  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: Math.random() < .2 ? "shorts" : "long",
+  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .15 ? "shorts" : p < .3 ? "skirt" : "long")(Math.random()),
          colors: Object.fromEntries(Object.entries(R.SWATCHES).map(([k, v]) => [k, pick(k === "hair" ? v.slice(0, 9) : v)])) };
   save(); refresh();
 };

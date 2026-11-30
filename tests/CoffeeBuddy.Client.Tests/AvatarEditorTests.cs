@@ -162,7 +162,7 @@ public class AvatarEditorViewModelTests
         Assert.Subset(AvatarCatalog.Swatches.Hair.Take(9).ToHashSet(), hairColors);
         Assert.Contains("none", beards);
         Assert.True(beards.Count > 2);
-        Assert.Equal(["long", "shorts"], pants.Order());
+        Assert.Equal(AvatarCatalog.PantsStyles.Select(o => o.Id).Order(), pants.Order());
     }
 
     [Fact]

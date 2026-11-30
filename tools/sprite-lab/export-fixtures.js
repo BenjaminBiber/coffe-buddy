@@ -48,7 +48,10 @@ const tophat = v({ hat: "tophat", glasses: "monocle", neck: "bowtie" }, { accent
 for (let i = 0; i < R.ANIMS.happy.n; i++) add("tophat", tophat, "happy", i);
 // bewegte Varianten: Kleidung/Haare, die mit Armen, Beinen und Wippen mitlaufen
 const moving = { tshirt: v({ top: "tshirt", pants: "shorts", hair: "long" }, { top: "#c8504a" }), striped: v({ top: "striped", hat: "santa", hair: "ponytail" }, { top: "#ece6dc", accent: "#c8504a" }),
-  hoodie: v({ top: "hoodie", beard: "full", glasses: "sun", item: "cigarette" }, { top: "#8a8a96" }) };
+  hoodie: v({ top: "hoodie", beard: "full", glasses: "sun", item: "cigarette" }, { top: "#8a8a96" }),
+  dress: v({ top: "dress", hair: "long", item: "none" }, { top: "#8662b8" }), skirt: v({ pants: "skirt", top: "blazer", hair: "ponytail" }, { pants: "#3e5a8c", accent: "#ece6dc" }),
+  apron: v({ top: "apron", hair: "bun" }, { accent: "#7a5a40" }), overalls: v({ top: "overalls", item: "water" }, { top: "#ece6dc", pants: "#3e5a8c" }),
+  gown: v({ top: "gown", neck: "diamonds", hat: "crown", hair: "long" }, { top: "#e07a9a", accent: "#ece6dc" }) };
 for (const [name, r] of Object.entries(moving)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`moving-${name}`, r, a, i);
 
 // Blinzeln und ohne Sticker-Rand

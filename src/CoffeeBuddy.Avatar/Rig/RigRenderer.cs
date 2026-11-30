@@ -80,20 +80,27 @@ public static partial class RigRenderer
         var hat = recipe.Hat != null && HatClip.ContainsKey(recipe.Hat) ? recipe.Hat : "none";
         var clipY = HatClip[hat];
 
-        // 1) Haare hinten, Kapuze (rig.js Z. 313–315)
+        // 1) Haare hinten
         if (hair.Back != null) Paint(t, Shift(hair.Back, hx, hy), Hair, new PaintOptions { Hair = true });
-        if (top == "hoodie") { var m = Mk(); Disc(m, 52.5, 42 + uy, 4.6); Paint(t, m, Top, new PaintOptions { Sh = 2 }); }
 
-        // 2) Beine und Schuhe, ferner Fuß steht 2 Pixel höher (rig.js Z. 317–328)
+        // 2) Beine und Schuhe, ferner Fuß steht 2 Pixel höher; unter dem Rock sind die Beine nackt
+        var bare = pants == "skirt";
         void Leg(double[] hip, double[] ang, bool near)
         {
             double[] h = [hip[0], hip[1] + by];
             var l = Limb(h, ang[0], -ang[1], TH, SN);
             double[] knee = l[0], ank = l[1];
-            if (pants == "shorts") { var s = Mk(); Capsule(s, knee[0], knee[1], ank[0], ank[1], 2.8); Paint(t, s, Skin); }
-            var m = Mk(); Capsule(m, h[0], h[1], knee[0], knee[1], LegR);
-            if (pants != "shorts") Capsule(m, knee[0], knee[1], ank[0], ank[1], LegR);
-            if (near) Rect(m, 35, 57 + by, 49, 61 + by);
+            if (pants == "shorts" || bare)
+            {
+                var s = Mk();
+                if (bare) Capsule(s, h[0], h[1], knee[0], knee[1], 3);
+                Capsule(s, knee[0], knee[1], ank[0], ank[1], 2.8);
+                Paint(t, s, Skin);
+            }
+            var m = Mk();
+            if (!bare) Capsule(m, h[0], h[1], knee[0], knee[1], LegR);
+            if (!bare && pants != "shorts") Capsule(m, knee[0], knee[1], ank[0], ank[1], LegR);
+            if (near && !bare) Rect(m, 35, 57 + by, 49, 61 + by);
             Paint(t, m, Pants);
             for (var y = 57 + by; y <= 59 + by; y++)
                 for (var x = 30; x < 56; x++)
@@ -106,20 +113,32 @@ public static partial class RigRenderer
         }
         Leg(HipF, P.LegF, false); Leg(HipN, P.LegN, true);
 
-        // 3) Rumpf: Pixel aus der Referenz, Varianten ändern nur Details (rig.js Z. 331–335)
+        // Rock und Kleid: ausgestellter Saum über den Oberschenkeln, oben vom Rumpf verdeckt, mit Falten
+        void Skirt(int mat, int y1, double flare = 0.32, double[]? folds = null, double spread = 0.03)
+        {
+            var m = Mk();
+            for (var y = 54; y <= y1; y++)
+            {
+                var w = (y - 54) * flare;
+                for (var x = Round(35 - w); x <= Round(48 + w); x++) Set(m, x, y + uy);
+            }
+            foreach (var f in folds ?? [37.5, 41.5, 45.5])
+                for (var y = 59; y < y1; y++) Set(m, 41.5 + (f - 41.5) * (1 + (y - 54) * spread), y + uy, 2);
+            Paint(t, m, mat, new PaintOptions { Sh = 1 });
+        }
+        if (pants == "skirt") Skirt(Pants, 65);
+        if (top == "dress") Skirt(Top, 67);
+        if (top == "gown")   // Prinzessinnenkleid: bodenlanger Reifrock, Borte in Akzentfarbe am Saum, Glitzer
+        {
+            Skirt(Top, 71, 0.55, [35.5, 39.5, 43.5, 47.5], 0.05);
+            bool On(int x, int y) { var c = t[(y + uy) * W + x]; return MatOf(c) == Top && ToneOf(c) != 4; }
+            for (var x = 20; x < 64; x++) { if (On(x, 69)) Px(t, x, 69 + uy, Code(Acc, 1)); if (On(x, 70)) Px(t, x, 70 + uy, Code(Acc, 2)); }
+            foreach (var (x, y) in new[] { (33, 62), (40, 66), (47, 60), (51, 66), (37, 59), (44, 63), (30, 67), (54, 63) }) if (On(x, y)) Px(t, x, y + uy, Fx("white"));
+        }
+
+        // 3) Rumpf: Pixel aus der Referenz, Varianten ändern nur Details
         Stamp(t, RefTorso, OX + 15, OY + 28 + uy, stripe: stripe);
-        void Tp(int x, int y, int c) => Px(t, x, y + uy, c);
-        if (top == "hoodie")
-        {
-            for (var x = 38; x <= 45; x++) Tp(x, 51, Code(Top, 2));
-            foreach (var x in new[] { 39, 43 }) for (var y = 43; y <= 47; y++) Tp(x, y, Fx("cord"));
-        }
-        if (top == "shirt")
-        {
-            for (var y = 44; y <= 55; y++) Tp(41, y, Code(Top, 2));
-            foreach (var (x, y) in new[] { (36, 41), (37, 41), (38, 41), (37, 42), (38, 42), (44, 41), (45, 41), (44, 42) }) Tp(x, y, Code(Top, 0));
-        }
-        if (top == "cardigan") for (var y = 43; y <= 56; y++) for (var x = 38; x <= 43; x++) Tp(x, y, Code(Acc, x == 38 || x == 43 ? 2 : 1));
+        DrawTopDetails(t, top, uy);
 
         // 4) Kopf: berechneter Schädel, darüber das Gesicht aus der Referenz (rig.js Z. 338–356)
         var skull = Mk();
@@ -141,7 +160,7 @@ public static partial class RigRenderer
                 for (var x = 30; x <= 46; x++)
                 {
                     var p = (y + hy) * W + x + hx;
-                    if ((x + y) % 2 == 0 && MatOf(t[p]) == Skin && ToneOf(t[p]) < 3) t[p] = Code(Hair, 1);
+                    if ((x + 2 * y) % 4 == 0 && MatOf(t[p]) == Skin && ToneOf(t[p]) < 3) t[p] = Code(Hair, 0);
                 }
         }
         else if (beard != "none")
@@ -171,18 +190,27 @@ public static partial class RigRenderer
                 if (y - hy < 27 && head[p] != 0 && MatOf(t[p]) == Skin && ToneOf(t[p]) < 2 && (MatOf(t[p - W]) == Hair || MatOf(t[p - 2 * W]) == Hair)) t[p] = Code(Skin, 2);
             }
         if (hair.Ear || (clipY != 0 && hair.Back == null && hairStyle != "bob" && hairStyle != "afro")) Stamp(t, RefEar, OX + 28 + hx, OY + 19 + hy);
-        if (hat != "none" && hat != "headphones") DrawHat(t, hat, hx, hy);
+        var hairTop = 15;   // oberste belegte Zeile über der Kopfmitte, relativ zum Kopf
+        for (var y = 1; y < 30 + hy; y++)
+            if (Enumerable.Range(39, 5).Any(x => t[y * W + x + hx] != 0)) { hairTop = y - hy; break; }
+        if (hat != "none" && hat != "headphones") DrawHat(t, hat, hx, hy, hairTop);
         if (hat == "headphones")
         {
-            var m = Mk();
-            for (var y = 10; y <= 32; y++)
-                for (var x = 42; x < 58; x++)
-                {
-                    var d = Sq((x - 42) / 8.5) + Sq((y - 32) / 19.0);
-                    if (d <= 1.12 && d >= 0.74) m[y * W + x] = 1;
-                }
-            Paint(t, Shift(m, hx, hy), Acc, new PaintOptions { Sh = 0, Soft = true });
-            var c = Mk(); Disc(c, 50.5 + hx, 33 + hy, 4.2); Paint(t, c, Acc, new PaintOptions { Hl = 1 });
+            // Bügel: Viertelbogen von der Ohrmuschel hinauf zum Scheitel, Höhe nach der Frisur; hinter dem Scheitel verdeckt
+            int cx = 41 + hx, cy = 29 + hy;
+            double rx = 10, ry = cy - (hairTop + hy) + 0.2;
+            byte[] Arc(double t0, double t1)
+            {
+                var m = Mk();
+                for (var a = t0; a <= t1; a += 1.5) Disc(m, cx + rx * Math.Cos(a * Math.PI / 180), cy - ry * Math.Sin(a * Math.PI / 180), 1.9);
+                return m;
+            }
+            var seen = (int[])t.Clone();
+            Paint(t, Arc(90, 128), Acc, new PaintOptions { Hl = 1, Sh = 0 });
+            for (var p = 0; p < W * W; p++) if (seen[p] != 0) t[p] = seen[p];
+            Paint(t, Arc(2, 90), Acc, new PaintOptions { Hl = 1, Sh = 0 });
+            // Muschel: runde Schale, Polster (dunkel) zur Gesichtsseite
+            Stamp(t, ["..OOOO..", ".ODHAAO.", "ODDHAAAO", "ODDAAAAO", "ODDAAAAO", "ODDAASAO", "ODDAAASO", "ODDAASSO", "ODDASSSO", ".ODSSSO.", "..OOOO.."], 47 + hx, 28 + hy, PhoneKey);
         }
 
         // 6) Gesichts-Extras und Brille (rig.js Z. 407–426)
@@ -208,8 +236,9 @@ public static partial class RigRenderer
                         if (border || dark) Fp(x, y, f);
                     }
                 if (g == "sun") { Fp(ex - 1, 30, Fx("sunHi")); Fp(ex, 30, Fx("sunHi")); Fp(ex - 1, 31, Fx("sunHi")); }
+                else if (g != "patch") { Fp(ex + 2, 30, Fx("white")); Fp(ex + 2, 31, Fx("gl2")); }   // Glanz im Glas
             }
-            if (g == "monocle") foreach (var (x, y) in new[] { (42, 35), (43, 36), (43, 37), (44, 38), (44, 39) }) Fp(x, y, Fx("gold"));
+            if (g == "monocle") foreach (var (x, y) in new[] { (42, 35), (43, 36), (43, 37), (44, 38), (44, 39), (45, 40), (45, 41) }) Fp(x, y, Fx("gold"));
             else if (g == "patch") { for (var k = 0; k <= 10; k++) Fp(36 + k, 29 - Round(k * 0.45), f); Fp(29, 29, f); }
             else { Fp(36, 31, f); for (var x = 43; x <= 48; x++) Fp(x, 31, f); }
         }
@@ -226,11 +255,13 @@ public static partial class RigRenderer
             double[] el = l[0], wr = l[1], d2 = l[2];
             double[] hand = [wr[0] + d2[0] * 2.5, wr[1] + d2[1] * 2.5];
             int hxr = Round(hand[0]), hyr = Round(hand[1]);
-            if (top == "tshirt")
+            if (top == "tshirt" || top == "dress" || top == "gown")
             {
                 var sk = Mk(); Capsule(sk, s[0], s[1], el[0], el[1], 2.7); Capsule(sk, el[0], el[1], wr[0], wr[1], 2.7); Paint(t, sk, Skin);
                 var d1 = Dir(ang[0]);
-                var m = Mk(); Capsule(m, s[0], s[1], s[0] + d1[0] * 3.4, s[1] + d1[1] * 3.4, ArmR + 0.2); Paint(t, m, Top, new PaintOptions { Merge = [s[0], s[1], 5.5] });
+                var m = Mk();
+                if (top == "gown") { Capsule(m, s[0], s[1], s[0] + d1[0] * 2.6, s[1] + d1[1] * 2.6, ArmR + 1.3); Paint(t, m, Top, new PaintOptions { Hl = 1, Merge = [s[0], s[1], 5.5] }); }   // Puffärmel
+                else { Capsule(m, s[0], s[1], s[0] + d1[0] * 3.4, s[1] + d1[1] * 3.4, ArmR + 0.2); Paint(t, m, Top, new PaintOptions { Merge = [s[0], s[1], 5.5] }); }
             }
             else
             {
@@ -290,8 +321,76 @@ public static partial class RigRenderer
         }
     }
 
-    // Kopfbedeckungen außer Kopfhörern (rig.js Z. 368–398)
-    private static void DrawHat(int[] t, string hat, int hx, int hy)
+    // Details der Oberteile auf dem Referenz-Rumpf
+    private static void DrawTopDetails(int[] t, string top, int uy)
+    {
+        void Tp(int x, int y, int c) => Px(t, x, y + uy, c);
+        switch (top)
+        {
+            case "hoodie":
+            {
+                var m = Mk(); Capsule(m, 35.5, 41.6 + uy, 38, 42.6 + uy, 2); Capsule(m, 44.5, 42.8 + uy, 49.5, 42 + uy, 2.1);   // flacher Kapuzenwulst auf den Schultern
+                Paint(t, m, Top, new PaintOptions { Sh = 1 });
+                for (var x = 38; x <= 45; x++) Tp(x, 50, Code(Top, 2));
+                for (var y = 51; y <= 55; y++) { Tp(37, y, Code(Top, 2)); Tp(46, y, Code(Top, 2)); }
+                foreach (var x in new[] { 39, 43 }) { for (var y = 43; y <= 47; y++) Tp(x, y, Fx("cord")); Tp(x, 48, Fx("mug3")); }
+                break;
+            }
+            case "shirt":   // Kragenspitzen, Knopfleiste, Knöpfe
+                for (var y = 44; y <= 55; y++) Tp(41, y, Code(Top, 2));
+                foreach (var y in new[] { 46, 50, 54 }) Tp(41, y, Code(Top, 4));
+                foreach (var (x, y) in new[] { (36, 41), (37, 41), (38, 41), (37, 42), (38, 42), (38, 43), (44, 41), (45, 41), (46, 41), (44, 42), (45, 42), (44, 43) }) Tp(x, y, Code(Top, 0));
+                foreach (var (x, y) in new[] { (36, 42), (37, 43), (38, 44), (39, 43), (46, 42), (45, 43), (44, 44), (43, 43) }) Tp(x, y, Code(Top, 3));
+                break;
+            case "cardigan":
+                for (var y = 43; y <= 56; y++) for (var x = 38; x <= 43; x++) Tp(x, y, Code(Acc, x == 38 || x == 43 ? 2 : 1));
+                break;
+            case "gown":   // Borte am Ausschnitt, Gürtel, spitze Taille
+                for (var x = 35; x <= 48; x++) { var c = t[(41 + uy) * W + x]; if (MatOf(c) == Top && ToneOf(c) != 4) Tp(x, 41, Code(Acc, 0)); }
+                for (var x = 36; x <= 47; x++) { Tp(x, 55, Code(Acc, 1)); Tp(x, 56, Code(Acc, 3)); }
+                Tp(40, 57, Code(Acc, 3)); Tp(41, 57, Code(Acc, 1)); Tp(42, 57, Code(Acc, 1)); Tp(43, 57, Code(Acc, 3)); Tp(41, 58, Code(Acc, 3)); Tp(42, 58, Code(Acc, 3));
+                break;
+            case "dress":   // Gürtel
+                for (var x = 36; x <= 47; x++) { Tp(x, 55, Code(Acc, 1)); Tp(x, 56, Code(Acc, 3)); }
+                break;
+            case "blazer":   // Revers: V-Ausschnitt mit Hemd in Akzentfarbe, helle Revers-Kante, Knöpfe, Brusttasche
+                for (var y = 41; y <= 49; y++)
+                {
+                    var w = (49 - y) * 0.42;
+                    for (var x = 36; x <= 47; x++)
+                    {
+                        var d = Math.Abs(x - 41.5);
+                        if (d <= w) Tp(x, y, Code(Acc, y == 41 ? 2 : 1));
+                        else if (d <= w + 1) Tp(x, y, Code(Top, 4));
+                        else if (d <= w + 2) Tp(x, y, Code(Top, 0));
+                    }
+                }
+                foreach (var y in new[] { 51, 54 }) Tp(41, y, Code(Top, 4));
+                for (var x = 44; x <= 46; x++) Tp(x, 46, Code(Top, 3));
+                break;
+            case "overalls":   // Latz und Träger in Hosenfarbe, goldene Knöpfe
+            {
+                var m = Mk(); Rect(m, 37, 48 + uy, 46, 57 + uy); Rect(m, 37, 41 + uy, 38, 47 + uy); Rect(m, 45, 41 + uy, 46, 47 + uy);
+                for (var x = 39; x <= 44; x++) m[(51 + uy) * W + x] = 2;
+                Paint(t, m, Pants, new PaintOptions { Sh = 1 });
+                Tp(38, 48, Fx("gold")); Tp(45, 48, Fx("gold"));
+                break;
+            }
+            case "apron":   // Barista-Schürze in Akzentfarbe: Latz, Bänder, breiter Rock über den Oberschenkeln, Tasche
+            {
+                var m = Mk(); Rect(m, 38, 46 + uy, 45, 52 + uy); Rect(m, 36, 53 + uy, 47, 62 + uy);
+                for (var x = 36; x <= 47; x++) m[(53 + uy) * W + x] = 2;
+                for (var y = 57; y <= 59; y++) for (var x = 39; x <= 44; x++) if (y == 57 || x == 39 || x == 44) m[(y + uy) * W + x] = 2;
+                Paint(t, m, Acc, new PaintOptions { Sh = 1 });
+                for (var y = 41; y <= 45; y++) { Tp(38, y, Code(Acc, 3)); Tp(45, y, Code(Acc, 3)); }
+                Tp(48, 53, Code(Acc, 3)); Tp(49, 54, Code(Acc, 3)); Tp(48, 55, Code(Acc, 3));
+                break;
+            }
+        }
+    }
+
+    // Kopfbedeckungen außer Kopfhörern; hairTop = oberste Haarzeile relativ zum Kopf
+    private static void DrawHat(int[] t, string hat, int hx, int hy, int hairTop)
     {
         var m = Mk();
         void Hp(int x, int y, int c) => Px(t, x + hx, y + hy, c);
@@ -301,12 +400,24 @@ public static partial class RigRenderer
         switch (hat)
         {
             case "beanie": case "pompom":
-                Dome(3.2, 25);
-                for (var y = 23; y <= 25; y++) for (var x = 20; x < 62; x++) if (m[y * W + x] != 0 && (x % 2 == 0 || y == 23)) m[y * W + x] = 2;
-                if (hat == "pompom") Disc(m, 41, 11.5, 3.4);
+                // runde Strickkuppel, darunter ein gerippter Umschlag
+                for (var y = 9; y <= 21; y++) for (var x = 20; x < 62; x++) if (Sq((x - 40.5) / 14.3) + Sq((y - 23) / 12.0) <= 1) m[y * W + x] = 1;
+                for (var y = 22; y <= 25; y++) for (var x = 20; x < 62; x++) if (InSkull(x, y, 3.6)) m[y * W + x] = (byte)(y == 22 ? 2 : x % 2 == 0 ? 3 : 1);
+                o = new PaintOptions { Hl = 1, Sh = 2, Soft = true };
+                if (hat == "pompom")
+                    post = () =>
+                    {
+                        var b = Mk(); Disc(b, 41 + hx, 8.6 + hy, 3.1); b[(8 + hy) * W + 40 + hx] = 3; b[(10 + hy) * W + 42 + hx] = 2;
+                        Paint(t, b, Acc, new PaintOptions { Hl = 1, Sh = 1 });
+                    };
                 break;
-            case "cap": Dome(2.6, 24); Capsule(m, 21, 24, 31, 24, 1.5); break;
-            case "tophat": Rect(m, 31, 8, 50, 20); Capsule(m, 25, 21, 56, 21, 1.6); Rect(m, 32, 17, 49, 18, 2); break;
+            case "cap":
+                for (var y = 11; y <= 24; y++) for (var x = 20; x < 62; x++) if (Sq((x - 41) / 13.6) + Sq((y - 24.5) / 11.6) <= 1) m[y * W + x] = 1;
+                for (var i = 0; i <= 9; i++) Set(m, 40 - i * 0.45, 14 + i, 2);                        // Naht
+                Capsule(m, 20.5, 24.8, 33, 23.6, 1.9); Set(m, 41, 13, 3); Set(m, 42, 13, 3);           // Schirm, Knopf
+                o = new PaintOptions { Hl = 1, Sh = 2, Soft = true };
+                break;
+            case "tophat": Rect(m, 31, 8, 50, 20); Capsule(m, 25, 21, 56, 21, 1.6); Rect(m, 32, 16, 49, 18, 3); break;
             case "cowboy":
                 Rect(m, 33, 12, 48, 20); Rect(m, 32, 14, 49, 20); m[12 * W + 40] = 0; m[12 * W + 41] = 0;
                 Capsule(m, 23, 21, 58, 21, 1.7); Disc(m, 23, 19.6, 1.6); Disc(m, 58, 19.6, 1.6); Rect(m, 33, 18, 48, 19, 2);
@@ -321,20 +432,27 @@ public static partial class RigRenderer
                 break;
             case "chef": Rect(m, 32, 15, 49, 22); Disc(m, 34, 13, 4.5); Disc(m, 41, 11.5, 5); Disc(m, 48, 13, 4.5); Rect(m, 33, 19, 48, 19, 2); break;
             case "party":
-                Tri(m, 31, 22, 51, 22, 43, 9);
-                for (var y = 9; y <= 22; y++) for (var x = 30; x < 52; x++) if (m[y * W + x] != 0 && (x + y) % 5 == 0) m[y * W + x] = 2;
-                post = () =>
-                {
-                    for (var y = -2; y <= 2; y++)
-                        for (var x = -2; x <= 2; x++)
-                            if (x * x + y * y <= 5) Hp(43 + x, 8 + y, Fx(x * x + y * y > 2 ? "mug3" : x + y < 0 ? "white" : "mug2"));
-                };
+            {
+                // sitzt oben auf der Frisur, leicht schräg; Höhe richtet sich nach den Haaren
+                int bse = Math.Min(hairTop + 5, 21), tip = Math.Max(8, bse - 12);
+                var half = Math.Max(4.5, (bse - tip) * 0.62);   // Breite passt sich der Höhe an, damit der Kegel nicht flach wird
+                Tri(m, 43 - half, bse, 43 + half, bse - 1, 44, tip); Capsule(m, 43 - half, bse, 43 + half, bse - 1, 0.7);
+                for (var y = tip; y < bse; y++) for (var x = 30; x < 54; x++) if (m[y * W + x] != 0 && (x + y) % 4 == 0) m[y * W + x] = 3;
+                o = new PaintOptions { Hl = 0, Sh = 1, Soft = true };
+                post = () => { var b = Mk(); Disc(b, 44 + hx, tip - 1 + hy, 1.5); Paint(t, b, Acc, new PaintOptions { Hl = 1, Sh = 0 }); };   // Bommel in Hutfarbe
                 break;
+            }
             case "headband":
                 for (var y = 21; y <= 24; y++) for (var x = 20; x < 62; x++) if (InSkull(x, y, 2.6)) m[y * W + x] = 1;
                 o = new PaintOptions { Sh = 1, Soft = true };
                 break;
-            case "bow": Tri(m, 48, 15, 42, 10.5, 42, 19.5); Tri(m, 48, 15, 54, 10.5, 54, 19.5); Disc(m, 48, 15, 1.7); o = new PaintOptions { Sh = 1, Soft = true }; break;
+            case "bow":
+            {
+                var by2 = Math.Max(hairTop + 3, 14);   // sitzt seitlich oben auf den Haaren bzw. auf dem Kopf
+                Tri(m, 47, by2, 41.5, by2 - 4.5, 41.5, by2 + 4.5); Tri(m, 47, by2, 52.5, by2 - 4.5, 52.5, by2 + 4.5); Disc(m, 47, by2, 1.7); Set(m, 47, by2, 2);
+                o = new PaintOptions { Hl = 1, Sh = 1 };
+                break;
+            }
             case "santa":
                 Dome(3.2, 22); Capsule(m, 47, 12, 56, 19, 3);
                 post = () =>
@@ -352,7 +470,7 @@ public static partial class RigRenderer
         post?.Invoke();
     }
 
-    // Hals: Schal, Krawatte, Fliege, Ausweis, Kette (rig.js Z. 429–446)
+    // Hals: Schal, Krawatte, Fliege, Ausweis, Kette
     private static void DrawNeck(int[] t, string neck, int uy)
     {
         void Np(int x, int y, int c) => Px(t, x, y + uy, c);
@@ -365,19 +483,12 @@ public static partial class RigRenderer
             Paint(t, m, Acc, new PaintOptions { Sh = 1 }); Np(43, 51, Code(Acc, 4)); Np(45, 51, Code(Acc, 4));
         }
         else if (neck == "tie")
-        {
-            var m = Mk(); Rect(m, 40, 42 + uy, 42, 49 + uy); Rect(m, 39, 46 + uy, 43, 49 + uy); Rect(m, 40, 50 + uy, 42, 50 + uy); Set(m, 41, 51 + uy);
-            for (var x = 40; x <= 42; x++) m[(44 + uy) * W + x] = 2;
-            Paint(t, m, Acc, new PaintOptions { Sh = 1 });
-        }
+            Stamp(t, ["w.OOO.w", "wwOAOww", ".wOSOw.", "..OAO..", "..OAO..", ".OAAAO.", ".OASAO.", ".OAAAO.", ".OAAAO.", ".OAAAO.", "..OAO..", "...O..."], 38, 40 + uy, NeckKey);
         else if (neck == "bowtie")
-        {
-            var m = Mk(); Tri(m, 36, 40 + uy, 36, 44 + uy, 41, 42 + uy); Tri(m, 46, 40 + uy, 46, 44 + uy, 41, 42 + uy); Disc(m, 41, 42 + uy, 1.3);
-            Paint(t, m, Acc, new PaintOptions { Sh = 1 });
-        }
+            Stamp(t, ["OO.....OO", "OAOO.OOAO", "OAAASAAAO", "OASO.OSAO", "OO.....OO"], 37, 40 + uy, NeckKey);
         else if (neck == "badge")
         {
-            for (var i = 0; i <= 8; i++) { Np(37 + Round(i * 0.5), 41 + i, Fx("cord")); Np(45 - Round(i * 0.5), 41 + i, Fx("cord")); }
+            for (var i = 0; i <= 8; i++) { Np(37 + Round(i * 0.5), 41 + i, Code(Acc, 1)); Np(45 - Round(i * 0.5), 41 + i, Code(Acc, 2)); }
             for (var y = 50; y <= 55; y++)
                 for (var x = 39; x <= 43; x++)
                     Np(x, y, x == 39 || x == 43 || y == 50 || y == 55 ? Fx("frame") : y == 51 ? Code(Acc, 1) : Fx("white"));
@@ -387,6 +498,12 @@ public static partial class RigRenderer
         {
             foreach (var (x, y) in new[] { (38, 42), (39, 43), (40, 44), (41, 44), (42, 44), (43, 43), (44, 42) }) Np(x, y, Fx("gold"));
             Np(41, 45, Fx("gemB"));
+        }
+        else if (neck == "diamonds")   // Steinchen abwechselnd weiß und eisblau, darunter ein geschliffener Diamant
+        {
+            var chain = new[] { (37, 41), (38, 42), (39, 43), (40, 44), (41, 44), (42, 44), (43, 43), (44, 42), (45, 41) };
+            for (var i = 0; i < chain.Length; i++) Np(chain[i].Item1, chain[i].Item2, Fx(i % 2 == 1 ? "gl2" : "white"));
+            Stamp(t, [".ooo.", "oabco", ".obo.", "..o.."], 39, 45 + uy, DiamondKey);
         }
     }
 }
