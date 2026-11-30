@@ -1,0 +1,16 @@
+# Lokaler Entwicklungsserver: docker compose up --build → http://localhost:5080
+services:
+  coffee-buddy:
+    build:
+      context: .
+      dockerfile: src/CoffeeBuddy.Server/Dockerfile
+    ports:
+      - "5080:8080"
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      CoffeeBuddy__TeamKey: dev-team-key
+      ConnectionStrings__Db: Data Source=/data/coffeebuddy.db
+    volumes:
+      - coffee-data:/data
+volumes:
+  coffee-data:
