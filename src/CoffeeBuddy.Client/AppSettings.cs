@@ -17,6 +17,9 @@ public sealed class AppSettings
     /// <summary>Stummgeschaltete Buddies (User-Ids); der Server speichert das ebenfalls, hier nur für die Menüanzeige.</summary>
     public List<string> MutedBuddies { get; set; } = [];
 
+    /// <summary>Eigenes Avatar-Rezept (Kopie des Server-Stands, für Offline-Anzeige); null = noch keins gebaut.</summary>
+    public AvatarRecipe? Avatar { get; set; }
+
     public static string DefaultServerUrl { get; } =
         typeof(AppSettings).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "DefaultServerUrl")?.Value is { Length: > 0 } url ? url : "http://localhost:5080";

@@ -113,6 +113,21 @@ public sealed class TwoUsersEndToEndTests : IAsyncLifetime
         await Until(() => _bob.Incoming.Open.Count == 0, "Bob: zurückgezogen");
     }
 
+    [Fact]
+    public async Task SaveAvatar_OtherUserSeesNewAvatarAndName_AndInRequests()
+    {
+        Assert.True(await _alice.Avatar.SaveAsync(new AvatarRecipe { Name = "Ali", Hat = "crown", Colors = new AvatarColors { Top = "#c8504a" } }));
+
+        await Until(() => _bob.Directory.Buddies.Any(b => b is { UserId: "alice", DisplayName: "Ali", Avatar.Hat: "crown" }),
+            "Bob sieht Alices Avatar und Namen");
+
+        await _alice.Outgoing.SendAsync("coffee", ["bob"]);
+        await Until(() => _bob.Incoming.Open.Count == 1, "Bob hat die Anfrage");
+        var request = _bob.Incoming.Open.Single();
+        Assert.Equal("Ali", request.FromDisplayName);
+        Assert.Equal("#c8504a", request.FromAvatar?.Colors.Top);
+    }
+
     private static string? PanelStatus(User user)
     {
         user.Panel.Refresh();
@@ -138,6 +153,7 @@ public sealed class TwoUsersEndToEndTests : IAsyncLifetime
         public IncomingRequestStore Incoming { get; private set; } = null!;
         public MuteList Mutes { get; private set; } = null!;
         public ResponsePanelViewModel Panel { get; private set; } = null!;
+        public Editor.AvatarProfile Avatar { get; private set; } = null!;
         public ThreadSafeNotifier Notifier { get; } = new();
 
         public static async Task<User> Start(TwoUsersEndToEndTests test, string id, string name)
@@ -159,6 +175,7 @@ public sealed class TwoUsersEndToEndTests : IAsyncLifetime
             _ = new RequestNotifications(connection, user.Incoming, user.Outgoing, types, user.Directory,
                 new TrayNotificationPresenter(user.Notifier, types), user.Notifier, test._time);
             user.Panel = new ResponsePanelViewModel(user.Outgoing, types, user.Directory, actions, test._time);
+            user.Avatar = new Editor.AvatarProfile(connection, settings, cli, user.Directory, NullLogger<Editor.AvatarProfile>.Instance);
 
             await connection.StartAsync(CancellationToken.None);
             await Until(() => connection.Status == ConnectionStatus.Connected, $"{name} verbunden");

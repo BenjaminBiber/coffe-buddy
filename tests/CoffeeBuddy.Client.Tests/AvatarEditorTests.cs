@@ -303,3 +303,137 @@ public class AvatarEditorViewModelTests
 
     private static string Json(AvatarRecipe r) => JsonSerializer.Serialize(r, CoffeeBuddyJson.Options);
 }
+
+public sealed class AvatarProfileTests : IDisposable
+{
+    private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "cb-avatar-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeBuddyConnection _connection = new();
+    private readonly AppSettings _settings = new() { DisplayName = "Alice" };
+    private readonly BuddyDirectory _directory;
+    private readonly AvatarProfile _profile;
+    private readonly FakeEditorOpener _opener = new();
+
+    public AvatarProfileTests()
+    {
+        _directory = new BuddyDirectory(_connection);
+        _profile = new AvatarProfile(_connection, _settings, new CommandLine("alice", _dataDir, null, false), _directory,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AvatarProfile>.Instance);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dataDir)) Directory.Delete(_dataDir, recursive: true);
+    }
+
+    private static BuddyInfo Me(AvatarRecipe? avatar) => new("alice", "Alice", new PresenceState(PresenceKind.Free, null), true, avatar);
+
+    private AvatarOnboarding Onboarding() => new(_connection, _profile, _opener,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<AvatarOnboarding>.Instance);
+
+    [Fact]
+    public void Current_WithoutAnyRecipe_IsDefaultWithDisplayName()
+    {
+        Assert.Equal(new AvatarRecipe { Name = "Alice" }, _profile.Current());
+    }
+
+    [Fact]
+    public void Current_PrefersLocalRecipe_ThenServer()
+    {
+        _connection.RaiseBuddies(Me(new AvatarRecipe { Name = "Server", Hat = "cap" }));
+        Assert.Equal("cap", _profile.Current().Hat);
+
+        _settings.Avatar = new AvatarRecipe { Name = "Lokal", Hat = "crown" };
+        Assert.Equal("crown", _profile.Current().Hat);
+    }
+
+    [Fact]
+    public async Task Save_SendsToServer_StoresInSettings_AndTakesNameAsDisplayName()
+    {
+        var recipe = new AvatarRecipe { Name = "Ali", Hat = "crown" };
+
+        Assert.True(await _profile.SaveAsync(recipe));
+
+        Assert.Equal(["SaveAvatar Ali", "SetDisplayName Ali"], _connection.Calls);
+        Assert.Equal("crown", _connection.SavedAvatars.Single().Hat);
+        Assert.Equal("Ali", _settings.DisplayName);
+        var reloaded = AppSettings.Load(_dataDir, "x");
+        Assert.Equal("Ali", reloaded.DisplayName);
+        Assert.Equal(recipe, reloaded.Avatar);
+    }
+
+    [Fact]
+    public async Task Save_EmptyName_UsesDisplayName_AndSanitizes()
+    {
+        await _profile.SaveAsync(new AvatarRecipe { Name = " ", Hair = "mohawk" });
+
+        var saved = _connection.SavedAvatars.Single();
+        Assert.Equal("Alice", saved.Name);
+        Assert.Equal("messy", saved.Hair);
+        Assert.Equal("Alice", _settings.DisplayName);
+    }
+
+    [Fact]
+    public async Task Save_Offline_KeepsLocalCopy_AndReportsFalse()
+    {
+        _connection.FailNext = new InvalidOperationException("nicht verbunden");
+
+        Assert.False(await _profile.SaveAsync(new AvatarRecipe { Name = "Ali", Hat = "crown" }));
+
+        Assert.Equal("crown", AppSettings.Load(_dataDir, "x").Avatar?.Hat);
+    }
+
+    [Fact]
+    public void Onboarding_FirstJoinWithoutAnyAvatar_OpensEditorOnce_WithGreeting()
+    {
+        using var onboarding = Onboarding();
+
+        _connection.RaiseBuddies(Me(null));
+        _connection.RaiseBuddies(Me(null));
+
+        var greeting = Assert.Single(_opener.Opened);
+        Assert.False(string.IsNullOrWhiteSpace(greeting));
+        Assert.Empty(_connection.SavedAvatars);
+    }
+
+    [Fact]
+    public void Onboarding_WaitsUntilOwnEntryArrives()
+    {
+        using var onboarding = Onboarding();
+
+        _connection.RaiseBuddies(new BuddyInfo("bob", "Bob", new PresenceState(PresenceKind.Free, null), true, null));
+        Assert.Empty(_opener.Opened);
+
+        _connection.RaiseBuddies(Me(null));
+        Assert.Single(_opener.Opened);
+    }
+
+    [Fact]
+    public void Onboarding_LocalRecipeButNoneOnServer_UploadsLocal_WithoutEditor()
+    {
+        _settings.Avatar = new AvatarRecipe { Name = "Alice", Hat = "crown" };
+        using var onboarding = Onboarding();
+
+        _connection.RaiseBuddies(Me(null));
+
+        Assert.Empty(_opener.Opened);
+        Assert.Equal("crown", _connection.SavedAvatars.Single().Hat);
+    }
+
+    [Fact]
+    public void Onboarding_ServerHasAvatar_StoresLocalCopy_WithoutEditor()
+    {
+        using var onboarding = Onboarding();
+
+        _connection.RaiseBuddies(Me(new AvatarRecipe { Name = "Alice", Hat = "cap" }));
+
+        Assert.Empty(_opener.Opened);
+        Assert.Empty(_connection.SavedAvatars);
+        Assert.Equal("cap", AppSettings.Load(_dataDir, "x").Avatar?.Hat);
+    }
+
+    private sealed class FakeEditorOpener : IAvatarEditorOpener
+    {
+        public List<string?> Opened { get; } = [];
+        public void Open(string? greeting = null) => Opened.Add(greeting);
+    }
+}
