@@ -1,0 +1,165 @@
+using System.Collections.Concurrent;
+using CoffeeBuddy.Shared;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CoffeeBuddy.Server.Tests;
+
+public class HubFactory : WebApplicationFactory<Program>
+{
+    public const string Key = "test-key";
+
+    protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
+        builder.UseSetting("CoffeeBuddy:TeamKey", Key);
+}
+
+public class BuddyHubTests(HubFactory factory) : IClassFixture<HubFactory>
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private HubConnection Connect(string? key = HubFactory.Key) =>
+        new HubConnectionBuilder()
+            .WithUrl(new Uri(factory.Server.BaseAddress, HubRoutes.Buddy), HttpTransportType.LongPolling, o =>
+            {
+                o.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                if (key is not null)
+                    o.Headers[HubRoutes.TeamKeyHeader] = key;
+            })
+            .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
+            .Build();
+
+    /// <summary>Sammelt BuddiesChanged und wartet auf die erste Liste, die die Bedingung erfüllt.</summary>
+    private sealed class BuddyWatcher
+    {
+        private readonly ConcurrentQueue<IReadOnlyList<BuddyInfo>> _seen = new();
+        private readonly SemaphoreSlim _signal = new(0);
+
+        public BuddyWatcher(HubConnection connection) =>
+            connection.On<IReadOnlyList<BuddyInfo>>(nameof(IBuddyClient.BuddiesChanged), b =>
+            {
+                _seen.Enqueue(b);
+                _signal.Release();
+            });
+
+        public async Task<IReadOnlyList<BuddyInfo>> WaitFor(Func<IReadOnlyList<BuddyInfo>, bool> predicate)
+        {
+            using var cts = new CancellationTokenSource(Timeout);
+            while (true)
+            {
+                while (_seen.TryDequeue(out var list))
+                    if (predicate(list))
+                        return list;
+                await _signal.WaitAsync(cts.Token);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Health_ReturnsOk()
+    {
+        var response = await factory.CreateClient().GetAsync("/health");
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("wrong-key")]
+    public async Task Connect_WithoutValidKey_IsRejectedWith401(string? key)
+    {
+        await using var connection = Connect(key);
+
+        var ex = await Assert.ThrowsAsync<HttpRequestException>(() => connection.StartAsync());
+
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task Negotiate_WithKeyInQuery_IsAccepted()
+    {
+        var response = await factory.CreateClient().PostAsync($"{HubRoutes.Buddy}/negotiate?negotiateVersion=1&key={HubFactory.Key}", null);
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ping_WithKey_ReturnsPong()
+    {
+        await using var connection = Connect();
+        await connection.StartAsync();
+
+        var pong = await connection.InvokeAsync<string>(nameof(IBuddyHub.Ping));
+
+        Assert.StartsWith("pong ", pong);
+        Assert.True(DateTimeOffset.TryParse(pong["pong ".Length..], out _));
+    }
+
+    [Fact]
+    public async Task GetRequestTypes_ReturnsDefaults()
+    {
+        await using var connection = Connect();
+        await connection.StartAsync();
+
+        var types = await connection.InvokeAsync<IReadOnlyList<RequestType>>(nameof(IBuddyHub.GetRequestTypes));
+
+        Assert.Equal(RequestType.Defaults, types);
+    }
+
+    [Fact]
+    public async Task SetPresence_WithoutJoin_Fails()
+    {
+        await using var connection = Connect();
+        await connection.StartAsync();
+
+        var ex = await Assert.ThrowsAsync<HubException>(() =>
+            connection.InvokeAsync(nameof(IBuddyHub.SetPresence), new PresenceState(PresenceKind.Busy, null)));
+
+        Assert.Contains("Nicht angemeldet", ex.Message);
+    }
+
+    [Fact]
+    public async Task TwoClients_SeeEachOther_PresenceIsBroadcast_AndDisconnectGoesOffline()
+    {
+        await using var alice = Connect();
+        await using var bob = Connect();
+        var aliceWatch = new BuddyWatcher(alice);
+        await alice.StartAsync();
+        await bob.StartAsync();
+
+        await alice.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("alice-t", "Alice"));
+        var joined = await bob.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("bob-t", "Bob"));
+
+        Assert.Contains(joined, b => b.UserId == "alice-t" && b.Online);
+        await aliceWatch.WaitFor(l => l.Any(b => b.UserId == "bob-t" && b.Online));
+
+        await bob.InvokeAsync(nameof(IBuddyHub.SetPresence), new PresenceState(PresenceKind.Busy, null));
+        await aliceWatch.WaitFor(l => l.Any(b => b.UserId == "bob-t" && b.Presence.Kind == PresenceKind.Busy));
+
+        await bob.StopAsync();
+        await aliceWatch.WaitFor(l => l.Any(b => b.UserId == "bob-t" && !b.Online));
+    }
+
+    [Fact]
+    public async Task User_StaysOnline_WhileAnotherConnectionRemains()
+    {
+        await using var first = Connect();
+        await using var second = Connect();
+        await using var observer = Connect();
+        var watch = new BuddyWatcher(observer);
+        await first.StartAsync();
+        await second.StartAsync();
+        await observer.StartAsync();
+
+        await first.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("carol-t", "Carol"));
+        await second.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("carol-t", "Carol"));
+        await first.StopAsync();
+
+        var registry = factory.Services.GetRequiredService<PresenceRegistry>();
+        await watch.WaitFor(_ => true);
+        Assert.Contains(registry.Snapshot(), b => b.UserId == "carol-t" && b.Online);
+
+        await second.StopAsync();
+        await watch.WaitFor(l => l.Any(b => b.UserId == "carol-t" && !b.Online));
+    }
+}
