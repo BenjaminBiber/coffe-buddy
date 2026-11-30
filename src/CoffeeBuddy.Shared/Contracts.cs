@@ -46,7 +46,8 @@ public record SendResult(SendStatus Status, Guid? RequestId, TimeSpan? Remaining
 }
 
 /// <summary>Gefühl einer Nachricht; der Avatar des Absenders spielt die passende Animation.</summary>
-public enum Emotion { Happy, Sad, Wave }
+/// <remarks><see cref="Spin"/> ist ein Easter Egg: nicht im Dialog, der Empfänger spielt es bei einem bestimmten Nachrichtentext.</remarks>
+public enum Emotion { Happy, Sad, Wave, Backflip, Karate, Dance, Spin }
 
 /// <summary>Kurze Nachricht an bestimmte Buddies, vom Avatar des Absenders mit einer <see cref="Emotion"/> überbracht.</summary>
 public record BuddyMessage(

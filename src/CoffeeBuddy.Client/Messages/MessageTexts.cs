@@ -6,20 +6,38 @@ namespace CoffeeBuddy.Client.Messages;
 public static class MessageTexts
 {
     /// <summary>Reihenfolge im Dialog.</summary>
-    public static IReadOnlyList<Emotion> All { get; } = [Emotion.Happy, Emotion.Wave, Emotion.Sad];
+    public static IReadOnlyList<Emotion> All { get; } = [Emotion.Happy, Emotion.Wave, Emotion.Sad, Emotion.Dance, Emotion.Backflip, Emotion.Karate];
 
     public static string Label(Emotion emotion) => emotion switch
     {
         Emotion.Happy => "Freude",
         Emotion.Sad => "Traurig",
+        Emotion.Backflip => "Salto",
+        Emotion.Karate => "Karate",
+        Emotion.Dance => "Tanzen",
+        Emotion.Spin => "Wirbelsturm",
         _ => "Winken",
     };
+
+    /// <summary>Easter Egg: bei diesem Text (Groß-/Kleinschreibung, Satzzeichen und Leerzeichen egal) wirbelt der Avatar statt der gewählten Emotion.</summary>
+    public const string SpinPhrase = "jump up whip back kick around and spin";
+
+    public static bool IsSpinPhrase(string? text) =>
+        text != null && string.Join(' ', new string(text.ToLowerInvariant().Select(c => char.IsLetter(c) ? c : ' ').ToArray())
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries)) == SpinPhrase;
+
+    /// <summary>Was der Avatar beim Empfänger spielt.</summary>
+    public static Emotion EffectiveEmotion(BuddyMessage message) => IsSpinPhrase(message.Text) ? Emotion.Spin : message.Emotion;
 
     /// <summary>Blase ohne eigenen Text: „Bob freut sich!“</summary>
     public static string Default(string name, Emotion emotion) => emotion switch
     {
         Emotion.Happy => $"{name} freut sich!",
         Emotion.Sad => $"{name} ist traurig …",
+        Emotion.Backflip => $"{name} schlägt einen Salto!",
+        Emotion.Karate => $"{name} zeigt dir Karate. Hai-ya!",
+        Emotion.Dance => $"{name} tanzt für dich!",
+        Emotion.Spin => $"{name} wirbelt herum!",
         _ => $"{name} winkt dir zu!",
     };
 

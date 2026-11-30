@@ -21,7 +21,8 @@ public static class AvatarCatalog
     public static IReadOnlyList<AvatarOption> Hats { get; } = L(
         ("none", "Keine"), ("beanie", "Mütze"), ("pompom", "Bommelmütze"), ("cap", "Cap"),
         ("tophat", "Zylinder"), ("cowboy", "Cowboyhut"), ("crown", "Krone"), ("chef", "Kochmütze"),
-        ("santa", "Weihnachtsmütze"), ("party", "Partyhut"), ("headband", "Stirnband"), ("bow", "Schleife"), ("headphones", "Kopfhörer"));
+        ("santa", "Weihnachtsmütze"), ("party", "Partyhut"), ("headband", "Stirnband"), ("bow", "Schleife"), ("headphones", "Kopfhörer"),
+        ("catears", "Katzenohren"));
 
     public static IReadOnlyList<AvatarOption> Neck { get; } = L(
         ("none", "Nichts"), ("scarf", "Schal"), ("tie", "Krawatte"), ("bowtie", "Fliege"), ("badge", "Ausweis"), ("necklace", "Kette"), ("diamonds", "Diamantkette"));
@@ -31,9 +32,14 @@ public static class AvatarCatalog
 
     public static IReadOnlyList<AvatarOption> Tops { get; } = L(
         ("sweater", "Pulli"), ("hoodie", "Hoodie"), ("tshirt", "T-Shirt"), ("shirt", "Hemd"), ("striped", "Ringelpulli"), ("cardigan", "Strickjacke"),
-        ("dress", "Kleid"), ("blazer", "Sakko"), ("overalls", "Latzhose"), ("apron", "Schürze"), ("gown", "Prinzessinnenkleid"));
+        ("dress", "Kleid"), ("blazer", "Sakko"), ("overalls", "Latzhose"), ("apron", "Schürze"), ("gown", "Prinzessinnenkleid"),
+        ("flannel", "Karohemd"), ("polo", "Poloshirt"), ("croptop", "Crop-Top"), ("panther", "Pinker Panther"), ("cow", "Kuh-Kostüm"));
 
-    public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(("long", "Lang"), ("shorts", "Kurz"), ("skirt", "Rock"));
+    public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(
+        ("long", "Lang"), ("shorts", "Kurz"), ("skirt", "Rock"), ("lederhose", "Lederhose"), ("dolphin", "Dolphin-Shorts"), ("baggy", "Baggy"));
+
+    public static IReadOnlyList<AvatarOption> Legwear { get; } = L(
+        ("none", "Nichts"), ("kneesocks", "Kniestrümpfe"), ("thighhighs", "Overknees"), ("furboots", "Fellstiefel"));
 
     public static IReadOnlyList<AvatarOption> Items { get; } = L(
         ("none", "Nichts"), ("coffee", "Kaffee"), ("water", "Wasser"), ("cigarette", "Zigarette"), ("lunch", "Mittagessen"));

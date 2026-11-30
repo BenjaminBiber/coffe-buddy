@@ -45,6 +45,7 @@ public sealed class AvatarEditorViewModel : Observable
             Section("Extras im Gesicht", "extra", AvatarCatalog.Extras, TileCrop.Head),
             Section("Oberteil", "top", AvatarCatalog.Tops, TileCrop.Body, ("top", "Farbe"), ("accent", "Akzentfarbe")),
             Section("Hose & Schuhe", "pants", AvatarCatalog.PantsStyles, TileCrop.Legs, ("pants", "Hose"), ("shoes", "Schuhe")),
+            Section("Strümpfe & Stiefel", "legs", AvatarCatalog.Legwear, TileCrop.Legs, ("accent", "Strümpfe"), ("shoes", "Stiefel")),
         ];
         Animations = RigCatalog.Anims.Select(a => new EditorChoice(a.Id, a.Label)).ToArray();
         Items = AvatarCatalog.Items.Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
@@ -157,11 +158,12 @@ public sealed class AvatarEditorViewModel : Observable
         var extra = Some(AvatarCatalog.Extras, .25);
         var top = Pick(Ids(AvatarCatalog.Tops));
         var pr = _random.NextDouble();
-        var pants = pr < .15 ? "shorts" : pr < .3 ? "skirt" : "long";
+        var pants = pr < .1 ? "shorts" : pr < .2 ? "skirt" : pr < .25 ? "dolphin" : pr < .3 ? "baggy" : pr < .33 ? "lederhose" : "long";
+        var legs = Some(AvatarCatalog.Legwear, .15);
         var s = AvatarCatalog.Swatches.Hair;
         Recipe = Recipe with
         {
-            Hair = hair, Beard = beard, Glasses = glasses, Hat = hat, Neck = neck, Extra = extra, Top = top, Pants = pants,
+            Hair = hair, Beard = beard, Glasses = glasses, Hat = hat, Neck = neck, Extra = extra, Top = top, Pants = pants, Legs = legs,
             Colors = new AvatarColors
             {
                 Skin = Pick(AvatarCatalog.Swatches.Skin),
@@ -233,7 +235,7 @@ public sealed class AvatarEditorViewModel : Observable
     private static string Get(AvatarRecipe r, string key) => key switch
     {
         "hair" => r.Hair, "beard" => r.Beard, "glasses" => r.Glasses, "hat" => r.Hat, "neck" => r.Neck,
-        "extra" => r.Extra, "top" => r.Top, "pants" => r.Pants, "item" => r.Item,
+        "extra" => r.Extra, "top" => r.Top, "pants" => r.Pants, "legs" => r.Legs, "item" => r.Item,
         _ => throw new ArgumentException($"Unbekanntes Feld: {key}", nameof(key)),
     };
 
@@ -241,7 +243,7 @@ public sealed class AvatarEditorViewModel : Observable
     {
         "hair" => r with { Hair = id }, "beard" => r with { Beard = id }, "glasses" => r with { Glasses = id },
         "hat" => r with { Hat = id }, "neck" => r with { Neck = id }, "extra" => r with { Extra = id },
-        "top" => r with { Top = id }, "pants" => r with { Pants = id }, "item" => r with { Item = id },
+        "top" => r with { Top = id }, "pants" => r with { Pants = id }, "legs" => r with { Legs = id }, "item" => r with { Item = id },
         _ => throw new ArgumentException($"Unbekanntes Feld: {key}", nameof(key)),
     };
 

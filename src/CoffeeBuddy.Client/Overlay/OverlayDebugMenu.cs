@@ -12,6 +12,7 @@ public sealed class OverlayDebugMenu(
     IBuddyConnection connection,
     BuddyDirectory directory,
     RequestTypeCatalog types,
+    Messages.IMessagePresenter messages,
     TimeProvider time) : ITrayMenuContributor
 {
     public int Order => TrayMenuOrder.Debug;
@@ -28,6 +29,14 @@ public sealed class OverlayDebugMenu(
                 {
                     Children = types.Types.Select(t => new MenuNode(t.Label) { Click = () => presenter.PresentLocal(TestRequest(t.Id)) }).ToList(),
                 },
+                new("Test-Nachricht an mich")
+                {
+                    Children =
+                    [
+                        .. Messages.MessageTexts.All.Select(e => new MenuNode(Messages.MessageTexts.Label(e)) { Click = () => messages.PresentMessage(TestMessage(e, "")) }),
+                        new("Easter Egg (Wirbelsturm)") { Click = () => messages.PresentMessage(TestMessage(Emotion.Happy, "Jump up, whip back, kick around and spin!")) },
+                    ],
+                },
                 new("Alle Animationen abspielen") { Click = PlayAll },
             ],
         },
@@ -39,6 +48,14 @@ public sealed class OverlayDebugMenu(
         presenter.PresentLocal(TestRequest("coffee"), ResponseKind.Accept);
         presenter.PresentLocal(TestRequest("cigarette"), ResponseKind.Decline);
         presenter.PresentLocal(TestRequest("lunch"), ResponseKind.Later);
+    }
+
+    /// <summary>Nachricht von mir selbst, läuft wie eine empfangene (inklusive Easter-Egg-Erkennung am Text).</summary>
+    private BuddyMessage TestMessage(Emotion emotion, string text)
+    {
+        var me = connection.Me;
+        var avatar = directory.Buddies.FirstOrDefault(b => string.Equals(b.UserId, me.UserId, StringComparison.OrdinalIgnoreCase))?.Avatar;
+        return new BuddyMessage(Guid.NewGuid(), me.UserId, me.DisplayName, avatar, emotion, text, time.GetUtcNow());
     }
 
     /// <summary>Lokale Anfrage von mir selbst, mit meinem Avatar-Rezept (sofern der Server es kennt).</summary>

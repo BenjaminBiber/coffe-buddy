@@ -110,7 +110,7 @@ internal static class RigMasks
     // rig.js Z. 134–135
     private static readonly (int Dx, int Dy)[] N4 = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
-    private static double Hash(int x, int y)
+    public static double Hash(int x, int y)
     {
         var s = Math.Sin(x * 127.1 + y * 311.7) * 43758.5453;
         return s - Math.Floor(s);

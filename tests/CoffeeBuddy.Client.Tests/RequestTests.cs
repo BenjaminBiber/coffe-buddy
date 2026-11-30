@@ -385,7 +385,7 @@ public sealed class RequestMenuTests : IDisposable
         Assert.False(nodes[0].IsEnabled);
         Assert.Equal(["Kaffee", "Wasser", "Zigarette", "Mittagessen", "—", "Nachricht", "—", "Stummschalten"],
             nodes[1].Children.Select(n => n.Header));
-        Assert.Equal(["Freude", "Winken", "Traurig"], nodes[1].Child("Nachricht").Children.Select(n => n.Header));
+        Assert.Equal(["Freude", "Winken", "Traurig", "Tanzen", "Salto", "Karate"], nodes[1].Child("Nachricht").Children.Select(n => n.Header));
     }
 
     [Fact]

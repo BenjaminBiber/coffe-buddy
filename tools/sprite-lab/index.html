@@ -96,6 +96,7 @@ const SECTIONS = [
   { title: "Extras im Gesicht", key: "extra", opts: R.EXTRAS, crop: "head" },
   { title: "Oberteil", key: "top", opts: R.TOPS, crop: "body", colors: [["top", "Farbe"], ["accent", "Akzentfarbe"]] },
   { title: "Hose & Schuhe", key: "pants", opts: R.PANTS_STYLES, crop: "legs", colors: [["pants", "Hose"], ["shoes", "Schuhe"]] },
+  { title: "Strümpfe & Stiefel", key: "legs", opts: R.LEGWEAR, crop: "legs", colors: [["accent", "Strümpfe"], ["shoes", "Stiefel"]] },
 ];
 const CROP = { head: [18, 2, 46, 46], body: [18, 36, 46, 32], legs: [20, 52, 46, 26] };
 const refreshers = [];
@@ -153,7 +154,7 @@ $("reset").onclick = () => { rc = clone(R.DEFAULT); save(); refresh(); };
 $("random").onclick = () => {
   const pick = o => { const k = Array.isArray(o) ? o : Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
   const some = (o, p) => Math.random() < p ? pick(Object.keys(o).filter(k => k !== "none")) : "none";
-  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .15 ? "shorts" : p < .3 ? "skirt" : "long")(Math.random()),
+  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .1 ? "shorts" : p < .2 ? "skirt" : p < .25 ? "dolphin" : p < .3 ? "baggy" : p < .33 ? "lederhose" : "long")(Math.random()), legs: some(R.LEGWEAR, .15),
          colors: Object.fromEntries(Object.entries(R.SWATCHES).map(([k, v]) => [k, pick(k === "hair" ? v.slice(0, 9) : v)])) };
   save(); refresh();
 };
