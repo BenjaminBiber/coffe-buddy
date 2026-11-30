@@ -16,7 +16,7 @@ public enum ConnectionStatus { Disconnected, Connecting, Connected }
 public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDisposable
 {
     private readonly HubConnection _hub;
-    private readonly Profile _me;
+    private volatile Profile _me;
     private readonly ILogger<BuddyConnection> _logger;
     private readonly CancellationTokenSource _stop = new();
     private Task _runLoop = Task.CompletedTask;
@@ -98,6 +98,16 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
 
     public Task SetMutedAsync(string buddyId, bool muted) =>
         _hub.InvokeAsync(nameof(IBuddyHub.SetMuted), buddyId, muted);
+
+    public Task SaveAvatarAsync(AvatarRecipe recipe) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.SaveAvatar), recipe);
+
+    public async Task SetDisplayNameAsync(string displayName)
+    {
+        if (_me.DisplayName == displayName) return;
+        _me = _me with { DisplayName = displayName };
+        if (_hub.State == HubConnectionState.Connected) await JoinAsync();
+    }
 
     public Task SetPresenceAsync(PresenceState state) =>
         _hub.InvokeAsync(nameof(IBuddyHub.SetPresence), state);
