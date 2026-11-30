@@ -1,0 +1,79 @@
+namespace CoffeeBuddy.Shared;
+
+/// <summary>Eigenes Profil; UserId = Windows-Benutzername klein geschrieben.</summary>
+public record Profile(string UserId, string DisplayName);
+
+public enum PresenceKind { Free, Busy, DoNotDisturb, Away }
+
+public record PresenceState(PresenceKind Kind, DateTimeOffset? Until);
+
+public record BuddyInfo(string UserId, string DisplayName, PresenceState Presence, bool Online, AvatarRecipe? Avatar);
+
+/// <summary>Anfragetyp; Ids gleich den ITEMS-Ids in rig.js.</summary>
+public record RequestType(string Id, string Label, string Verb, int ValidityMinutes)
+{
+    public static IReadOnlyList<RequestType> Defaults { get; } =
+    [
+        new("coffee", "Kaffee", "will Kaffee!", 5),
+        new("water", "Wasser", "will Wasser!", 5),
+        new("cigarette", "Zigarette", "will eine rauchen!", 5),
+        new("lunch", "Mittagessen", "will Mittagessen!", 15),
+    ];
+}
+
+public record BuddyRequest(
+    Guid Id,
+    string TypeId,
+    string FromUserId,
+    string FromDisplayName,
+    AvatarRecipe? FromAvatar,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset ExpiresAt);
+
+public enum ResponseKind { Accept, Decline, Later }
+
+public record BuddyResponse(string ResponderId, ResponseKind Kind, int? LaterMinutes, DateTimeOffset At);
+
+/// <summary>Zustellstatus je Empfänger. Stummgeschaltet erscheint dem Absender als <see cref="Delivered"/>.</summary>
+public enum DeliveryState { Delivered, Buffered, Away, Expired }
+
+public enum SendStatus { Ok, Cooldown }
+
+public record SendResult(SendStatus Status, Guid? RequestId, TimeSpan? Remaining)
+{
+    public static SendResult Ok(Guid requestId) => new(SendStatus.Ok, requestId, null);
+    public static SendResult Cooldown(TimeSpan remaining) => new(SendStatus.Cooldown, null, remaining);
+}
+
+public static class HubRoutes
+{
+    public const string Buddy = "/hub";
+    public const string TeamKeyHeader = "X-CoffeeBuddy-Key";
+}
+
+public interface IBuddyHub
+{
+    Task<IReadOnlyList<BuddyInfo>> Join(Profile me);
+    /// <summary>"pong &lt;serverzeit&gt;" für den Verbindungstest.</summary>
+    Task<string> Ping();
+    Task<IReadOnlyList<RequestType>> GetRequestTypes();
+    Task SetPresence(PresenceState state);
+    /// <param name="targets">null = alle</param>
+    Task<SendResult> SendRequest(string typeId, string[]? targets);
+    Task WithdrawRequest(Guid requestId);
+    Task Respond(Guid requestId, ResponseKind kind, int? laterMinutes);
+    Task AcceptLater(Guid requestId, string responderId);
+    Task SetMuted(string buddyId, bool muted);
+    Task SaveAvatar(AvatarRecipe recipe);
+}
+
+public interface IBuddyClient
+{
+    Task BuddiesChanged(IReadOnlyList<BuddyInfo> buddies);
+    Task ReceiveRequest(BuddyRequest request);
+    Task RequestWithdrawn(Guid requestId);
+    Task RecipientStatus(Guid requestId, string recipientId, DeliveryState state);
+    Task ReceiveResponse(Guid requestId, BuddyResponse response);
+    Task LaterConfirmed(Guid requestId, DateTimeOffset at, string withId);
+    Task Reminder(Guid requestId, string withId, string typeId);
+}
