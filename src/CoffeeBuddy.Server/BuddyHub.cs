@@ -6,6 +6,7 @@ namespace CoffeeBuddy.Server;
 
 public class BuddyHub(
     PresenceRegistry registry,
+    RequestService requests,
     IOptions<CoffeeBuddyOptions> options,
     TimeProvider time,
     ILogger<BuddyHub> logger) : Hub<IBuddyClient>, IBuddyHub
@@ -31,6 +32,7 @@ public class BuddyHub(
 
         var buddies = registry.Snapshot();
         await Clients.All.BuddiesChanged(buddies);
+        await requests.DeliverBuffered(me.UserId);
         return buddies;
     }
 
@@ -43,13 +45,26 @@ public class BuddyHub(
     {
         registry.SetPresence(CurrentUserId, state);
         await Clients.All.BuddiesChanged(registry.Snapshot());
+        await requests.DeliverBuffered(CurrentUserId);
     }
 
-    public Task<SendResult> SendRequest(string typeId, string[]? targets) => throw NotYet();
-    public Task WithdrawRequest(Guid requestId) => throw NotYet();
-    public Task Respond(Guid requestId, ResponseKind kind, int? laterMinutes) => throw NotYet();
-    public Task AcceptLater(Guid requestId, string responderId) => throw NotYet();
-    public Task SetMuted(string buddyId, bool muted) => throw NotYet();
+    public Task<SendResult> SendRequest(string typeId, string[]? targets) =>
+        requests.SendRequest(CurrentUserId, typeId, targets);
+
+    public Task WithdrawRequest(Guid requestId) => requests.WithdrawRequest(CurrentUserId, requestId);
+
+    public Task Respond(Guid requestId, ResponseKind kind, int? laterMinutes) =>
+        requests.Respond(CurrentUserId, requestId, kind, laterMinutes);
+
+    public Task AcceptLater(Guid requestId, string responderId) =>
+        requests.AcceptLater(CurrentUserId, requestId, responderId);
+
+    public Task SetMuted(string buddyId, bool muted)
+    {
+        requests.SetMuted(CurrentUserId, buddyId, muted);
+        return Task.CompletedTask;
+    }
+
     public Task SaveAvatar(AvatarRecipe recipe) => throw NotYet();
 
     private HubException NotYet()
