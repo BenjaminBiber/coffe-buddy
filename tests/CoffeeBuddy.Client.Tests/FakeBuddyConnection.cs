@@ -9,7 +9,7 @@ namespace CoffeeBuddy.Client.Tests;
 /// <summary>Verbindung ohne Server: zeichnet Aufrufe auf und löst Server-Ereignisse auf Wunsch aus.</summary>
 public sealed class FakeBuddyConnection : IBuddyConnection
 {
-    public Profile Me { get; } = new("alice", "Alice");
+    public Profile Me { get; private set; } = new("alice", "Alice");
     public ConnectionStatus Status { get; set; } = ConnectionStatus.Connected;
 
     public event Action<ConnectionStatus>? StatusChanged;
@@ -54,6 +54,22 @@ public sealed class FakeBuddyConnection : IBuddyConnection
     public Task AcceptLaterAsync(Guid requestId, string responderId) { Record($"AcceptLater {requestId} {responderId}"); return Task.CompletedTask; }
 
     public Task SetMutedAsync(string buddyId, bool muted) { Record($"SetMuted {buddyId} {muted}"); return Task.CompletedTask; }
+
+    public List<AvatarRecipe> SavedAvatars { get; } = [];
+
+    public Task SaveAvatarAsync(AvatarRecipe recipe)
+    {
+        Record($"SaveAvatar {recipe.Name}");
+        SavedAvatars.Add(recipe);
+        return Task.CompletedTask;
+    }
+
+    public Task SetDisplayNameAsync(string displayName)
+    {
+        Record($"SetDisplayName {displayName}");
+        Me = Me with { DisplayName = displayName };
+        return Task.CompletedTask;
+    }
 
     private void Record(string call)
     {
