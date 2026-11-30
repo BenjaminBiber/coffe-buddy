@@ -9,5 +9,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Trace.WriteLine("Coffee Buddy Client gestartet.");
+#if DEBUG
+        if (e.Args.Contains("--gallery"))
+        {
+            var gallery = new AnimationGalleryWindow();
+            gallery.Closed += (_, _) => Shutdown();
+            gallery.Show();
+        }
+#endif
     }
 }
