@@ -6,6 +6,7 @@ namespace CoffeeBuddy.Server;
 
 public class BuddyHub(
     PresenceRegistry registry,
+    ProfileStore profiles,
     RequestService requests,
     IOptions<CoffeeBuddyOptions> options,
     TimeProvider time,
@@ -26,7 +27,7 @@ public class BuddyHub(
             throw new HubException("Benutzer-Id fehlt");
 
         Context.Items[UserIdKey] = me.UserId;
-        registry.Add(Context.ConnectionId, me);
+        registry.Add(Context.ConnectionId, me, profiles.Upsert(me));
         await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(me.UserId));
         logger.LogInformation("{UserId} angemeldet ({ConnectionId})", me.UserId, Context.ConnectionId);
 
@@ -65,12 +66,11 @@ public class BuddyHub(
         return Task.CompletedTask;
     }
 
-    public Task SaveAvatar(AvatarRecipe recipe) => throw NotYet();
-
-    private HubException NotYet()
+    public async Task SaveAvatar(AvatarRecipe recipe)
     {
-        _ = CurrentUserId;
-        return new HubException("Noch nicht verfügbar");
+        var userId = CurrentUserId;
+        registry.SetAvatar(userId, profiles.SaveAvatar(userId, recipe ?? new AvatarRecipe()));
+        await Clients.All.BuddiesChanged(registry.Snapshot());
     }
 
     public override Task OnConnectedAsync()

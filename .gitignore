@@ -18,3 +18,6 @@ TestResults/
 graphify-out/
 Thumbs.db
 .DS_Store
+
+# lokale SQLite-Datei des Servers
+coffeebuddy.db*
