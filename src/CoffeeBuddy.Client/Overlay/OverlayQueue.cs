@@ -2,14 +2,37 @@ using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client.Overlay;
 
+/// <summary>Art eines Auftritts: eingehende Anfrage mit Antwort-Buttons, Reaktion auf eine Antwort oder Erinnerung.</summary>
+public enum OverlayMode { Request, Reaction, Reminder }
+
 /// <summary>Ein Auftritt im Overlay.</summary>
+/// <param name="Request">Bei Reaktion und Erinnerung: die Anfrage aus Sicht der anderen Person (Absender = wer erscheint).</param>
 /// <param name="IsLocal">Test-Anfrage aus dem Debug-Menü: Antworten gehen nicht an den Server.</param>
 /// <param name="DemoResponse">Debug „Alle Animationen“: antwortet nach der Landung selbst.</param>
-public sealed record OverlayItem(BuddyRequest Request, bool IsLocal = false, ResponseKind? DemoResponse = null);
+public sealed record OverlayItem(BuddyRequest Request, bool IsLocal = false, ResponseKind? DemoResponse = null)
+{
+    public OverlayMode Mode { get; init; } = OverlayMode.Request;
+
+    /// <summary>Reaktionsmodus: welche Antwort gezeigt wird.</summary>
+    public ResponseKind? Reaction { get; init; }
+
+    /// <summary>Text der Sprechblase; null = Anfragetext.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>Schlüssel für Doppelte und Zurückziehen; Reaktionen und Erinnerungen bekommen einen eigenen.</summary>
+    public Guid Key { get; init; } = Request.Id;
+
+    public static OverlayItem ForReaction(BuddyRequest request, ResponseKind kind, string text) =>
+        new(request) { Mode = OverlayMode.Reaction, Reaction = kind, Text = text, Key = Guid.NewGuid() };
+
+    public static OverlayItem ForReminder(BuddyRequest request, string text) =>
+        new(request) { Mode = OverlayMode.Reminder, Text = text, Key = Guid.NewGuid() };
+}
 
 /// <summary>
 /// Warteschlange der Auftritte: immer nur einer gleichzeitig, weitere warten, bis der aktuelle fertig ist.
-/// Anfragen, die beim Nachrücken nicht mehr offen sind, werden übersprungen. Threadsicher.
+/// Anfragen haben Vorrang vor Reaktionen und Erinnerungen. Anfragen, die beim Nachrücken nicht mehr offen sind,
+/// werden übersprungen. Threadsicher.
 /// </summary>
 public sealed class OverlayQueue(Action<OverlayItem> show, Func<OverlayItem, bool> stillOpen)
 {
@@ -27,10 +50,19 @@ public sealed class OverlayQueue(Action<OverlayItem> show, Func<OverlayItem, boo
     {
         lock (_lock)
         {
-            if (Current?.Request.Id == item.Request.Id || _waiting.Any(w => w.Request.Id == item.Request.Id)) return;
-            _waiting.AddLast(item);
+            if (Current?.Key == item.Key || _waiting.Any(w => w.Key == item.Key)) return;
+            var firstOther = item.Mode == OverlayMode.Request ? FirstNonRequest() : null;
+            if (firstOther is null) _waiting.AddLast(item);
+            else _waiting.AddBefore(firstOther, item);
         }
         ShowNextIfIdle();
+    }
+
+    private LinkedListNode<OverlayItem>? FirstNonRequest()
+    {
+        for (var node = _waiting.First; node is not null; node = node.Next)
+            if (node.Value.Mode != OverlayMode.Request) return node;
+        return null;
     }
 
     /// <summary>Entfernt eine wartende Anfrage. Liefert true, wenn sie gerade gezeigt wird (dann muss der Auftritt selbst enden).</summary>
@@ -38,12 +70,12 @@ public sealed class OverlayQueue(Action<OverlayItem> show, Func<OverlayItem, boo
     {
         lock (_lock)
         {
-            if (Current?.Request.Id == requestId) return true;
+            if (Current?.Key == requestId) return true;
             var node = _waiting.First;
             while (node is not null)
             {
                 var next = node.Next;
-                if (node.Value.Request.Id == requestId) _waiting.Remove(node);
+                if (node.Value.Key == requestId) _waiting.Remove(node);
                 node = next;
             }
             return false;
