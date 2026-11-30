@@ -141,6 +141,38 @@ public class BuddyHubTests(HubFactory factory) : IClassFixture<HubFactory>
     }
 
     [Fact]
+    public async Task SendRequest_ReachesRecipient_AndResponseReachesSender()
+    {
+        await using var alice = Connect();
+        await using var bob = Connect();
+        var received = new TaskCompletionSource<BuddyRequest>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var response = new TaskCompletionSource<(Guid, BuddyResponse)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var status = new TaskCompletionSource<(string, DeliveryState)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bob.On<BuddyRequest>(nameof(IBuddyClient.ReceiveRequest), r => received.TrySetResult(r));
+        alice.On<Guid, BuddyResponse>(nameof(IBuddyClient.ReceiveResponse), (id, r) => response.TrySetResult((id, r)));
+        alice.On<Guid, string, DeliveryState>(nameof(IBuddyClient.RecipientStatus), (_, who, s) => status.TrySetResult((who, s)));
+        await alice.StartAsync();
+        await bob.StartAsync();
+        await alice.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("alice-r", "Alice"));
+        await bob.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("bob-r", "Bob"));
+
+        var result = await alice.InvokeAsync<SendResult>(nameof(IBuddyHub.SendRequest), "coffee", new[] { "bob-r" });
+
+        Assert.Equal(SendStatus.Ok, result.Status);
+        var request = await received.Task.WaitAsync(Timeout);
+        Assert.Equal(result.RequestId, request.Id);
+        Assert.Equal("alice-r", request.FromUserId);
+        Assert.Equal(("bob-r", DeliveryState.Delivered), await status.Task.WaitAsync(Timeout));
+
+        await bob.InvokeAsync(nameof(IBuddyHub.Respond), request.Id, ResponseKind.Accept, (int?)null);
+
+        var (requestId, answer) = await response.Task.WaitAsync(Timeout);
+        Assert.Equal(request.Id, requestId);
+        Assert.Equal("bob-r", answer.ResponderId);
+        Assert.Equal(ResponseKind.Accept, answer.Kind);
+    }
+
+    [Fact]
     public async Task User_StaysOnline_WhileAnotherConnectionRemains()
     {
         await using var first = Connect();
