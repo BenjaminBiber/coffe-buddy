@@ -8,6 +8,7 @@ public class BuddyHub(
     PresenceRegistry registry,
     ProfileStore profiles,
     RequestService requests,
+    MessageService messages,
     IOptions<CoffeeBuddyOptions> options,
     TimeProvider time,
     ILogger<BuddyHub> logger) : Hub<IBuddyClient>, IBuddyHub
@@ -65,6 +66,9 @@ public class BuddyHub(
         requests.SetMuted(CurrentUserId, buddyId, muted);
         return Task.CompletedTask;
     }
+
+    public Task<MessageResult> SendMessage(string[] targets, Emotion emotion, string text) =>
+        messages.SendMessage(CurrentUserId, targets, emotion, text);
 
     public async Task SaveAvatar(AvatarRecipe recipe)
     {

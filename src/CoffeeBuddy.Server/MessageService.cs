@@ -1,0 +1,61 @@
+using CoffeeBuddy.Shared;
+using Microsoft.AspNetCore.SignalR;
+
+namespace CoffeeBuddy.Server;
+
+/// <summary>
+/// Nachrichten mit Emotion an bestimmte Buddies. Anders als Anfragen nichts Dringendes: zugestellt wird nur an
+/// Freie, Beschäftigte und Abwesende verpassen sie (kein Puffer, nichts gespeichert). Stummgeschaltete bekommen
+/// nichts, der Absender sieht sie aber als erreicht.
+/// </summary>
+public class MessageService(
+    PresenceRegistry registry,
+    IMuteStore mutes,
+    IRequestNotifier notifier,
+    TimeProvider time,
+    ILogger<MessageService> logger)
+{
+    public async Task<MessageResult> SendMessage(string from, string[]? targets, Emotion emotion, string? text)
+    {
+        if (!Enum.IsDefined(emotion))
+            throw new HubException("Unbekannte Emotion");
+        var body = (text ?? "").Trim();
+        if (body.Length > BuddyMessage.MaxTextLength)
+            throw new HubException($"Die Nachricht ist zu lang (höchstens {BuddyMessage.MaxTextLength} Zeichen)");
+        var recipients = (targets ?? [])
+            .Where(t => !string.IsNullOrWhiteSpace(t) && !string.Equals(t, from, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (recipients.Count == 0)
+            throw new HubException("Wähle mindestens einen Buddy aus");
+
+        var sender = registry.Find(from) ?? throw new HubException("Nicht angemeldet");
+        var now = time.GetUtcNow();
+        var message = new BuddyMessage(Guid.NewGuid(), sender.UserId, sender.DisplayName, sender.Avatar, emotion, body, now);
+        var notReached = new List<string>();
+
+        foreach (var id in recipients)
+        {
+            var buddy = registry.Find(id);
+            if (buddy is not { Online: true } || RequestService.Effective(buddy.Presence, now) != PresenceKind.Free)
+            {
+                notReached.Add(buddy?.UserId ?? id);
+                continue;
+            }
+            if (mutes.IsMuted(buddy.UserId, sender.UserId))
+                continue;
+            try
+            {
+                await notifier.User(buddy.UserId).ReceiveMessage(message);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Nachricht an {UserId} fehlgeschlagen", buddy.UserId);
+                notReached.Add(buddy.UserId);
+            }
+        }
+
+        logger.LogInformation("{From} schickt Nachricht ({Emotion}) an {Count} Buddies", sender.UserId, emotion, recipients.Count);
+        return new MessageResult(notReached);
+    }
+}
