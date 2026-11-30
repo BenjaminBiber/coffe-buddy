@@ -1,21 +1,96 @@
-using System.Diagnostics;
 using System.Windows;
+using CoffeeBuddy.Client.Tray;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace CoffeeBuddy.Client;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    private Mutex? _singleInstance;
+    private IHost? _host;
+
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        Trace.WriteLine("Coffee Buddy Client gestartet.");
+
+        CommandLine cli;
+        try { cli = CommandLine.Parse(e.Args); }
+        catch (ArgumentException ex)
+        {
+            MessageBox.Show(ex.Message + "\n\nAufruf: CoffeeBuddy.Client [--user <id>] [--data <ordner>] [--server <url>] [--gallery]", "Coffee Buddy");
+            Shutdown(2);
+            return;
+        }
+
 #if DEBUG
-        if (e.Args.Contains("--gallery"))
+        if (cli.Gallery)
         {
             var gallery = new AnimationGalleryWindow();
             gallery.Closed += (_, _) => Shutdown();
             gallery.Show();
+            return;
         }
 #endif
+
+        _singleInstance = new Mutex(true, $"CoffeeBuddy-{cli.UserId}", out bool first);
+        if (!first)
+        {
+            _singleInstance.Dispose();
+            _singleInstance = null;
+            MessageBox.Show($"Coffee Buddy läuft für „{cli.UserId}“ bereits.", "Coffee Buddy");
+            Shutdown(1);
+            return;
+        }
+
+        var settings = AppSettings.Load(cli.DataDir, defaultDisplayName: cli.UserId == Environment.UserName.ToLowerInvariant()
+            ? Environment.UserName : cli.UserId);
+        if (cli.ServerUrl is not null) settings.ServerUrl = cli.ServerUrl;
+        if (string.IsNullOrEmpty(settings.TeamKey))
+        {
+            var dialog = new TeamKeyDialog();
+            if (dialog.ShowDialog() != true) { Shutdown(); return; }
+            settings.TeamKey = dialog.TeamKey;
+        }
+        settings.Save(cli.DataDir);
+
+        var builder = Host.CreateApplicationBuilder();
+        builder.Logging.ClearProviders();
+        builder.Logging.AddDebug();
+        builder.Logging.AddProvider(new FileLoggerProvider(Path.Combine(cli.DataDir, "logs")));
+        builder.Services.AddSingleton(cli);
+        builder.Services.AddSingleton(settings);
+        builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddBuddyConnection();
+        builder.Services.AddSingleton<BuddyDirectory>();
+        builder.Services.AddSingleton<TrayIconService>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<TrayIconService>());
+        builder.Services.AddSingleton<ITrayMenuContributor, OnlineBuddiesMenu>();
+        builder.Services.AddSingleton<ITrayMenuContributor, ExitMenu>();
+#if DEBUG
+        builder.Services.AddSingleton<ITrayMenuContributor, DebugMenu>();
+#endif
+        _host = builder.Build();
+        _host.Services.GetRequiredService<BuddyDirectory>();
+        await _host.StartAsync();
+        _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server}", cli.UserId, settings.ServerUrl);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_host is not null)
+        {
+            _host.Services.GetRequiredService<TrayIconService>().Close();
+            var host = _host;
+            Task.Run(async () =>
+            {
+                await host.StopAsync(TimeSpan.FromSeconds(5));
+                host.Dispose();
+            }).Wait(TimeSpan.FromSeconds(6));
+        }
+        _singleInstance?.ReleaseMutex();
+        _singleInstance?.Dispose();
+        base.OnExit(e);
     }
 }
