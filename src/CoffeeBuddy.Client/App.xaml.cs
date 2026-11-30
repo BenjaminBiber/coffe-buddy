@@ -1,5 +1,6 @@
 using System.Windows;
 using CoffeeBuddy.Client.Editor;
+using CoffeeBuddy.Client.Overlay;
 using CoffeeBuddy.Client.Presence;
 using CoffeeBuddy.Client.Requests;
 using CoffeeBuddy.Client.Tray;
@@ -73,6 +74,7 @@ public partial class App : Application
         builder.Services.AddSingleton<ITrayMenuContributor, ExitMenu>();
         builder.Services.AddRequests();
         builder.Services.AddAvatarEditor();
+        builder.Services.AddOverlay();
         builder.Services.AddPresence();
 #if DEBUG
         builder.Services.AddSingleton<ITrayMenuContributor, DebugMenu>();
