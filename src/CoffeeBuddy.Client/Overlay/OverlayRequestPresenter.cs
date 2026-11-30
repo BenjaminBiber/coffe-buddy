@@ -20,6 +20,7 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
     private readonly ILogger<OverlayRequestPresenter> _logger;
     private readonly OverlayQueue _queue;
     private readonly SoundService? _sound;
+    private readonly Tray.ITrayNotifier _notifier;
     private OverlayWindow? _window;
 
     public OverlayRequestPresenter(
@@ -30,8 +31,10 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
         TrayNotificationPresenter fallback,
         TimeProvider time,
         ILogger<OverlayRequestPresenter> logger,
+        Tray.ITrayNotifier notifier,
         SoundService? sound = null)
     {
+        _notifier = notifier;
         _sound = sound;
         _incoming = incoming;
         _types = types;
@@ -46,12 +49,15 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
 
     public void Present(BuddyRequest request) => _queue.Enqueue(new OverlayItem(request));
 
+    /// <summary>Reaktion oder Erinnerung in die gemeinsame Warteschlange; eingehende Anfragen ziehen vor.</summary>
+    public void Enqueue(OverlayItem item) => _queue.Enqueue(item);
+
     /// <summary>Debug: Anfrage, die nur lokal existiert; Antworten gehen nicht an den Server.</summary>
     public void PresentLocal(BuddyRequest request, ResponseKind? demoResponse = null) =>
         _queue.Enqueue(new OverlayItem(request, IsLocal: true, demoResponse));
 
     private bool StillOpen(OverlayItem item) =>
-        item.IsLocal || (_incoming.Find(item.Request.Id) is { } r && _time.GetUtcNow() < r.ExpiresAt);
+        item.IsLocal || item.Mode != OverlayMode.Request || (_incoming.Find(item.Request.Id) is { } r && _time.GetUtcNow() < r.ExpiresAt);
 
     /// <summary>Nicht mehr offen: wartend → streichen, gerade gezeigt → hinauslaufen.</summary>
     private void EndIfGone(Guid requestId)
@@ -72,7 +78,7 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
         {
             var request = item.Request;
             var window = new OverlayWindow(item, request.FromAvatar?.Sanitize() ?? new AvatarRecipe(),
-                TrayNotificationPresenter.Text(request, _types), _time, _sound);
+                item.Text ?? TrayNotificationPresenter.Text(request, _types), _time, _sound);
             window.Responded += (kind, minutes) => OnResponded(item, kind, minutes);
             window.Closed += (_, _) =>
             {
@@ -86,7 +92,8 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
         {
             _logger.LogWarning(ex, "Overlay konnte nicht angezeigt werden, zeige Benachrichtigung");
             _window = null;
-            if (!item.IsLocal) _fallback.Present(item.Request);
+            if (item.Mode != OverlayMode.Request) _notifier.Notify("Coffee Buddy", item.Text ?? "");
+            else if (!item.IsLocal) _fallback.Present(item.Request);
             _queue.CurrentDone();
         }
     }
