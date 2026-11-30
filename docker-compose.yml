@@ -1,9 +1,8 @@
-# Lokaler Entwicklungsserver: docker compose up --build → http://localhost:5080
+# Lokaler Server mit dem fertigen Image aus der Action „server-image“:
+#   docker compose pull && docker compose up -d  → http://localhost:5080
 services:
   coffee-buddy:
-    build:
-      context: .
-      dockerfile: src/CoffeeBuddy.Server/Dockerfile
+    image: benjaminbiber/coffe-buddy:latest
     ports:
       - "5080:8080"
     environment:
