@@ -67,7 +67,7 @@ internal static class RigAnims
         }),
         new("happy", "Freuen", 10, 8, (i, b, item) =>
         {
-            b.Jump = new[] { 0, 0, -3, -6, -6, -3, 0, 0 }[i];
+            b.Jump = new[] { 0, 0, -3, -5, -5, -3, 0, 0 }[i];
             double cr = new double[] { 12, 26, 0, 0, 0, 0, 26, 12 }[i];
             b.LegF = [cr * 0.6, cr * 1.6]; b.LegN = [cr * 0.6, cr * 1.6];
             var up = new[] { 0, 0, .6, 1, 1, .6, 0, 0 }[i];

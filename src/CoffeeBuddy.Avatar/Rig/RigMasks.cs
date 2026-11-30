@@ -150,6 +150,7 @@ internal static class RigMasks
                 if (edge && o.Merge != null && allSame && Sq(x - o.Merge[0]) + Sq(y - o.Merge[1]) <= Sq(o.Merge[2])) tone = 2;
                 else if (edge) tone = soft && allOver ? 3 : 4;
                 else if (v == 2) tone = 3;
+                else if (v == 3) tone = 0;
                 else if (hair)
                 {
                     // große Farbflächen von hell (oben links) nach dunkel (unten rechts), in 2x2-Blöcken gebrochen
