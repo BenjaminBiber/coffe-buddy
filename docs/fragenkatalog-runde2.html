@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Buddy – Fragenkatalog Runde 2</title>
+<style>
+  :root {
+    --bg: #faf7f2; --card: #ffffff; --ink: #2b2118; --muted: #7a6a5c;
+    --line: #e8dfd3; --accent: #8b5a2b; --accent-soft: #f3e6d6; --rec: #2f7d4f; --rec-soft: #e3f3e9;
+    --warn: #9a5b00; --warn-soft: #fdf1dc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1b1714; --card: #24201c; --ink: #f1e9df; --muted: #a8998b;
+      --line: #3a332c; --accent: #d39a5f; --accent-soft: #3a2c20; --rec: #6fcf97; --rec-soft: #1f3328;
+      --warn: #f0b860; --warn-soft: #3a2e1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--bg);
+           border-bottom: 1px solid var(--line); padding: 14px 24px; }
+  .head-row { max-width: 920px; margin: 0 auto; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; flex: 1; }
+  .progress { flex-basis: 100%; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .count { color: var(--muted); font-size: 13px; }
+  button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+           padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  main { max-width: 920px; margin: 0 auto; padding: 16px 24px 80px; }
+  .intro { color: var(--muted); margin: 8px 0 24px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 24px; }
+  nav a { font-size: 13px; color: var(--accent); text-decoration: none; padding: 3px 10px;
+          border: 1px solid var(--line); border-radius: 12px; }
+  h2 { font-size: 17px; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--accent-soft); }
+  .ctx { background: var(--warn-soft); color: var(--ink); border-left: 4px solid var(--warn);
+         padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; font-size: 14px; }
+  .ctx b { color: var(--warn); }
+  .q { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; }
+  .q.answered { border-left: 4px solid var(--accent); }
+  .q-title { font-weight: 600; margin-bottom: 4px; }
+  .q-title .id { color: var(--muted); font-weight: 400; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .why { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .opts { display: flex; flex-direction: column; gap: 4px; }
+  .opts label { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+  .opts label:hover { background: var(--accent-soft); }
+  .opts input { margin-top: 4px; accent-color: var(--accent); }
+  .badge { font-size: 11px; font-weight: 600; color: var(--rec); background: var(--rec-soft);
+           padding: 1px 7px; border-radius: 10px; margin-left: 6px; white-space: nowrap; }
+  .recwhy { font-size: 13px; color: var(--rec); margin: 6px 0 0 8px; }
+  textarea { width: 100%; margin-top: 10px; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg);
+             border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-height: 34px; resize: vertical; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 8px 16px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="head-row">
+    <h1>☕ Coffee Buddy – Runde 2: Nachgehakt</h1>
+    <span class="count" id="count"></span>
+    <button id="btnRec" title="Für alle unbeantworteten Fragen die Empfehlung auswählen">Empfehlungen übernehmen</button>
+    <button id="btnReset">Zurücksetzen</button>
+    <button class="primary" id="btnCopy">Antworten kopieren</button>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+</header>
+<main>
+  <p class="intro">
+    Diese Runde klärt Widersprüche aus Runde 1 und geht beim Schwerpunkt <b>süße Avatare &amp; Animationen</b> in die Tiefe.
+    Gelbe Kästen erklären, warum nachgefragt wird. Bedienung wie gehabt: auswählen, Notiz optional, am Ende
+    <b>„Antworten kopieren"</b> und in den Chat einfügen.
+  </p>
+  <nav id="nav"></nav>
+  <div id="catalog"></div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const SECTIONS = [
+ { id: "S", title: "Server bei Hetzner",
+   ctx: "<b>Widerspruch:</b> In B2 stand „nur im Büro-Netz“, der Server steht aber öffentlich bei Hetzner. Damit ist er aus dem Internet erreichbar – jeder, der die Adresse kennt, könnte sich als „mueller“ verbinden. Außerdem verlassen Windows-Benutzernamen und Meeting-Status das Firmennetz.",
+   qs: [
+  { q: "Wie wird der Server abgesichert?", why: "Windows-Benutzernamen lassen sich trivial fälschen.", multi: true,
+    opts: ["TLS (HTTPS/WSS) über Reverse-Proxy mit Let's-Encrypt-Zertifikat", "IP-Allowlist: nur die öffentliche IP des Büros darf verbinden", "Gemeinsamer Team-Schlüssel, der im Client hinterlegt ist", "Gar nicht – ist nur Spaß"],
+    rec: [0,1,2], recWhy: "Alle drei sind je ~10 Minuten Aufwand. Die IP-Allowlist erfüllt nebenbei genau dein „nur im Büro-Netz“." },
+  { q: "Hat das Büro eine feste öffentliche IP-Adresse?", why: "Voraussetzung für die IP-Allowlist.",
+    opts: ["Ja", "Nein / wechselt", "Weiß ich nicht – prüfe ich"], rec: 2, recWhy: "Kurz auf https://ifconfig.me schauen, an zwei Tagen vergleichen." },
+  { q: "Gibt es eine (Sub-)Domain für den Server?", why: "Ohne Domain kein vernünftiges TLS-Zertifikat.",
+    opts: ["Ja, ich habe eine Domain und lege z. B. coffee.meinedomain.de an", "Nein, ich würde eine kaufen", "Nein, nur IP-Adresse (dann ohne TLS)"], rec: 0, recWhy: "Subdomain + Caddy = automatisches Zertifikat." },
+  { q: "Was läuft schon auf dem Docker-Host?", why: "Bestimmt, wie der Container eingebunden wird.",
+    opts: ["Bereits ein Reverse-Proxy (Traefik / Caddy / nginx)", "Nur Docker, nichts davor", "Coolify / Portainer o. ä."], rec: 0, recWhy: "Dann hängen wir uns nur mit Labels/Config dran." },
+  { q: "Lässt die Firmen-Firewall/ein Proxy ausgehende WebSockets auf Port 443 zu?", why: "Häufigste Ursache, dass so ein Projekt im Büro einfach nicht verbindet.",
+    opts: ["Ja, sicher", "Weiß ich nicht", "Es gibt einen Proxy mit TLS-Inspection"], rec: 1,
+    recWhy: "Plan: am ersten Abend nur einen Mini-Server deployen und aus dem Büro testen. SignalR fällt notfalls auf Long-Polling zurück." },
+  { q: "Welche Daten sollen den Firmenrechner Richtung Hetzner verlassen?", why: "Inoffizielles Projekt – lieber sparsam sein.",
+    opts: ["Windows-Benutzername + Anzeigename + Status „im Meeting“", "Nur Anzeigename + zufällige Geräte-ID, Benutzername nur als Hash", "Wie oben, und Status nur „nicht verfügbar“ statt „im Meeting“"],
+    rec: 1, recWhy: "Kostet nichts, und auf dem Server liegt nichts, was einer Person in der Firma direkt zuzuordnen ist." },
+  { q: "Woher holt der Velopack-Installer seine Updates?", why: "Lokales Git-Repo → kein GitHub Releases.",
+    opts: ["Statischer Ordner /updates auf demselben Hetzner-Server", "Netzwerkfreigabe im Büro", "Manuell neue Setup.exe verteilen"], rec: 0, recWhy: "Ein Upload-Skript, fertig; kommt mit derselben Absicherung." },
+ ]},
+ { id: "V", title: "Avatar-Stil (Schwerpunkt)",
+   ctx: "Du willst, dass es <b>süß</b> aussieht. Ob etwas süß wirkt, entscheiden vor allem Proportionen, Perspektive, Outline und Bewegung – nicht die Pixelanzahl. Das sollten wir festnageln, bevor ein einziges Asset entsteht.",
+   qs: [
+  { q: "Welche Proportionen?", why: "Der stärkste Hebel für „süß“.",
+    opts: ["Chibi: großer Kopf (~50 % der Höhe), kleiner Körper", "Leicht stilisiert (~35 % Kopf), Cozy-Game-Look", "Realistischere Proportionen", "Rund/Maskottchen (fast nur Kopf, Stummelbeine)"],
+    rec: 0, recWhy: "Großer Kopf = viel Platz für Frisur, Brille, Bart → Wiedererkennung trotz 48×48." },
+  { q: "Welche Perspektive?", why: "Der Avatar läuft von rechts herein – das braucht eine Seiten- oder 3/4-Ansicht.",
+    opts: ["3/4-Ansicht nach links, beim Stehen bleibt sie so", "Laufen in Seitenansicht, im Stand Drehung zur Front", "Nur Frontansicht, „hüpft“ seitlich herein"],
+    rec: 0, recWhy: "Eine Ansicht = halb so viele Sprites. Weglaufen nach rechts = einfach horizontal gespiegelt." },
+  { q: "Welche Outline?", why: "Der Avatar steht auf beliebigen Desktop-Hintergründen.",
+    opts: ["Dunkle, farbige Outline (z. B. dunkelbraun statt schwarz)", "Schwarze Outline", "Keine Outline", "Outline + weißer 1-px-Außenrand (Sticker-Look)"],
+    rec: 3, recWhy: "Sticker-Look funktioniert auf hellen und dunklen Hintergründen und wirkt besonders niedlich." },
+  { q: "Welche Farbwelt?", why: "Begrenzte Palette = einheitlicher, ruhiger Look.",
+    opts: ["Warm & pastellig (feste Palette, ~32 Farben)", "Kräftig & bunt", "Frei – was die Teile brauchen"], rec: 0, recWhy: "Passt zum Kaffee-Thema und hält alle Avatare stilistisch zusammen." },
+  { q: "Gibt es Referenzen, wie es aussehen soll?", why: "Ein Bild sagt mehr als 10 Fragen.",
+    opts: ["Ja – ich schreibe Links/Beschreibung in die Notiz", "Nein, ich vertraue den Empfehlungen"], rec: 1, recWhy: "Gern Links zu Pixel-Art-Beispielen (z. B. von Lospec oder itch.io), die dir gefallen." },
+  { q: "Bildschirmgröße des Avatars?", why: "48 px Rohgröße wird ganzzahlig hochskaliert, damit Pixel scharf bleiben.",
+    opts: ["2× (96 px)", "3× (144 px)", "4× (192 px)", "Einstellbar"], rec: 1, recWhy: "Auffällig, ohne zu stören; bei 150 %-Windows-Skalierung wird automatisch korrigiert." },
+  { q: "Wie erkennt man, wer es ist?", why: "Bei ~10 Kollegen mit ähnlicher Frisur hilft das Pixelbild allein nicht immer.",
+    opts: ["Namensschild unter dem Avatar", "Name in der Sprechblase („Ben will Kaffee!“)", "Nur am Avatar"], rec: 1, recWhy: "Sprechblase trägt ohnehin das Getränk-Icon – Name passt hinein." },
+ ]},
+ { id: "B", title: "Baukasten",
+   ctx: "48×48 + 7 Animationen + Baukasten heißt: <b>jede Variante jedes Teils braucht jeden Frame jeder Animation</b>. 8 Frisuren × 7 Animationen × ~6 Frames = 336 Frisuren-Frames. Der Umfang entscheidet direkt über den Zeitplan.",
+   qs: [
+  { q: "Welche Teile gibt es im Baukasten?", why: "Jedes Teil ist eine eigene Sprite-Ebene.", multi: true,
+    opts: ["Körper/Hautton", "Frisur", "Haarfarbe", "Bart", "Brille", "Oberteil (Form)", "Oberteil-Farbe", "Kopfbedeckung (Mütze, Cap)", "Kopfhörer", "Augenfarbe"],
+    rec: [0,1,2,3,4,5,6], recWhy: "Genug für Wiedererkennung; Kopfbedeckung/Kopfhörer sind schöne v1.1-Extras." },
+  { q: "Wie werden Farben (Haut, Haar, Kleidung) umgesetzt?", why: "Der größte Hebel für den Asset-Umfang.",
+    opts: ["Palette-Swap zur Laufzeit: Sprite in Graustufen-/Schlüsselfarben, App färbt ein", "Jede Farbe als eigenes Asset"], rec: 0,
+    recWhy: "Eine Frisur × beliebig viele Haarfarben, ohne ein zusätzliches Pixel zu zeichnen." },
+  { q: "Wie viele Varianten pro Teil in v1?", why: "Umfang × Animationen × Frames.",
+    opts: ["Klein: je 3–4 (Frisuren 6)", "Mittel: je 5–6 (Frisuren 10)", "Groß: 10+"], rec: 0, recWhy: "Für 10 Personen reicht das; später wachsen lassen." },
+  { q: "Wer erstellt die Avatare der Kollegen?", why: "Onboarding.",
+    opts: ["Jeder selbst beim ersten Start (Editor öffnet sich automatisch)", "Ich baue sie vorab für alle", "Zufalls-Avatar, Editor optional"], rec: 0, recWhy: "Macht Spaß und ist der erste „Wow“-Moment der App." },
+ ]},
+ { id: "A", title: "Animationen & „Juice“",
+   ctx: "Viel Süße entsteht nicht durch mehr gezeichnete Frames, sondern durch <b>Effekte zur Laufzeit</b>: Hüpfen, Quetschen, Partikel. Die kosten Code statt Pixel-Arbeit.",
+   qs: [
+  { q: "Welche Laufzeit-Effekte soll es geben?", why: "Machen aus einem Sprite einen lebendigen Charakter.", multi: true,
+    opts: ["Squash & Stretch beim Landen/Stoppen", "Kleiner Hüpfer beim Erscheinen", "Weicher Schatten unter den Füßen", "Dampfwölkchen über der Tasse", "Herzchen/Funken bei Zusage", "Kleine Regenwolke/Schweißtropfen bei Ablehnung", "Sprechblase mit Getränk-Icon, die „aufploppt“", "Blinzeln im Idle (zufällig)"],
+    rec: [0,1,2,3,4,5,6,7], recWhy: "Alles günstig umzusetzen und genau das, was „süß“ ausmacht." },
+  { q: "Wo spielen „Freuen“ und „Enttäuscht“?", why: "In C8 hast du für den Absender nur ein Panel gewählt.",
+    opts: ["Beim Empfänger: Avatar des Absenders reagiert auf den Klick, dann läuft er weg", "Beim Absender: Avatar des Antwortenden taucht kurz auf", "Beides"], rec: 0,
+    recWhy: "Direktes Feedback auf den eigenen Klick – fühlt sich am besten an und passt zu deinem Panel-Wunsch." },
+  { q: "Was hält der Avatar je Anfragetyp?", why: "Mittagessen ist neu dazugekommen.",
+    opts: ["Gegenstand in der Hand (Tasse, Wasserglas, Zigarette, Lunchbox) als eigene Ebene", "Nur Icon in der Sprechblase", "Beides"], rec: 2,
+    recWhy: "Gegenstand = Charme, Icon = sofort lesbar. Gegenstände sind kleine Extra-Ebenen, keine neuen Körper-Frames." },
+  { q: "Bildrate und Länge der Animationen?", why: "Pixel-Art lebt von wenigen, gut gesetzten Frames.",
+    opts: ["8 fps, 4 Frames pro Animation", "10–12 fps, 4–8 Frames", "Flüssig (24 fps, viele Frames)"], rec: 1, recWhy: "Klassisch für Pixel-Charaktere; Laufzyklus 6–8 Frames, Idle 4." },
+  { q: "Sounds: Woher?", why: "Du willst 8-Bit-Sound, abschaltbar.",
+    opts: ["Mit einem Generator wie jsfxr erzeugen", "Freie Sounds (CC0) suchen", "Selbst aufnehmen"], rec: 0, recWhy: "Passt stilistisch perfekt und ist lizenzfrei." },
+ ]},
+ { id: "P", title: "Asset-Pipeline: ChatGPT + HyperFrames",
+   ctx: "<b>HyperFrames</b> (HeyGen) rendert HTML/GSAP-Animationen deterministisch zu <b>Video</b>. Wir brauchen aber <b>transparente PNG-Spritesheets</b> im 48×48-Raster mit pixelgenau übereinanderpassenden Ebenen. Außerdem: Bild-KIs zeichnen von Frame zu Frame nicht konsistent und halten kein exaktes Pixelraster ein.",
+   qs: [
+  { q: "Welche Rolle soll HyperFrames spielen?", why: "Damit der ChatGPT-Prompt das Richtige erzeugt.",
+    opts: ["Pixel-Teile als HTML (CSS-Grid/SVG pro Ebene), Bewegung in GSAP; HyperFrames für Vorschau, ein Export-Skript rendert die Frames als transparente PNG-Spritesheets",
+           "HyperFrames rendert Videos mit Alpha-Kanal, daraus werden per FFmpeg Frames geschnitten",
+           "Nur für ein Vorschau-/Promo-Video, die Sprites entstehen anders",
+           "Ich meinte nicht speziell HyperFrames – Hauptsache, ChatGPT erzeugt die Assets"],
+    rec: 0, recWhy: "Pixel als Code garantiert Raster und Ebenen-Ausrichtung; HTML bleibt editierbar und versionierbar." },
+  { q: "Wie viel Nacharbeit bist du bereit zu leisten?", why: "„KI-generiert + nachbearbeitet“ – womit und wie viel?",
+    opts: ["Viel: ich korrigiere Pixel in Aseprite/Piskel", "Wenig: kleine Korrekturen, sonst iteriere ich per Prompt", "Keine: muss so passen"], rec: 1,
+    recWhy: "Realistisch für Abend-Projekt; Editor-Vorschau in der App zeigt Fehler sofort." },
+  { q: "In welchem Format liest die App die Assets?", why: "Schnittstelle zwischen Grafik und Code.",
+    opts: ["PNG-Spritesheet pro Teil-Variante + JSON mit Frames/Ankerpunkten", "Ein großer Atlas für alles", "Rohe Pixel-Daten als JSON (Palette-Index-Raster), App rendert selbst"], rec: 0,
+    recWhy: "Standard, in jedem Tool ansehbar, und Palette-Swap funktioniert trotzdem." },
+  { q: "Wer startet mit Platzhaltern?", why: "Code und Grafik sollen parallel laufen können.",
+    opts: ["Ich (Claude) erzeuge einfache, aber schon stimmige Platzhalter-Sprites im finalen Format", "Code wartet, bis die echten Assets fertig sind"], rec: 0,
+    recWhy: "Der Asset-Vertrag steht dann ab Tag 1; deine ChatGPT-Assets ersetzen Platzhalter Datei für Datei." },
+ ]},
+ { id: "U", title: "Umfang & Kleinkram",
+   ctx: "H1: MVP inkl. Baukasten und Installer, H3: ein paar Abende über 2–3 Wochen, dazu der Fokus auf Grafik. <b>Das wird eng.</b>",
+   qs: [
+  { q: "Was hat Vorrang, wenn die Zeit knapp wird?", why: "Damit der Plan eine klare Schnittlinie hat.",
+    opts: ["Avatar- & Animationsqualität – lieber Features später", "Alle Features – Grafik darf zunächst einfacher sein", "Zeitplan – dann kommt raus, was nicht fertig ist"], rec: 0,
+    recWhy: "Deckt sich mit deinem Fokus; Installer kommt notfalls als einfacher Velopack-Build ohne Feinschliff." },
+  { q: "Wie lange ist eine Mittagessen-Anfrage gültig?", why: "5 Minuten passen für Kaffee, Mittag plant man länger.",
+    opts: ["Auch 5 Minuten", "15 Minuten", "Gültigkeit pro Anfragetyp einstellbar"], rec: 2, recWhy: "Kaffee/Wasser/Zigarette 5 Min., Mittagessen 15 Min. als Default." },
+  { q: "„Heute nicht im Büro“ – wozu, wenn alle am selben Standort sind (A3/A4)?", why: "Brauchen wir den Status überhaupt?",
+    opts: ["Für Urlaub/Krank/Homeoffice-Tage behalten", "Weglassen, „Nicht stören“ reicht", "Einfach App beenden genügt"], rec: 0,
+    recWhy: "Läuft der Rechner im Homeoffice mit Autostart, kommen sonst Kaffee-Pings ins Wohnzimmer." },
+  { q: "„Nicht stören für X Minuten“ – welche Dauern?", why: "Feste Buttons im Tray-Menü.",
+    opts: ["30 Min / 1 Std / 2 Std / bis morgen", "Freie Eingabe", "Nur an/aus"], rec: 0, recWhy: "Ein Klick, kein Tippen." },
+ ]},
+];
+
+const KEY = "coffeebuddy-fragenkatalog-r2";
+let state = JSON.parse(localStorage.getItem(KEY) || "{}");
+const save = () => { localStorage.setItem(KEY, JSON.stringify(state)); refresh(); };
+const all = [];
+SECTIONS.forEach(s => s.qs.forEach((q, i) => { q.id = s.id + (i + 1); q.section = s; all.push(q); }));
+
+function isRec(q, i) { return Array.isArray(q.rec) ? q.rec.includes(i) : q.rec === i; }
+function answered(q) { const a = state[q.id] || {}; return (a.sel && a.sel.length) || (a.note && a.note.trim()); }
+
+function render() {
+  const nav = document.getElementById("nav"), cat = document.getElementById("catalog");
+  SECTIONS.forEach(s => {
+    nav.insertAdjacentHTML("beforeend", `<a href="#sec-${s.id}">${s.id} · ${s.title}</a>`);
+    const sec = document.createElement("section");
+    sec.id = "sec-" + s.id;
+    sec.innerHTML = `<h2>${s.id} · ${s.title}</h2>` + (s.ctx ? `<div class="ctx">${s.ctx}</div>` : "");
+    s.qs.forEach(q => {
+      const type = q.multi ? "checkbox" : "radio";
+      const div = document.createElement("div");
+      div.className = "q"; div.id = "q-" + q.id;
+      div.innerHTML = `
+        <div class="q-title"><span class="id">${q.id}</span>${q.q}${q.multi ? ' <span class="count">(Mehrfachauswahl)</span>' : ""}</div>
+        <div class="why">${q.why}</div>
+        <div class="opts">${q.opts.map((o, i) => `
+          <label><input type="${type}" name="${q.id}" value="${i}">
+          <span>${o}${isRec(q, i) ? '<span class="badge">Empfehlung</span>' : ""}</span></label>`).join("")}
+        </div>
+        <div class="recwhy">💡 ${q.recWhy}</div>
+        <textarea placeholder="Notiz / eigene Antwort (optional)" rows="1"></textarea>`;
+      div.querySelectorAll("input").forEach(inp => inp.addEventListener("change", () => {
+        const sel = [...div.querySelectorAll("input:checked")].map(x => +x.value);
+        state[q.id] = { ...(state[q.id] || {}), sel }; save();
+      }));
+      div.querySelector("textarea").addEventListener("input", e => {
+        state[q.id] = { ...(state[q.id] || {}), note: e.target.value }; save();
+      });
+      sec.appendChild(div);
+    });
+    cat.appendChild(sec);
+  });
+}
+
+function applyState() {
+  all.forEach(q => {
+    const a = state[q.id] || {}, div = document.getElementById("q-" + q.id);
+    div.querySelectorAll("input").forEach(inp => inp.checked = (a.sel || []).includes(+inp.value));
+    div.querySelector("textarea").value = a.note || "";
+  });
+  refresh();
+}
+
+function refresh() {
+  const n = all.filter(answered).length;
+  all.forEach(q => document.getElementById("q-" + q.id).classList.toggle("answered", !!answered(q)));
+  document.getElementById("count").textContent = `${n} / ${all.length} beantwortet`;
+  document.getElementById("bar").style.width = (100 * n / all.length) + "%";
+}
+
+function toMarkdown() {
+  let md = "# Coffee Buddy – Antworten Runde 2\n";
+  SECTIONS.forEach(s => {
+    md += `\n## ${s.id} · ${s.title}\n`;
+    s.qs.forEach(q => {
+      const a = state[q.id] || {};
+      const sel = (a.sel || []).map(i => q.opts[i] + (isRec(q, i) ? " ✓Empf." : ""));
+      md += `- **${q.id} ${q.q}** → ${sel.length ? sel.join("; ") : "_offen_"}`;
+      if (a.note && a.note.trim()) md += `\n  - Notiz: ${a.note.trim().replace(/\n/g, " ")}`;
+      md += "\n";
+    });
+  });
+  return md;
+}
+
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); setTimeout(() => el.classList.remove("show"), 1800); }
+
+document.getElementById("btnCopy").onclick = async () => {
+  const md = toMarkdown();
+  try { await navigator.clipboard.writeText(md); toast("In die Zwischenablage kopiert – jetzt im Chat einfügen"); }
+  catch { const w = window.open("", "_blank"); w.document.write("<pre>" + md.replace(/</g, "&lt;") + "</pre>"); }
+};
+document.getElementById("btnRec").onclick = () => {
+  all.forEach(q => { if (!answered(q)) state[q.id] = { sel: Array.isArray(q.rec) ? [...q.rec] : [q.rec] }; });
+  save(); applyState(); toast("Empfehlungen für offene Fragen gesetzt");
+};
+document.getElementById("btnReset").onclick = () => {
+  if (confirm("Alle Antworten löschen?")) { state = {}; save(); applyState(); }
+};
+
+render(); applyState();
+</script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Buddy – Avatar-Konfigurator</title>
+<style>
+  :root { --bg:#2b2433; --panel:#f6ecd9; --panel2:#ead9bd; --ink:#3a2a2e; --muted:#8a7468; --edge:#3a2a2e; --accent:#c8504a; --ok:#4c9a5c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 "Cascadia Mono","Consolas","Courier New",monospace; }
+  canvas { image-rendering:pixelated; image-rendering:crisp-edges; display:block; }
+  .px { background:var(--panel); border:3px solid var(--edge); box-shadow: 3px 3px 0 rgba(0,0,0,.35), inset -3px -3px 0 var(--panel2); }
+  header { display:flex; align-items:center; gap:12px; padding:12px 18px; color:#f6ecd9; }
+  header h1 { font-size:18px; margin:0; letter-spacing:1px; }
+  header span { color:#b9a9c4; font-size:12px; }
+  main { display:grid; grid-template-columns:minmax(300px,380px) 1fr; gap:16px; padding:0 18px 24px; align-items:start; }
+  @media (max-width:820px){ main{ grid-template-columns:1fr; } .left{ position:static; } }
+  .left { position:sticky; top:12px; display:flex; flex-direction:column; gap:12px; }
+  .stage { position:relative; height:300px; overflow:hidden; border:3px solid var(--edge); box-shadow:3px 3px 0 rgba(0,0,0,.35);
+           background:linear-gradient(#7ea0d0 0 70%, #6b8a5a 70% 100%); }
+  .stage.bg1 { background:linear-gradient(#f3ece0 0 70%, #d9cdb8 70% 100%); }
+  .stage.bg2 { background:linear-gradient(#3a3550 0 70%, #2a2638 70% 100%); }
+  .stage canvas { position:absolute; left:0; top:0; }
+  .bubble { position:absolute; left:50%; top:14px; transform:translateX(-50%); background:#fff; border:3px solid var(--edge); padding:4px 10px; font-weight:bold; white-space:nowrap; box-shadow:3px 3px 0 rgba(0,0,0,.25); }
+  .card { padding:12px; }
+  .card h2 { font-size:13px; margin:0 0 8px; text-transform:uppercase; letter-spacing:1px; color:var(--accent); }
+  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  button, .btn { font:inherit; font-weight:bold; color:var(--ink); background:#fff7e6; border:3px solid var(--edge); padding:5px 10px; cursor:pointer; box-shadow:2px 2px 0 rgba(0,0,0,.3); }
+  button:hover { background:#ffe9b8; } button:active { transform:translate(2px,2px); box-shadow:none; }
+  button.on { background:var(--accent); color:#fff; }
+  input[type=text] { font:inherit; font-weight:bold; border:3px solid var(--edge); padding:5px 8px; width:140px; background:#fff; }
+  .right { display:flex; flex-direction:column; gap:12px; }
+  .left, .right { min-width:0; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(78px,1fr)); gap:8px; }
+  .tile { background:#fff7e6; border:3px solid var(--edge); padding:4px 2px 3px; cursor:pointer; text-align:center; font-size:11px; box-shadow:2px 2px 0 rgba(0,0,0,.25); }
+  .tile:hover { background:#ffe9b8; }
+  .tile.on { background:#ffd98a; outline:3px solid var(--accent); outline-offset:-6px; }
+  .tile canvas { margin:0 auto 2px; }
+  .sw { width:26px; height:26px; border:3px solid var(--edge); cursor:pointer; padding:0; box-shadow:2px 2px 0 rgba(0,0,0,.25); }
+  .sw.on { outline:3px solid #fff; outline-offset:-6px; }
+  input[type=color] { width:34px; height:30px; padding:0; border:3px solid var(--edge); background:#fff; cursor:pointer; }
+  .lbl { font-size:12px; color:var(--muted); width:74px; }
+  .sub { margin-top:10px; }
+  .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#fff; border:3px solid var(--edge); padding:6px 14px; font-weight:bold; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .sheetwrap { overflow:auto; background:repeating-conic-gradient(#e2d3b8 0 25%, #efe2c8 0 50%) 0 0/16px 16px; border:3px solid var(--edge); padding:6px; }
+</style>
+</head>
+<body>
+<header><h1>☕ COFFEE BUDDY</h1><span>Avatar-Konfigurator · 80×80 Pixel · Anzeige 2×</span></header>
+<main>
+  <div class="left">
+    <div class="stage" id="stage"><canvas id="live"></canvas><div class="bubble" id="bubble"></div></div>
+    <div class="card px">
+      <h2>Animation</h2>
+      <div class="row" id="anims"></div>
+      <div class="row sub"><span class="lbl">In der Hand</span><span class="row" id="items"></span></div>
+      <div class="row sub"><span class="lbl">Hintergrund</span>
+        <button data-bg="">Desktop</button><button data-bg="bg1">Hell</button><button data-bg="bg2">Dunkel</button>
+        <label style="margin-left:6px"><input type="checkbox" id="sticker" checked> Sticker-Rand</label></div>
+    </div>
+    <div class="card px">
+      <h2>Dein Buddy</h2>
+      <div class="row"><input type="text" id="name" maxlength="16" placeholder="Name">
+        <button id="random">🎲 Zufall</button><button id="reset">Zurücksetzen</button></div>
+      <div class="row sub"><button id="copy">Rezept kopieren</button><button id="png">Spritesheet (PNG)</button></div>
+    </div>
+  </div>
+  <div class="right" id="right"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script src="rig.js"></script>
+<script>
+const R = Rig, N = R.SIZE, $ = id => document.getElementById(id), KEY = "coffeebuddy-avatar-v4";
+const clone = o => JSON.parse(JSON.stringify(o));
+let rc = Object.assign(clone(R.DEFAULT), JSON.parse(localStorage.getItem(KEY) || "{}"));
+rc.colors = Object.assign(clone(R.DEFAULT.colors), rc.colors || {});
+let anim = "idle", frame = 0, last = 0, blinkUntil = 0, parts = [];
+const ITEM_VERB = { coffee: "will Kaffee!", water: "will Wasser!", cigarette: "will eine rauchen!", lunch: "will Mittagessen!", none: "sagt Hallo!" };
+
+function frameCanvas(recipe, a, i, opts) {
+  const c = document.createElement("canvas"); c.width = c.height = N;
+  c.getContext("2d").putImageData(new ImageData(R.renderFrame(recipe, a, i, opts), N, N), 0, 0); return c;
+}
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("show"); setTimeout(() => e.classList.remove("show"), 1600); }
+function save() { localStorage.setItem(KEY, JSON.stringify(rc)); $("bubble").textContent = (rc.name || "Buddy") + " " + ITEM_VERB[rc.item]; }
+
+// ---------- Optionen rechts ----------
+const SECTIONS = [
+  { title: "Haut", colors: [["skin", "Hautton"]] },
+  { title: "Haare", key: "hair", opts: R.HAIRSTYLES, crop: "head", colors: [["hair", "Haarfarbe"]] },
+  { title: "Bart", key: "beard", opts: R.BEARDS, crop: "head" },
+  { title: "Brille", key: "glasses", opts: R.GLASSES, crop: "head" },
+  { title: "Kopfbedeckung", key: "hat", opts: R.HATS, crop: "head", colors: [["accent", "Akzentfarbe"]] },
+  { title: "Hals", key: "neck", opts: R.NECK, crop: "body", colors: [["accent", "Akzentfarbe"]] },
+  { title: "Extras im Gesicht", key: "extra", opts: R.EXTRAS, crop: "head" },
+  { title: "Oberteil", key: "top", opts: R.TOPS, crop: "body", colors: [["top", "Farbe"], ["accent", "Akzentfarbe"]] },
+  { title: "Hose & Schuhe", key: "pants", opts: R.PANTS_STYLES, crop: "legs", colors: [["pants", "Hose"], ["shoes", "Schuhe"]] },
+];
+const CROP = { head: [18, 2, 46, 46], body: [18, 36, 46, 32], legs: [20, 52, 46, 26] };
+const refreshers = [];
+function build() {
+  const right = $("right"); right.innerHTML = ""; refreshers.length = 0;
+  for (const s of SECTIONS) {
+    const card = document.createElement("div"); card.className = "card px"; card.innerHTML = `<h2>${s.title}</h2>`;
+    if (s.opts) {
+      const tiles = document.createElement("div"); tiles.className = "tiles";
+      for (const [id, o] of Object.entries(s.opts)) {
+        const t = document.createElement("div"); t.className = "tile";
+        const [cx, cy, cw, ch] = CROP[s.crop], cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; cv.style.width = cw * 1.5 + "px"; cv.style.height = ch * 1.5 + "px";
+        t.append(cv, document.createTextNode(o.label));
+        t.onclick = () => { rc[s.key] = id; save(); refresh(); };
+        refreshers.push(() => {
+          t.classList.toggle("on", rc[s.key] === id);
+          const ctx = cv.getContext("2d"); ctx.clearRect(0, 0, cw, ch);
+          ctx.drawImage(frameCanvas({ ...rc, [s.key]: id, item: s.crop === "head" ? "none" : rc.item }, "idle", 0, { sticker: false }), -cx, -cy);
+        });
+        tiles.append(t);
+      }
+      card.append(tiles);
+    }
+    for (const [ck, label] of s.colors || []) {
+      const row = document.createElement("div"); row.className = "row sub"; row.innerHTML = `<span class="lbl">${label}</span>`;
+      const sws = R.SWATCHES[ck].map(hex => { const b = document.createElement("button"); b.className = "sw"; b.style.background = hex; b.title = hex; b.onclick = () => { rc.colors[ck] = hex; save(); refresh(); }; row.append(b); return [b, hex]; });
+      const pick = document.createElement("input"); pick.type = "color"; pick.title = "Eigene Farbe";
+      pick.oninput = () => { rc.colors[ck] = pick.value; save(); refresh(); };
+      row.append(pick); card.append(row);
+      refreshers.push(() => { sws.forEach(([b, hex]) => b.classList.toggle("on", rc.colors[ck] === hex)); pick.value = rc.colors[ck]; });
+    }
+    right.append(card);
+  }
+  // Spritesheet-Vorschau
+  const card = document.createElement("div"); card.className = "card px"; card.innerHTML = `<h2>Alle Frames der Animation</h2><div class="sheetwrap"><canvas id="sheet"></canvas></div>`;
+  right.append(card);
+}
+function refresh() {
+  refreshers.forEach(f => f());
+  document.querySelectorAll("#anims button").forEach(b => b.classList.toggle("on", b.dataset.a === anim));
+  document.querySelectorAll("#items button").forEach(b => b.classList.toggle("on", b.dataset.i === rc.item));
+  $("name").value = rc.name || "";
+  const n = R.ANIMS[anim].n, sh = $("sheet"), sc = 2; sh.width = n * N * sc; sh.height = N * sc;
+  const ctx = sh.getContext("2d"); ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < n; i++) ctx.drawImage(frameCanvas(rc, anim, i, { sticker: $("sticker").checked }), i * N * sc, 0, N * sc, N * sc);
+}
+
+// ---------- Steuerung links ----------
+for (const [id, a] of Object.entries(R.ANIMS)) { const b = document.createElement("button"); b.dataset.a = id; b.textContent = id === "use" ? "Benutzen" : a.label; b.onclick = () => { anim = id; frame = 0; refresh(); }; $("anims").append(b); }
+for (const [id, it] of Object.entries(R.ITEMS)) { const b = document.createElement("button"); b.dataset.i = id; b.textContent = it.label; b.onclick = () => { rc.item = id; save(); refresh(); }; $("items").append(b); }
+document.querySelectorAll("[data-bg]").forEach(b => b.onclick = () => { $("stage").className = "stage " + b.dataset.bg; });
+$("sticker").onchange = refresh;
+$("name").oninput = e => { rc.name = e.target.value; save(); };
+$("reset").onclick = () => { rc = clone(R.DEFAULT); save(); refresh(); };
+$("random").onclick = () => {
+  const pick = o => { const k = Array.isArray(o) ? o : Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+  const some = (o, p) => Math.random() < p ? pick(Object.keys(o).filter(k => k !== "none")) : "none";
+  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: Math.random() < .2 ? "shorts" : "long",
+         colors: Object.fromEntries(Object.entries(R.SWATCHES).map(([k, v]) => [k, pick(k === "hair" ? v.slice(0, 9) : v)])) };
+  save(); refresh();
+};
+$("copy").onclick = async () => { const t = JSON.stringify(rc, null, 2); try { await navigator.clipboard.writeText(t); toast("Rezept kopiert"); } catch { prompt("Rezept:", t); } };
+$("png").onclick = () => {
+  const names = Object.keys(R.ANIMS), cols = Math.max(...names.map(a => R.ANIMS[a].n)), c = document.createElement("canvas"); c.width = cols * N; c.height = names.length * N;
+  const ctx = c.getContext("2d"); names.forEach((a, r) => { for (let i = 0; i < R.ANIMS[a].n; i++) ctx.drawImage(frameCanvas(rc, a, i), i * N, r * N); });
+  const l = document.createElement("a"); l.download = (rc.name || "buddy") + "-spritesheet.png"; l.href = c.toDataURL("image/png"); l.click();
+};
+
+// ---------- Live-Vorschau mit Laufzeit-Effekten ----------
+const live = $("live"), lctx = live.getContext("2d"), SC = 2;
+function tick(now) {
+  const st = $("stage"), w = st.clientWidth, h = st.clientHeight;
+  if (live.width !== w || live.height !== h) { live.width = w; live.height = h; }
+  const A = R.ANIMS[anim];
+  if (now - last > 1000 / A.fps) { frame = (frame + 1) % A.n; last = now; }
+  if (now > blinkUntil + 2600 && Math.random() < 0.012) blinkUntil = now + 150;
+  lctx.clearRect(0, 0, w, h); lctx.imageSmoothingEnabled = false;
+  const ox = Math.round(w / 2 - N * SC / 2), oy = Math.round(h * 0.7 + 8 * SC - (R.GROUND + 1) * SC), info = {};
+  const img = frameCanvas({ ...rc, blink: now < blinkUntil }, anim, frame, { sticker: $("sticker").checked, info });
+  lctx.fillStyle = "rgba(30,20,30,.25)"; lctx.beginPath(); lctx.ellipse(ox + 40 * SC, oy + (R.GROUND + 1) * SC, 15 * SC, 3 * SC, 0, 0, 7); lctx.fill();
+  lctx.drawImage(img, ox, oy, N * SC, N * SC);
+  // Dampf / Rauch als Partikel
+  const steam = rc.item === "coffee" && info.item && !info.item.atMouth, smoke = rc.item === "cigarette" && info.item;
+  if (steam || smoke) {
+    const sx0 = smoke ? info.item.x : info.item.x + 5, sy0 = info.item.y - 1;
+    parts = parts.filter(p => now - p.t < 1100);
+    if (parts.length < 7 && Math.random() < 0.12) parts.push({ t: now, x: sx0 + Math.random() * 3, y: sy0, d: Math.random() * 6 });
+  } else parts = parts.filter(p => now - p.t < 1100);
+  if (info.puff) for (let k = 0; k < 2; k++) parts.push({ t: now - k * 80, x: info.mouth[0] - 3 - info.puff * 2, y: info.mouth[1] - 1 + k, d: k * 2, big: true });
+  for (const p of parts) {
+    const a = (now - p.t) / 1100; lctx.globalAlpha = 0.9 * (1 - a); lctx.fillStyle = "#ffffff";
+    const s = p.big ? 2 : 1, x = Math.round(p.x + Math.sin(a * 6 + p.d) * 1.5 - (p.big ? a * 5 : 0)), y = Math.round(p.y - a * 9);
+    lctx.fillRect(ox + x * SC, oy + y * SC, s * SC, s * SC);
+  }
+  lctx.globalAlpha = 1;
+  requestAnimationFrame(tick);
+}
+build(); save(); refresh(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

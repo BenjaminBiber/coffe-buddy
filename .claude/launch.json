@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "sprite-lab",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/sprite-lab/serve.js"],
+      "port": 5178
+    }
+  ]
+}

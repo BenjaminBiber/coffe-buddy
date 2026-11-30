@@ -1,0 +1,20 @@
+# Node
+node_modules/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+.idea/
+TestResults/
+
+# Secrets / lokale Konfiguration
+.env
+!.env.example
+.claude/settings.local.json
+
+# Sonstiges
+graphify-out/
+Thumbs.db
+.DS_Store
