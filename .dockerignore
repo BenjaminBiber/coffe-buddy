@@ -1,0 +1,16 @@
+**/bin/
+**/obj/
+art/
+tools/
+assets/
+docs/
+tests/
+deploy/
+src/CoffeeBuddy.Client/
+src/CoffeeBuddy.Avatar/
+.git
+.github/
+.claude/
+graphify-out/
+**/node_modules/
+**/.env

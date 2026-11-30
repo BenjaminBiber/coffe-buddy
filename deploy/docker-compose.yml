@@ -1,0 +1,18 @@
+services:
+  coffee-buddy:
+    image: benjaminbiber/coffe-buddy:latest
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      CoffeeBuddy__TeamKey: ${CB_TEAM_KEY}
+      ConnectionStrings__Db: Data Source=/data/coffeebuddy.db
+    volumes:
+      - coffee-data:/data
+    networks: [proxy]
+    # Labels bzw. Upstream je nach vorhandenem Reverse-Proxy (Traefik-Labels oder Caddy/nginx-Eintrag auf coffee-buddy:8080).
+    # Der Proxy muss WebSockets durchreichen (bei nginx: proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";).
+volumes:
+  coffee-data:
+networks:
+  proxy:
+    external: true
