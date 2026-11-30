@@ -1,0 +1,143 @@
+using CoffeeBuddy.Client.Requests;
+using CoffeeBuddy.Client.Tray;
+using CoffeeBuddy.Shared;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace CoffeeBuddy.Client.Tests;
+
+/// <summary>Verbindung ohne Server: zeichnet Aufrufe auf und löst Server-Ereignisse auf Wunsch aus.</summary>
+public sealed class FakeBuddyConnection : IBuddyConnection
+{
+    public Profile Me { get; } = new("alice", "Alice");
+    public ConnectionStatus Status { get; set; } = ConnectionStatus.Connected;
+
+    public event Action<ConnectionStatus>? StatusChanged;
+    public event Action<IReadOnlyList<BuddyInfo>>? BuddiesChanged;
+    public event Action<BuddyRequest>? RequestReceived;
+    public event Action<Guid>? RequestWithdrawn;
+    public event Action<Guid, string, DeliveryState>? RecipientStatus;
+    public event Action<Guid, BuddyResponse>? ResponseReceived;
+    public event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
+    public event Action<Guid, string, string>? Reminder;
+
+    public List<string> Calls { get; } = [];
+    public IReadOnlyList<RequestType> Types { get; set; } = RequestType.Defaults;
+
+    /// <summary>Antwort auf den nächsten SendRequest; Standard: Ok mit neuer Id.</summary>
+    public SendResult? NextSendResult { get; set; }
+
+    /// <summary>Wird während SendRequest aufgerufen, bevor das Ergebnis zurückkommt (so wie der Server die Zustellstatus vorher schickt).</summary>
+    public Action<Guid>? DuringSend { get; set; }
+
+    public Exception? FailNext { get; set; }
+
+    public Task<IReadOnlyList<RequestType>> GetRequestTypesAsync() => Task.FromResult(Types);
+
+    public Task<SendResult> SendRequestAsync(string typeId, string[]? targets)
+    {
+        Record($"SendRequest {typeId} {(targets is null ? "alle" : string.Join(",", targets))}");
+        var result = NextSendResult ?? SendResult.Ok(Guid.NewGuid());
+        NextSendResult = null;
+        if (result.RequestId is { } id) DuringSend?.Invoke(id);
+        return Task.FromResult(result);
+    }
+
+    public Task WithdrawRequestAsync(Guid requestId) { Record($"Withdraw {requestId}"); return Task.CompletedTask; }
+
+    public Task RespondAsync(Guid requestId, ResponseKind kind, int? laterMinutes)
+    {
+        Record($"Respond {requestId} {kind} {laterMinutes}");
+        return Task.CompletedTask;
+    }
+
+    public Task AcceptLaterAsync(Guid requestId, string responderId) { Record($"AcceptLater {requestId} {responderId}"); return Task.CompletedTask; }
+
+    public Task SetMutedAsync(string buddyId, bool muted) { Record($"SetMuted {buddyId} {muted}"); return Task.CompletedTask; }
+
+    private void Record(string call)
+    {
+        if (FailNext is { } ex)
+        {
+            FailNext = null;
+            throw ex;
+        }
+        Calls.Add(call);
+    }
+
+    public void SetStatus(ConnectionStatus status) { Status = status; StatusChanged?.Invoke(status); }
+    public void RaiseBuddies(params BuddyInfo[] buddies) => BuddiesChanged?.Invoke(buddies);
+    public void RaiseRequest(BuddyRequest request) => RequestReceived?.Invoke(request);
+    public void RaiseWithdrawn(Guid id) => RequestWithdrawn?.Invoke(id);
+    public void RaiseStatus(Guid id, string who, DeliveryState state) => RecipientStatus?.Invoke(id, who, state);
+    public void RaiseResponse(Guid id, BuddyResponse response) => ResponseReceived?.Invoke(id, response);
+    public void RaiseLaterConfirmed(Guid id, DateTimeOffset at, string with) => LaterConfirmed?.Invoke(id, at, with);
+    public void RaiseReminder(Guid id, string with, string typeId) => Reminder?.Invoke(id, with, typeId);
+}
+
+public sealed class FakeNotifier : ITrayNotifier
+{
+    public List<(string Title, string Message)> Shown { get; } = [];
+    public void Notify(string title, string message) => Shown.Add((title, message));
+}
+
+/// <summary>Alle Anfrage-Bausteine verdrahtet wie in der App, mit gefälschter Zeit (UTC = lokale Zeit) und Verbindung.</summary>
+public sealed class RequestsFixture : IDisposable
+{
+    public static readonly DateTimeOffset Start = new(2026, 11, 30, 14, 0, 0, TimeSpan.Zero);
+
+    private readonly string _dataDir = Path.Combine(Path.GetTempPath(), "cb-test-" + Guid.NewGuid().ToString("N"));
+
+    public RequestsFixture()
+    {
+        Time = new FakeTimeProvider(Start);
+        Time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        Directory = new BuddyDirectory(Connection);
+        Types = new RequestTypeCatalog(Connection, NullLogger<RequestTypeCatalog>.Instance);
+        Outgoing = new OutgoingRequestStore(Connection, Types, Time);
+        Incoming = new IncomingRequestStore(Connection, Time);
+        Settings = new AppSettings();
+        Mutes = new MuteList(Connection, Settings, new CommandLine("alice", _dataDir, null, false));
+        Actions = new UserActions(Notifier, NullLogger<UserActions>.Instance);
+        Notifications = new RequestNotifications(Connection, Incoming, Outgoing, Types, Directory,
+            new TrayNotificationPresenter(Notifier, Types), Notifier, Time);
+        Panel = new ResponsePanelViewModel(Outgoing, Types, Directory, Actions, Time);
+
+        Connection.RaiseBuddies(Buddy("alice", "Alice"), Buddy("bob", "Bob"), Buddy("lisa", "Lisa"), Buddy("otto", "Otto", online: false));
+    }
+
+    public FakeBuddyConnection Connection { get; } = new();
+    public FakeNotifier Notifier { get; } = new();
+    public FakeTimeProvider Time { get; }
+    public BuddyDirectory Directory { get; }
+    public RequestTypeCatalog Types { get; }
+    public OutgoingRequestStore Outgoing { get; }
+    public IncomingRequestStore Incoming { get; }
+    public AppSettings Settings { get; }
+    public MuteList Mutes { get; }
+    public UserActions Actions { get; }
+    public RequestNotifications Notifications { get; }
+    public ResponsePanelViewModel Panel { get; }
+
+    public static BuddyInfo Buddy(string id, string name, bool online = true) =>
+        new(id, name, new PresenceState(PresenceKind.Free, null), online, null);
+
+    public BuddyRequest IncomingRequest(string from = "bob", string name = "Bob", string type = "coffee", int minutes = 5) =>
+        new(Guid.NewGuid(), type, from, name, null, Time.GetUtcNow(), Time.GetUtcNow().AddMinutes(minutes));
+
+    /// <summary>Verschickt eine Anfrage; die Zustellstatus kommen wie beim Server vor dem Ergebnis.</summary>
+    public async Task<Guid> SendAsync(string type = "coffee", string[]? targets = null, params (string Who, DeliveryState State)[] statuses)
+    {
+        Connection.DuringSend = id => { foreach (var (who, state) in statuses) Connection.RaiseStatus(id, who, state); };
+        var result = await Outgoing.SendAsync(type, targets);
+        Connection.DuringSend = null;
+        return result.RequestId!.Value;
+    }
+
+    public void Dispose()
+    {
+        Outgoing.Dispose();
+        Incoming.Dispose();
+        if (System.IO.Directory.Exists(_dataDir)) System.IO.Directory.Delete(_dataDir, recursive: true);
+    }
+}

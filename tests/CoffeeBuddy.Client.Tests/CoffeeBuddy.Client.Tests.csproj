@@ -12,6 +12,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,6 +22,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CoffeeBuddy.Client\CoffeeBuddy.Client.csproj" />
+    <!-- Ende-zu-Ende-Test: echter Server im TestServer, zwei echte Client-Verbindungen. -->
+    <ProjectReference Include="..\..\src\CoffeeBuddy.Server\CoffeeBuddy.Server.csproj" />
   </ItemGroup>
 
 </Project>

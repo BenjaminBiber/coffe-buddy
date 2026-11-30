@@ -19,6 +19,9 @@ public interface ITrayMenuContributor
 public static class TrayMenuOrder
 {
     public const int Buddies = 100;
+    public const int OpenRequests = 200;
+    public const int SendRequest = 300;
+    public const int ResponsePanel = 400;
     public const int Features = 500;
     public const int Debug = 900;
     public const int Exit = 1000;
