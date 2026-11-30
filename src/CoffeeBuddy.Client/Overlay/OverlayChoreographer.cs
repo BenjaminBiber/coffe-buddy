@@ -8,6 +8,7 @@ public enum OverlayPhase { Waiting, WalkIn, Idle, Reaction, WalkOut, Done }
 /// <summary>
 /// Ablauf eines Overlay-Auftritts ohne UI (PLAN.md 5.3): WalkIn von rechts → Idle (ab und zu <c>use</c>) →
 /// Reaktion auf den Klick → WalkOut nach rechts. 30 s ohne Klick oder Zurückziehen → direkt WalkOut.
+/// Reaktionsmodus (Antwort beim Absender): WalkIn → Reaktion → <see cref="ReactionIdle"/> → WalkOut, ohne Klick.
 /// Die Position ist ein ganzzahliger Versatz in physischen Pixeln nach rechts (0 = Ziel, <see cref="WalkDistance"/> = außerhalb).
 /// Threadsicher; Ereignisse kommen auf dem Timer-Thread.
 /// </summary>
@@ -29,15 +30,27 @@ public sealed class OverlayChoreographer : IDisposable
     private TimeSpan _moveDuration;
     private int _moveFrom, _moveTo;
 
-    public OverlayChoreographer(TimeProvider time, int walkDistance, Random? random = null)
+    /// <summary>Reaktionsmodus: kurzes Stehen nach der Reaktion, bevor der Avatar geht.</summary>
+    public static readonly TimeSpan ReactionIdle = TimeSpan.FromSeconds(1.5);
+
+    /// <param name="mode">Reaktion: WalkIn → Reaktion → kurze Idle → WalkOut, ohne Klick. Erinnerung: Idle bis <see cref="Dismiss"/> oder Zeitablauf.</param>
+    /// <param name="reaction">Im Reaktionsmodus die gezeigte Antwort.</param>
+    public OverlayChoreographer(TimeProvider time, int walkDistance, Random? random = null,
+        OverlayMode mode = OverlayMode.Request, ResponseKind? reaction = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(walkDistance);
+        if (mode == OverlayMode.Reaction && reaction is null) throw new ArgumentNullException(nameof(reaction));
         _time = time;
         _random = random ?? Random.Shared;
         WalkDistance = walkDistance;
+        Mode = mode;
+        _reaction = reaction;
         _moveFrom = _moveTo = walkDistance;
     }
 
+    private readonly ResponseKind? _reaction;
+
+    public OverlayMode Mode { get; }
     public int WalkDistance { get; }
     public OverlayPhase Phase { get; private set; } = OverlayPhase.Waiting;
     public string Animation { get; private set; } = "walk";
@@ -96,7 +109,7 @@ public sealed class OverlayChoreographer : IDisposable
     {
         lock (_lock)
         {
-            if (Phase != OverlayPhase.Idle) return false;
+            if (Phase != OverlayPhase.Idle || Mode != OverlayMode.Request) return false;
             StopIdleTimers();
             Phase = OverlayPhase.Reaction;
             Response = kind;
@@ -106,6 +119,18 @@ public sealed class OverlayChoreographer : IDisposable
             _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, BeginWalkOut);
         }
         Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Erinnerung mit „OK“ bestätigt: hinaus. Nur im Idle des Erinnerungsmodus wirksam.</summary>
+    public bool Dismiss()
+    {
+        lock (_lock)
+        {
+            if (Phase != OverlayPhase.Idle || Mode != OverlayMode.Reminder) return false;
+            StopIdleTimers();
+        }
+        BeginWalkOut();
         return true;
     }
 
@@ -139,11 +164,35 @@ public sealed class OverlayChoreographer : IDisposable
         lock (_lock)
         {
             if (Phase != OverlayPhase.WalkIn) return;
-            Phase = OverlayPhase.Idle;
             BubbleVisible = true;
+            if (Mode == OverlayMode.Reaction)
+            {
+                Phase = OverlayPhase.Reaction;
+                Response = _reaction;
+                var anim = ReactionAnimation(_reaction!.Value);
+                SetAnim(anim, loop: true, mirrored: false);
+                _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, RestAfterReaction);
+            }
+            else
+            {
+                Phase = OverlayPhase.Idle;
+                SetAnim("idle", loop: true, mirrored: false);
+                _timeoutTimer = Once(Timeout, OnTimeout);
+                ScheduleUse();
+            }
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Reaktionsmodus: nach der Reaktion kurz stehen bleiben, dann gehen.</summary>
+    private void RestAfterReaction()
+    {
+        lock (_lock)
+        {
+            if (Phase != OverlayPhase.Reaction) return;
+            Phase = OverlayPhase.Idle;
             SetAnim("idle", loop: true, mirrored: false);
-            _timeoutTimer = Once(Timeout, OnTimeout);
-            ScheduleUse();
+            _phaseTimer = Once(ReactionIdle, BeginWalkOut);
         }
         Changed?.Invoke();
     }

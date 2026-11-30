@@ -87,6 +87,10 @@
                 <!-- Minuten-Buttons aus IncomingRequestStore.LaterChoices, im Code davor eingefügt -->
                 <Button Content="&lt;" ToolTip="Zurück" Style="{StaticResource PixelButton}" Click="OnLaterBackClick" />
             </StackPanel>
+            <StackPanel x:Name="ReminderButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,4,0,0"
+                        Visibility="Collapsed">
+                <Button Content="OK" Style="{StaticResource AcceptButton}" Click="OnOkClick" />
+            </StackPanel>
         </StackPanel>
 
         <!-- Schatten hinter, Partikel vor dem Avatar; alle drei laufen gemeinsam herein. -->
