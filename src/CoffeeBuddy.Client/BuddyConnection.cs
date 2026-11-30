@@ -109,6 +109,9 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         if (_hub.State == HubConnectionState.Connected) await JoinAsync();
     }
 
+    public Task SetPresenceAsync(PresenceState state) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.SetPresence), state);
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         _runLoop = RunAsync(_stop.Token);
