@@ -1,11 +1,23 @@
+using CoffeeBuddy.Server;
+using CoffeeBuddy.Shared;
+
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddOptions<CoffeeBuddyOptions>()
+    .Bind(builder.Configuration.GetSection(CoffeeBuddyOptions.Section))
+    .Validate(o => !string.IsNullOrWhiteSpace(o.TeamKey), "CoffeeBuddy:TeamKey fehlt.")
+    .ValidateOnStart();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PresenceRegistry>();
 builder.Services.AddHealthChecks();
-builder.Services.AddSignalR();
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions));
 
 var app = builder.Build();
 
 app.MapHealthChecks("/health");
+app.UseMiddleware<TeamKeyMiddleware>();
+app.MapHub<BuddyHub>(HubRoutes.Buddy);
 
 app.Run();
 
