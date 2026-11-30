@@ -13,7 +13,8 @@ public sealed class TrayIconService(
     IEnumerable<ITrayMenuContributor> contributors,
     BuddyConnection connection,
     BuddyDirectory directory,
-    CommandLine cli) : IHostedService
+    CommandLine cli,
+    TrayNotifier notifier) : IHostedService
 {
     private TaskbarIcon? _icon;
 
@@ -30,6 +31,7 @@ public sealed class TrayIconService(
     /// <summary>Entfernt das Icon; auf dem UI-Thread aufrufen (App.OnExit).</summary>
     public void Close()
     {
+        notifier.Icon = null;
         _icon?.Dispose();
         _icon = null;
     }
@@ -48,6 +50,7 @@ public sealed class TrayIconService(
         };
         Fill(menu);
         _icon.ForceCreate(enablesEfficiencyMode: false);
+        notifier.Icon = _icon;
     }
 
     private void Fill(ContextMenu menu)

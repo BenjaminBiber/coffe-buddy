@@ -1,0 +1,30 @@
+using CoffeeBuddy.Shared;
+
+namespace CoffeeBuddy.Client;
+
+/// <summary>
+/// Sicht der Features auf die Server-Verbindung (<see cref="BuddyConnection"/>); in Tests durch eine Fälschung ersetzt.
+/// Events kommen auf einem Hintergrund-Thread.
+/// </summary>
+public interface IBuddyConnection
+{
+    Profile Me { get; }
+    ConnectionStatus Status { get; }
+
+    event Action<ConnectionStatus>? StatusChanged;
+    event Action<IReadOnlyList<BuddyInfo>>? BuddiesChanged;
+    event Action<BuddyRequest>? RequestReceived;
+    event Action<Guid>? RequestWithdrawn;
+    event Action<Guid, string, DeliveryState>? RecipientStatus;
+    event Action<Guid, BuddyResponse>? ResponseReceived;
+    event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
+    event Action<Guid, string, string>? Reminder;
+
+    Task<IReadOnlyList<RequestType>> GetRequestTypesAsync();
+    /// <param name="targets">null = alle</param>
+    Task<SendResult> SendRequestAsync(string typeId, string[]? targets);
+    Task WithdrawRequestAsync(Guid requestId);
+    Task RespondAsync(Guid requestId, ResponseKind kind, int? laterMinutes);
+    Task AcceptLaterAsync(Guid requestId, string responderId);
+    Task SetMutedAsync(string buddyId, bool muted);
+}

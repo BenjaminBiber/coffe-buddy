@@ -13,7 +13,7 @@ public enum ConnectionStatus { Disconnected, Connecting, Connected }
 /// (<see cref="ReconnectPolicy"/>) plus Neustart-Schleife, nach jedem (Re)Connect automatisch <c>Join</c>.
 /// Ereignisse des Servers (<see cref="IBuddyClient"/>) werden als C#-Events weitergereicht – Aufruf auf einem Hintergrund-Thread.
 /// </summary>
-public sealed class BuddyConnection : IHostedService, IAsyncDisposable
+public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDisposable
 {
     private readonly HubConnection _hub;
     private readonly Profile _me;
@@ -22,12 +22,22 @@ public sealed class BuddyConnection : IHostedService, IAsyncDisposable
     private Task _runLoop = Task.CompletedTask;
 
     public BuddyConnection(CommandLine cli, AppSettings settings, ILogger<BuddyConnection> logger)
+        : this(cli, settings, logger, configureHttp: null)
+    {
+    }
+
+    /// <param name="configureHttp">Zusätzliche Verbindungsoptionen (Tests: Handler des TestServers).</param>
+    internal BuddyConnection(CommandLine cli, AppSettings settings, ILogger<BuddyConnection> logger,
+        Action<Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions>? configureHttp)
     {
         _logger = logger;
         _me = new Profile(cli.UserId, settings.DisplayName);
         _hub = new HubConnectionBuilder()
-            .WithUrl(settings.ServerUrl.TrimEnd('/') + HubRoutes.Buddy,
-                o => o.Headers[HubRoutes.TeamKeyHeader] = settings.TeamKey)
+            .WithUrl(settings.ServerUrl.TrimEnd('/') + HubRoutes.Buddy, o =>
+            {
+                o.Headers[HubRoutes.TeamKeyHeader] = settings.TeamKey;
+                configureHttp?.Invoke(o);
+            })
             .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
             .WithAutomaticReconnect(new ReconnectPolicy())
             .Build();
@@ -70,6 +80,24 @@ public sealed class BuddyConnection : IHostedService, IAsyncDisposable
     public HubConnection Hub => _hub;
 
     public Task<string> PingAsync() => _hub.InvokeAsync<string>(nameof(IBuddyHub.Ping));
+
+    public Task<IReadOnlyList<RequestType>> GetRequestTypesAsync() =>
+        _hub.InvokeAsync<IReadOnlyList<RequestType>>(nameof(IBuddyHub.GetRequestTypes));
+
+    public Task<SendResult> SendRequestAsync(string typeId, string[]? targets) =>
+        _hub.InvokeAsync<SendResult>(nameof(IBuddyHub.SendRequest), typeId, targets);
+
+    public Task WithdrawRequestAsync(Guid requestId) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.WithdrawRequest), requestId);
+
+    public Task RespondAsync(Guid requestId, ResponseKind kind, int? laterMinutes) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.Respond), requestId, kind, laterMinutes);
+
+    public Task AcceptLaterAsync(Guid requestId, string responderId) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.AcceptLater), requestId, responderId);
+
+    public Task SetMutedAsync(string buddyId, bool muted) =>
+        _hub.InvokeAsync(nameof(IBuddyHub.SetMuted), buddyId, muted);
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -142,5 +170,6 @@ public static class BuddyConnectionServiceCollectionExtensions
 {
     public static IServiceCollection AddBuddyConnection(this IServiceCollection services) => services
         .AddSingleton<BuddyConnection>()
+        .AddSingleton<IBuddyConnection>(sp => sp.GetRequiredService<BuddyConnection>())
         .AddHostedService(sp => sp.GetRequiredService<BuddyConnection>());
 }
