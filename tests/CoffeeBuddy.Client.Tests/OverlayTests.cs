@@ -274,6 +274,8 @@ public sealed class OverlayWiringTests
         var services = new ServiceCollection()
             .AddSingleton<IBuddyConnection>(new FakeBuddyConnection())
             .AddSingleton(TimeProvider.System)
+            .AddSingleton(new AppSettings())
+            .AddSingleton(new CommandLine("alice", Path.GetTempPath(), null, false))
             .AddLogging()
             .AddRequests()
             .AddOverlay();
