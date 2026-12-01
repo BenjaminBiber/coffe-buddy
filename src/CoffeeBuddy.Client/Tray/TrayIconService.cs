@@ -58,13 +58,35 @@ public sealed class TrayIconService(
     private void Fill(ContextMenu menu)
     {
         menu.Items.Clear();
-        foreach (var contributor in contributors.OrderBy(c => c.Order))
+        MenuItem? settingsMenu = null;
+        int? lastSection = null;
+        foreach (var contributor in contributors.Select(c => (c, Order: c.Order)).OrderBy(x => x.Order))
         {
-            var items = contributor.CreateItems().ToList();
+            var items = contributor.c.CreateItems().ToList();
             if (items.Count == 0) continue;
-            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-            foreach (var item in items) menu.Items.Add(item);
+
+            if (TrayMenuOrder.IsSetting(contributor.Order))
+            {
+                if (settingsMenu is null)
+                {
+                    settingsMenu = new MenuItem { Header = "Einstellungen" };
+                    AddSection(menu, settingsMenu, TrayMenuOrder.Section(contributor.Order), ref lastSection);
+                }
+                foreach (var item in items) settingsMenu.Items.Add(item);
+                continue;
+            }
+
+            var section = TrayMenuOrder.Section(contributor.Order);
+            foreach (var item in items) AddSection(menu, item, section, ref lastSection);
         }
+    }
+
+    /// <summary>Hängt an und setzt eine Trennlinie, wenn ein neuer Abschnitt beginnt.</summary>
+    private static void AddSection(ContextMenu menu, FrameworkElement item, int section, ref int? lastSection)
+    {
+        if (lastSection is { } last && last != section) menu.Items.Add(new Separator());
+        lastSection = section;
+        menu.Items.Add(item);
     }
 
     private void UpdateTooltip() =>

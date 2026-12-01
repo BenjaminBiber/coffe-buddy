@@ -6,12 +6,12 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CoffeeBuddy.Client.Updates;
 
 /// <summary>
-/// „Nach Updates suchen“ (prüft sofort und installiert direkt) bzw. „Update bereit – Neustart“,
-/// sobald ein Update im Hintergrund heruntergeladen wurde.
+/// „Nach Updates suchen“ unter „Einstellungen“ (prüft sofort und installiert direkt) bzw. „Update bereit – Neustart“
+/// direkt über „Beenden“, sobald ein Update im Hintergrund heruntergeladen wurde.
 /// </summary>
 public sealed class UpdateMenu(UpdateService updates) : ITrayMenuContributor
 {
-    public int Order => TrayMenuOrder.Exit - 1;
+    public int Order => updates.ReadyVersion is null ? TrayMenuOrder.Updates : TrayMenuOrder.UpdateReady;
 
     public IEnumerable<FrameworkElement> CreateItems()
     {

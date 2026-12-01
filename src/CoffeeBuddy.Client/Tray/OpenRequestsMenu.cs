@@ -4,7 +4,7 @@ using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client.Tray;
 
-/// <summary>„Offene Anfragen“: je Anfrage an mich Annehmen, Ablehnen, Später ▸ 5/10/15 Min.</summary>
+/// <summary>„Offene Anfragen“ (nur wenn es welche gibt): je Anfrage an mich Annehmen, Ablehnen, Später ▸ 5/10/15 Min.</summary>
 public sealed class OpenRequestsMenu(
     IncomingRequestStore incoming,
     RequestTypeCatalog types,
@@ -18,7 +18,7 @@ public sealed class OpenRequestsMenu(
     public IReadOnlyList<MenuNode> CreateNodes()
     {
         var open = incoming.Open;
-        if (open.Count == 0) return [MenuNode.Info("Keine offenen Anfragen")];
+        if (open.Count == 0) return [];
 
         var now = time.GetUtcNow();
         return
