@@ -72,6 +72,26 @@ public sealed class OverlayWindowTests
     }
 
     [Fact]
+    public void Message_Reply_RaisesReplyAndCloses()
+    {
+        RunSta(() =>
+        {
+            var replies = 0;
+            var item = OverlayItem.ForMessage(Request() with { TypeId = "none" }, Emotion.Wave, "Bob: Kaffee?");
+            var window = new OverlayWindow(item, new AvatarRecipe(), "Bob: Kaffee?", TimeProvider.System);
+            window.ReplyRequested += () => replies++;
+            var closed = false;
+            window.Closed += (_, _) => closed = true;
+            window.Show();
+
+            Assert.True(PumpUntil(() => window.Phase == OverlayPhase.Idle, TimeSpan.FromSeconds(8)), $"Phase {window.Phase}");
+            window.Reply();
+            Assert.Equal(1, replies);
+            Assert.True(PumpUntil(() => closed, TimeSpan.FromSeconds(8)), $"Phase {window.Phase}");
+        });
+    }
+
+    [Fact]
     public void Withdraw_DuringIdle_ClosesWithoutResponse()
     {
         RunSta(() =>

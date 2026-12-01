@@ -20,6 +20,12 @@ public sealed class MessageComposeWindow : Window
     private readonly TextBlock _error = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
     private readonly Button _send = new() { Content = "Senden", IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
 
+    private readonly TextBlock _replyTo = new()
+    {
+        FontStyle = FontStyles.Italic, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 300,
+        Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed,
+    };
+
     public MessageComposeWindow(MessageSender sender, IReadOnlyList<BuddyInfo> buddies, IEnumerable<string> preselected, Emotion emotion)
     {
         _sender = sender;
@@ -30,6 +36,7 @@ public sealed class MessageComposeWindow : Window
         Topmost = true;
 
         var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(_replyTo);
 
         panel.Children.Add(new TextBlock { Text = "An:", FontWeight = FontWeights.Bold });
         var people = new WrapPanel { MaxWidth = 300, Margin = new Thickness(0, 4, 0, 10) };
@@ -80,6 +87,14 @@ public sealed class MessageComposeWindow : Window
             if (_recipients.TryGetValue(id, out var box)) box.IsChecked = true;
         _emotions[emotion].IsChecked = true;
         Validate();
+    }
+
+    /// <summary>Zeigt, worauf geantwortet wird („Antwort auf: Bob: Kaffee?“).</summary>
+    public void SetReplyTo(string quote)
+    {
+        Title = "Antworten";
+        _replyTo.Text = $"Antwort auf: {quote}";
+        _replyTo.Visibility = Visibility.Visible;
     }
 
     private IReadOnlyList<string> Selected => _recipients.Where(r => r.Value.IsChecked == true).Select(r => r.Key).ToList();

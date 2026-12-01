@@ -117,6 +117,21 @@ public sealed class MessageTests : IDisposable
         Assert.Empty(Menu().CreateNodes());
     }
 
+    [Theory]
+    [InlineData(Emotion.Wave, Emotion.Wave)]
+    [InlineData(Emotion.Karate, Emotion.Karate)]
+    [InlineData(Emotion.Spin, Emotion.Happy)]
+    public void Reply_KeepsEmotion_ExceptEasterEgg(Emotion received, Emotion expected) =>
+        Assert.Equal(expected, MessageTexts.ReplyEmotion(received));
+
+    [Fact]
+    public void Composer_Recipients_OthersOnline_PlusPreselectedOffline()
+    {
+        var composer = new MessageComposer(_f.Connection, _f.Directory, Sender());
+        Assert.Equal(["bob", "lisa"], composer.Recipients([]).Select(b => b.UserId));
+        Assert.Equal(["bob", "lisa", "otto"], composer.Recipients(["otto"]).Select(b => b.UserId));
+    }
+
     private sealed class RecordingPresenter : IMessagePresenter
     {
         public List<BuddyMessage> Shown { get; } = [];
