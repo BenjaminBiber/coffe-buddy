@@ -299,14 +299,26 @@ public static partial class RigRenderer
         Expression(t, hx, hy, P, blink);
 
         // 5) Haare, Ohr, Kopfbedeckung (rig.js Z. 359–404)
-        if (hair.Ref) Stamp(t, RefHair, OX + hx, OY + hy, minRow: clipY != 0 ? clipY - OY : 0);
+        // Rasterfrisuren: Krone und Kochmütze sitzen schmal oben im Haar, darunter nichts kappen; sonst bekommt die Schnittkante eine Kontur
+        var hairClip = hair.Drape && hat is "crown" or "chef" ? 0 : clipY;
+        if (hair.Grid != null)
+        {
+            Stamp(t, hair.Grid, OX + hx, OY + hy, HairKey, minRow: hairClip != 0 ? hairClip - OY : 0);
+            if (hair.Drape && hairClip != 0 && hairClip - OY < hair.Grid.Length)
+            {
+                var r = hair.Grid[hairClip - OY];
+                for (var c = 0; c < r.Length; c++)
+                    if (r[c] is >= '1' and <= '5' && Inb(OX + c + hx, hairClip + hy)) t[(hairClip + hy) * W + OX + c + hx] = Code(Hair, 4);
+            }
+        }
         else
         {
             var hf = hair.Front;
             if (clipY != 0) { hf = (byte[])hf.Clone(); Array.Clear(hf, 0, clipY * W); }
             Paint(t, Shift(hf, hx, hy), Hair, new PaintOptions { Hair = true, Soft = true });
         }
-        for (var y = 2; y < W; y++)   // Schlagschatten der Haare auf der Stirn
+        if (!hair.Drape)   // Schlagschatten der Haare auf der Stirn; Rasterfrisuren bringen ihn selbst mit
+            for (var y = 2; y < W; y++)
             for (var x = 0; x < W; x++)
             {
                 var p = y * W + x;
@@ -394,6 +406,8 @@ public static partial class RigRenderer
                 if (top == "flannel") for (var p = 0; p < W * W; p++) if (m[p] != 0) Plaid(p);
                 if (costume == "cow") Spots((el[0], el[1], 1.6));
             }
+            // Strähnen über der Schulter, Hand und Gegenstand davor
+            if (hair.Drape) Stamp(t, hair.Grid!, OX + hx, OY + hy, HairKey, minRow: Math.Max(DrapeRow, clipY != 0 ? clipY - OY : 0));
             var it = withItem && item != "none" ? Items.GetValueOrDefault(item) : null;
             if (!(it != null && it.HideHand && P.ItemT == 0 && !P.LowArm)) Stamp(t, RefHand, hxr - 4, hyr - 3);
             if (it != null)
