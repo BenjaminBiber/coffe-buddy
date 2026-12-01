@@ -23,7 +23,7 @@ public sealed class MessageComposer(IBuddyConnection connection, BuddyDirectory 
             open.Activate();
             return;
         }
-        _window = new MessageComposeWindow(sender, Recipients(preselected), preselected, emotion);
+        _window = new MessageComposeWindow(sender, Recipients(preselected), preselected, emotion, connection.SearchGifsAsync);
         if (replyTo != null) _window.SetReplyTo(replyTo);
         _window.Closed += (_, _) => _window = null;
         _window.Show();

@@ -12,6 +12,7 @@ public class BuddyHub(
     RoomStore rooms,
     RoomManager roomManager,
     UnlockStore unlocks,
+    IGifSearch gifs,
     IOptions<CoffeeBuddyOptions> options,
     TimeProvider time,
     ILogger<BuddyHub> logger) : Hub<IBuddyClient>, IBuddyHub
@@ -85,6 +86,15 @@ public class BuddyHub(
 
     public Task<MessageResult> SendMessage(string[] targets, Emotion emotion, string text) =>
         CurrentRoom.Messages.SendMessage(CurrentUserId, targets, emotion, text);
+
+    public Task<MessageResult> SendGifMessage(string[] targets, Emotion emotion, string text, string gifId) =>
+        CurrentRoom.Messages.SendMessage(CurrentUserId, targets, emotion, text, gifId);
+
+    public Task<IReadOnlyList<GifInfo>> SearchGifs(string query)
+    {
+        _ = CurrentUserId; // nur Angemeldete
+        return gifs.Search(query, Context.ConnectionAborted);
+    }
 
     public async Task SaveAvatar(AvatarRecipe recipe)
     {

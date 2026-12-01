@@ -8,6 +8,7 @@ services:
       CoffeeBuddy__CreateRoomKey: ${CB_CREATE_ROOM_KEY:-}
       CoffeeBuddy__OpenLobby: ${CB_OPEN_LOBBY:-true}
       CoffeeBuddy__UnlockSecret: ${CB_UNLOCK_SECRET:-}
+      CoffeeBuddy__GiphyApiKey: ${CB_GIPHY_API_KEY:-}
       ConnectionStrings__Db: Data Source=/data/coffeebuddy.db
     volumes:
       - coffee-data:/data

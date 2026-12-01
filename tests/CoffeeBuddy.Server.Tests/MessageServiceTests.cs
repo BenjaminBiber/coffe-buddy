@@ -114,4 +114,57 @@ public class MessageServiceTests
     {
         await Assert.ThrowsAsync<HubException>(() => _service.SendMessage("alice", ["bob"], (Emotion)42, "hi"));
     }
+
+    [Fact]
+    public async Task Send_WithGif_DeliversGifId()
+    {
+        await _service.SendMessage("alice", ["bob"], Emotion.Happy, "", "xT9IgG50Fb7Mi0prBC");
+        Assert.Equal("xT9IgG50Fb7Mi0prBC", Assert.Single(Received("bob")).GifId);
+    }
+
+    [Fact]
+    public async Task Send_WithoutGif_HasNoGifId()
+    {
+        await _service.SendMessage("alice", ["bob"], Emotion.Happy, "hi");
+        Assert.Null(Assert.Single(Received("bob")).GifId);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("../../evil")]
+    [InlineData("https://example.com/a.gif")]
+    public async Task Send_InvalidGifId_Throws(string gifId)
+    {
+        await Assert.ThrowsAsync<HubException>(() => _service.SendMessage("alice", ["bob"], Emotion.Happy, "", gifId));
+        Assert.Empty(Received("bob"));
+    }
+}
+
+public class GifTests
+{
+    [Fact]
+    public void Urls_PointToGiphyOnly()
+    {
+        Assert.Equal("https://media.giphy.com/media/abc123/200w.gif", Gifs.Url("abc123").ToString());
+        Assert.Equal("https://media.giphy.com/media/abc123/100w.gif", Gifs.PreviewUrl("abc123").ToString());
+        Assert.Throws<ArgumentException>(() => Gifs.Url("a/b"));
+    }
+
+    [Fact]
+    public void Parse_GiphyResponse_KeepsValidIds()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            {"data":[{"id":"abc123","title":"Kaffee GIF"},{"id":"../bad","title":"x"},{"title":"ohne id"},{"id":"Zz9"}]}
+            """);
+        var gifs = GiphyGifSearch.Parse(doc);
+        Assert.Equal([new GifInfo("abc123", "Kaffee GIF"), new GifInfo("Zz9", "")], gifs);
+    }
+
+    [Fact]
+    public async Task Search_WithoutKey_Throws()
+    {
+        var search = new GiphyGifSearch(new HttpClient(), new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+            Microsoft.Extensions.Options.Options.Create(new CoffeeBuddyOptions()), NullLogger<GiphyGifSearch>.Instance);
+        await Assert.ThrowsAsync<HubException>(() => search.Search("kaffee"));
+    }
 }

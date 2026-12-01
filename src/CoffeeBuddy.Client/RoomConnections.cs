@@ -483,17 +483,17 @@ public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDi
         }
     }
 
-    public async Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text)
+    public async Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text, string? gifId = null)
     {
         var plan = Plan(targets);
-        if (plan.Count == 1) return await plan[0].Member.Connection.SendMessageAsync(plan[0].Targets ?? targets, emotion, text);
+        if (plan.Count == 1) return await plan[0].Member.Connection.SendMessageAsync(plan[0].Targets ?? targets, emotion, text, gifId);
 
         var notReached = new List<string>();
         foreach (var (m, part) in plan)
         {
             try
             {
-                var result = await m.Connection.SendMessageAsync(part ?? [], emotion, text);
+                var result = await m.Connection.SendMessageAsync(part ?? [], emotion, text, gifId);
                 notReached.AddRange(result.NotReached);
             }
             catch (Exception ex)
@@ -503,6 +503,21 @@ public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDi
             }
         }
         return new MessageResult(notReached);
+    }
+
+    /// <summary>Sucht im ersten verbundenen Raum, dessen Server GIFs kann.</summary>
+    public async Task<IReadOnlyList<GifInfo>> SearchGifsAsync(string query)
+    {
+        List<BuddyConnection> connections;
+        lock (_lock)
+            connections = _members.Where(m => m.Connection.Status == ConnectionStatus.Connected).Select(m => m.Connection).ToList();
+        Exception? last = null;
+        foreach (var c in connections)
+        {
+            try { return await c.SearchGifsAsync(query); }
+            catch (Exception ex) { last = ex; }
+        }
+        throw last ?? new InvalidOperationException("Nicht verbunden");
     }
 
     /// <summary>

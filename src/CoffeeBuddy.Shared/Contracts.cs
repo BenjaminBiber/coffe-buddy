@@ -78,9 +78,31 @@ public record BuddyMessage(
     AvatarRecipe? FromAvatar,
     Emotion Emotion,
     string Text,
-    DateTimeOffset At)
+    DateTimeOffset At,
+    string? GifId = null)
 {
     public const int MaxTextLength = 140;
+}
+
+/// <summary>GIF aus der Giphy-Suche; Bilder kommen immer direkt von Giphy, verschickt wird nur die Id.</summary>
+public record GifInfo(string Id, string Title);
+
+/// <summary>Giphy-Ids und die festen Bild-Adressen dazu (keine beliebigen URLs, damit Empfänger nur bei Giphy laden).</summary>
+public static class Gifs
+{
+    public const int MaxIdLength = 64;
+    public const int MaxQueryLength = 50;
+
+    public static bool IsValidId(string? id) =>
+        id is { Length: > 0 and <= MaxIdLength } && id.All(char.IsAsciiLetterOrDigit);
+
+    /// <summary>Animiert, 200 px breit: Sprechblase beim Empfänger.</summary>
+    public static Uri Url(string id) => new($"https://media.giphy.com/media/{Checked(id)}/200w.gif");
+
+    /// <summary>Animiert, 100 px breit: Kacheln im Nachrichten-Dialog.</summary>
+    public static Uri PreviewUrl(string id) => new($"https://media.giphy.com/media/{Checked(id)}/100w.gif");
+
+    private static string Checked(string id) => IsValidId(id) ? id : throw new ArgumentException("Ungültige GIF-Id", nameof(id));
 }
 
 /// <summary>Ergebnis einer Nachricht: wer sie nicht bekommen hat (offline, abwesend, beschäftigt). Stumm zählt als erreicht.</summary>
@@ -140,6 +162,10 @@ public interface IBuddyHub
     Task<RedeemResult> RedeemUnlockCode(string code);
     /// <summary>Nachricht an bestimmte Buddies (mindestens einer); Text darf leer sein, höchstens <see cref="BuddyMessage.MaxTextLength"/> Zeichen.</summary>
     Task<MessageResult> SendMessage(string[] targets, Emotion emotion, string text);
+    /// <summary>Wie <see cref="SendMessage"/>, mit GIF (<see cref="GifInfo.Id"/>); eigene Methode, damit ältere Clients und Server nicht brechen.</summary>
+    Task<MessageResult> SendGifMessage(string[] targets, Emotion emotion, string text, string gifId);
+    /// <summary>GIF-Suche über Giphy; leere Suche = gerade beliebte. Fehler, wenn der Server keinen Giphy-Key hat.</summary>
+    Task<IReadOnlyList<GifInfo>> SearchGifs(string query);
 }
 
 public interface IBuddyClient

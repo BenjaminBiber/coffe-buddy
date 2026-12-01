@@ -45,6 +45,11 @@ public partial class OverlayWindow : Window
         Avatar.ItemOverride = ItemOf(item.Request.TypeId, recipe);
         BubbleText.Text = text;
         ItemIcon.Source = ItemIconOf(Avatar.ItemOverride);
+        if (item.GifId is { } gifId && Gifs.IsValidId(gifId))
+        {
+            Height += GifHeight; // Platz für das GIF über der Blase
+            _ = ShowGifAsync(gifId);
+        }
         foreach (var minutes in IncomingRequestStore.LaterChoices)
         {
             var button = new Button { Content = $"{minutes} Min.", Tag = minutes, Style = (Style)FindResource("PixelButton") };
@@ -56,6 +61,14 @@ public partial class OverlayWindow : Window
         DpiChanged += (_, _) => Dispatcher.BeginInvoke(Place);
         ContentRendered += (_, _) => Start();
         Closed += OnClosed;
+    }
+
+    /// <summary>Zusätzliche Fensterhöhe, wenn die Blase ein GIF zeigt (DIP).</summary>
+    private const double GifHeight = 170;
+
+    private async Task ShowGifAsync(string gifId)
+    {
+        if (await Messages.GifLoader.ShowAsync(GifImage, Gifs.Url(gifId))) GifImage.Visibility = Visibility.Visible;
     }
 
     /// <summary>Klick auf eine Antwort (UI-Thread). Bei „Später“ mit Minuten.</summary>

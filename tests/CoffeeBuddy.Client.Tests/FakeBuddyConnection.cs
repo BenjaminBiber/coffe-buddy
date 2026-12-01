@@ -25,12 +25,21 @@ public sealed class FakeBuddyConnection : IBuddyConnection
     /// <summary>Antwort auf die nächste Nachricht; Standard: alle erreicht.</summary>
     public MessageResult? NextMessageResult { get; set; }
 
-    public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text)
+    public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text, string? gifId = null)
     {
-        Record($"SendMessage {string.Join(",", targets)} {emotion} {text}");
+        Record($"SendMessage {string.Join(",", targets)} {emotion} {text}{(gifId is null ? "" : $" gif:{gifId}")}");
         var result = NextMessageResult ?? new MessageResult([]);
         NextMessageResult = null;
         return Task.FromResult(result);
+    }
+
+    /// <summary>Ergebnis der GIF-Suche; null = Server kann keine GIFs.</summary>
+    public IReadOnlyList<GifInfo>? Gifs { get; set; } = [new("abc123", "Kaffee")];
+
+    public Task<IReadOnlyList<GifInfo>> SearchGifsAsync(string query)
+    {
+        Record($"SearchGifs {query}");
+        return Gifs is { } gifs ? Task.FromResult(gifs) : Task.FromException<IReadOnlyList<GifInfo>>(new InvalidOperationException("GIFs sind auf diesem Server nicht eingerichtet"));
     }
 
     public void RaiseMessage(BuddyMessage message) => MessageReceived?.Invoke(message);

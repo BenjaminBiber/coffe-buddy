@@ -26,9 +26,13 @@ public sealed class MessageComposeWindow : Window
         Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed,
     };
 
-    public MessageComposeWindow(MessageSender sender, IReadOnlyList<BuddyInfo> buddies, IEnumerable<string> preselected, Emotion emotion)
+    private readonly GifPicker _gif;
+
+    public MessageComposeWindow(MessageSender sender, IReadOnlyList<BuddyInfo> buddies, IEnumerable<string> preselected, Emotion emotion,
+        Func<string, Task<IReadOnlyList<GifInfo>>> searchGifs)
     {
         _sender = sender;
+        _gif = new GifPicker(searchGifs);
         Title = "Nachricht schicken";
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
@@ -65,6 +69,7 @@ public sealed class MessageComposeWindow : Window
         _text.TextChanged += (_, _) => UpdateCounter();
         panel.Children.Add(_text);
         panel.Children.Add(_counter);
+        panel.Children.Add(_gif);
         panel.Children.Add(_error);
 
         var cancel = new Button { Content = "Abbrechen", IsCancel = true, MinWidth = 80 };
@@ -112,7 +117,7 @@ public sealed class MessageComposeWindow : Window
         _error.Text = "";
         try
         {
-            await _sender.SendAsync(Selected, SelectedEmotion, _text.Text);
+            await _sender.SendAsync(Selected, SelectedEmotion, _text.Text, _gif.SelectedId);
             Close();
         }
         catch (Exception ex)

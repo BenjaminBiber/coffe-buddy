@@ -28,8 +28,11 @@ public sealed record OverlayItem(BuddyRequest Request, bool IsLocal = false, Res
     /// <summary>Nachrichtenmodus: welche Emotion der Avatar spielt.</summary>
     public Emotion? Emotion { get; init; }
 
-    public static OverlayItem ForMessage(BuddyRequest request, Emotion emotion, string text) =>
-        new(request) { Mode = OverlayMode.Message, Emotion = emotion, Text = text, Key = Guid.NewGuid() };
+    /// <summary>Nachrichtenmodus: GIF in der Sprechblase (Giphy-Id), null = keins.</summary>
+    public string? GifId { get; init; }
+
+    public static OverlayItem ForMessage(BuddyRequest request, Emotion emotion, string text, string? gifId = null) =>
+        new(request) { Mode = OverlayMode.Message, Emotion = emotion, Text = text, GifId = gifId, Key = Guid.NewGuid() };
 
     public static OverlayItem ForReminder(BuddyRequest request, string text) =>
         new(request) { Mode = OverlayMode.Reminder, Text = text, Key = Guid.NewGuid() };

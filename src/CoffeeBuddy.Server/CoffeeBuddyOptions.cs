@@ -47,4 +47,10 @@ public class CoffeeBuddyOptions
     /// Wer es ändert, macht alle noch nicht eingelösten Codes ungültig.
     /// </summary>
     public string UnlockSecret { get; set; } = "";
+
+    /// <summary>
+    /// API-Key von developers.giphy.com für die GIF-Suche im Nachrichten-Dialog. Bleibt auf dem Server, die Clients
+    /// suchen über den Hub. Leer = GIFs sind aus.
+    /// </summary>
+    public string GiphyApiKey { get; set; } = "";
 }

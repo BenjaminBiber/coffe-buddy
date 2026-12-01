@@ -66,3 +66,11 @@ Die SQLite-Datei liegt im Volume `coffee-data` unter `/data/coffeebuddy.db`. Ent
 docker run --rm -v coffee-buddy_coffee-data:/data -v /opt/coffee-buddy/backup:/backup \
   alpine sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /data/coffeebuddy.db \".backup /backup/coffeebuddy-$(date +%F).db\""
 ```
+
+## GIFs in Nachrichten
+
+Im Nachrichten-Dialog lassen sich GIFs von Giphy suchen und mitschicken. Dafür auf developers.giphy.com eine App
+vom Typ **API** (nicht SDK) anlegen und deren Key als `CB_GIPHY_API_KEY` setzen. Der Key bleibt auf dem Server;
+die Clients suchen über den Server, der Ergebnisse 15 Minuten zwischenspeichert (Beta-Keys erlauben nur
+begrenzt viele Abrufe pro Stunde). Verschickt wird nur die Giphy-Id, die Empfänger laden das Bild direkt von
+`media.giphy.com`. Ohne Key bleibt die GIF-Suche leer und zeigt einen Hinweis.
