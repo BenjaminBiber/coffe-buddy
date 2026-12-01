@@ -28,6 +28,11 @@ internal static class RigColors
         ("cone1", "#e8b468"), ("cone2", "#c88a40"), ("scoop1", "#f6a6b8"), ("scoop2", "#8a5236"), ("scoopO", "#5a2e2a"),
         ("cheese", "#f8d054"), ("cheeseHi", "#fdeaa0"), ("sauce", "#d8502e"), ("crust", "#d9984a"),
         ("cocktail1", "#ffa24a"), ("cocktail2", "#f0603e"), ("lime", "#9ad04a"),
+        ("wine1", "#9c2042"), ("wine2", "#6a1430"), ("wineHi", "#d8607a"), ("champ1", "#f8e08a"), ("champ2", "#e8c050"),
+        ("shake1", "#f8c8d8"), ("shake2", "#e898b4"), ("boba", "#3a2420"), ("mtea1", "#e8c8a0"), ("mtea2", "#c8a070"), ("oj1", "#ffb030"), ("oj2", "#f08a1c"),
+        ("syr1", "#e8f4fa"), ("syrL", "#7ad0e8"), ("syrO", "#4a5a68"), ("needle", "#c8d0d8"), ("screen", "#6ac0f0"), ("screenHi", "#c8ecff"),
+        ("crois1", "#f0b860"), ("crois2", "#c87c34"), ("ban1", "#fbe36a"), ("ban2", "#e0b838"), ("banO", "#7a5a1c"),
+        ("lip", "#c8283c"), ("avi1", "#6a5040"), ("avi2", "#4a3428"), ("ski1", "#ffb040"), ("ski2", "#e86a2a"),
     ];
 
     private static readonly Dictionary<string, int> FxIndex =

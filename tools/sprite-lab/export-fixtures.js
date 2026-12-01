@@ -92,6 +92,38 @@ const newMoving = {
 for (const [name, r] of Object.entries(newMoving)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`newmoving-${name}`, r, a, i);
 for (const a of ["backflip", "dance", "use"]) for (let i = 0; i < R.ANIMS[a].n; i++) { add(`newanim-capeskates`, newMoving.capeskates, a, i); add(`newanim-dino`, newMoving.dino, a, i); }
 
+// Dritte Runde: neue Frisuren × Kopfbedeckungen, Gesichter übereinander, Kleidung/Schuhe/Gegenstände in Bewegung
+const hats3 = ["bucket", "pirate", "flowers", "antlers", "propeller"], hair3 = ["bowl", "undercut", "curtains", "dreads", "topknot"];
+for (const hair of [...hair3, "messy", "long", "pigtails", "afro", "none"]) for (const hat of hats3) add(`hat3-${hair}-${hat}`, v({ hair, hat }, { accent: "#4c9a5c" }), "idle", 0);
+// Haarreif, Blumenkranz und Heiligenschein folgen der Haarkontur jeder Frisur
+for (const hair of Object.keys(R.HAIRSTYLES)) for (const hat of ["flowers", "antlers", "halo"]) add(`contour-${hair}-${hat}`, v({ hair, hat, item: "none" }, { accent: "#c8504a" }), "idle", 0);
+// Brillenbügel verschwinden unter der Kopfhörer-Muschel
+for (const glasses of Object.keys(R.GLASSES).filter(k => k !== "none")) add(`phones-${glasses}`, v({ glasses, hat: "headphones", extra: "earring", item: "none" }), "idle", 0);
+for (const hair of hair3) for (const hat of ["beanie", "cap", "crown", "party", "bow", "headphones", "catears", "halo", "viking", "santa"]) add(`hair3-${hair}-${hat}`, v({ hair, hat }, { accent: "#c8504a" }), "idle", 0);
+const face3 = [
+  v({ beard: "viking", neck: "camera", hair: "dreads" }, { hair: "#b9482e", accent: "#3c74a4" }), v({ beard: "viking", neck: "scarf", top: "xmas", hat: "antlers" }, { accent: "#c8504a" }),
+  v({ beard: "vandyke", glasses: "aviator", hat: "pirate", extra: "teardrop" }, { accent: "#3c3844" }), v({ beard: "pencil", glasses: "cateye", extra: "lipstick", hair: "curtains" }, { accent: "#e07a9a" }),
+  v({ beard: "soulpatch", glasses: "pixel", hair: "undercut", extra: "sweat" }), v({ glasses: "ski", hat: "beanie", extra: "eyebags", neck: "whistle" }, { accent: "#3aa39a" }),
+  v({ extra: "whiskers", hat: "catears", hair: "bowl", neck: "bell" }, { accent: "#2e2a33" }), v({ extra: "lashes", hair: "topknot", glasses: "cateye", neck: "pearls" }, { accent: "#8662b8" }),
+  v({ extra: "lipstick", beard: "full", hat: "flowers" }), v({ glasses: "aviator", hat: "propeller", hair: "short", extra: "whiskers" }, { accent: "#e8823c" }),
+];
+face3.forEach((r, n) => { add(`face3-${String(n).padStart(2, "0")}`, r, "idle", 0); add(`face3-${String(n).padStart(2, "0")}`, r, "happy", 3); add(`face3-${String(n).padStart(2, "0")}`, r, "use", 3); });
+const moving3 = {
+  tanktop: v({ top: "tanktop", pants: "jogger", legs: "sneakers", item: "milkshake" }, { top: "#ece6dc", accent: "#c8504a" }),
+  tuxedo: v({ top: "tuxedo", item: "champagne", hair: "curtains" }, { top: "#2e2c36", accent: "#c8504a" }),
+  superhero: v({ top: "superhero", neck: "cape", pants: "pajama", legs: "slippers", item: "syringe" }, { accent: "#e2a83a" }),
+  xmas: v({ top: "xmas", pants: "camo", legs: "rainboots", hat: "antlers", item: "wine" }, { top: "#c8504a", accent: "#ece6dc" }),
+  bathrobe: v({ top: "bathrobe", legs: "slippers", item: "bubbletea", hair: "topknot" }, { top: "#ece6dc", accent: "#3c74a4" }),
+  kilt: v({ pants: "kilt", legs: "kneesocks", top: "shirt", beard: "viking", item: "book" }, { pants: "#3e5a8c", accent: "#c8504a", top: "#ece6dc" }),
+  sandals: v({ pants: "shorts", legs: "sandals", top: "hawaii", item: "juice", hat: "bucket" }, { accent: "#e8823c" }),
+  flipflops: v({ pants: "dolphin", legs: "flipflops", top: "tanktop", item: "croissant", glasses: "pixel" }, { shoes: "#e07a9a" }),
+  pajama: v({ pants: "pajama", top: "tshirt", legs: "slippers", item: "phone", hair: "bowl" }, { accent: "#8662b8" }),
+  camo: v({ pants: "camo", top: "jersey", legs: "sneakers", item: "banana" }, { pants: "#6a8a56", accent: "#ece6dc" }),
+  catflip: v({ top: "panther", legs: "sneakers", item: "wine" }),
+};
+for (const [name, r] of Object.entries(moving3)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`moving3-${name}`, r, a, i);
+for (const a of ["backflip", "dance", "karate"]) for (let i = 0; i < R.ANIMS[a].n; i++) { add(`anim3-superhero`, moving3.superhero, a, i); add(`anim3-kilt`, moving3.kilt, a, i); }
+
 // Blinzeln und ohne Sticker-Rand
 add("blink", v({}), "idle", 0, { blink: true });
 add("blink-walk", v({}), "walk", 3, { blink: true });

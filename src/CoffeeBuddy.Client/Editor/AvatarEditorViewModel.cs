@@ -21,7 +21,10 @@ public sealed class AvatarEditorViewModel : Observable
         ["coffee"] = "will Kaffee!", ["water"] = "will Wasser!", ["cigarette"] = "will eine rauchen!",
         ["lunch"] = "will Mittagessen!", ["beer"] = "will Bier!", ["monster"] = "will Monster Ultra White!",
         ["cola"] = "will Cola!", ["mate"] = "will Mate!", ["tea"] = "will Tee!", ["cocktail"] = "will einen Cocktail!",
-        ["donut"] = "will Donuts!", ["icecream"] = "will ein Eis!", ["pizza"] = "will Pizza!", ["none"] = "sagt Hallo!",
+        ["wine"] = "will Wein!", ["champagne"] = "will Sekt!", ["milkshake"] = "will einen Milchshake!", ["bubbletea"] = "will Bubble Tea!",
+        ["juice"] = "will O-Saft!", ["donut"] = "will Donuts!", ["icecream"] = "will ein Eis!", ["pizza"] = "will Pizza!",
+        ["croissant"] = "will ein Croissant!", ["banana"] = "will eine Banane!", ["syringe"] = "will eine Spritze!",
+        ["phone"] = "will telefonieren!", ["book"] = "will lesen!", ["none"] = "sagt Hallo!",
     };
 
     private static readonly Dictionary<string, IReadOnlyList<string>> SwatchesByMaterial = new()
@@ -47,11 +50,13 @@ public sealed class AvatarEditorViewModel : Observable
             Section("Extras im Gesicht", "extra", AvatarCatalog.Extras, TileCrop.Head),
             Section("Oberteil", "top", AvatarCatalog.Tops, TileCrop.Body, ("top", "Farbe"), ("accent", "Akzentfarbe")),
             Section("Hose & Schuhe", "pants", AvatarCatalog.PantsStyles, TileCrop.Legs, ("pants", "Hose"), ("shoes", "Schuhe")),
-            Section("Strümpfe & Stiefel", "legs", AvatarCatalog.Legwear, TileCrop.Legs, ("accent", "Strümpfe"), ("shoes", "Stiefel")),
+            Section("Strümpfe & Schuhe", "legs", AvatarCatalog.Legwear, TileCrop.Legs, ("accent", "Strümpfe"), ("shoes", "Schuhe")),
+            // Lieblingsgetränk: kommt statt Wasser, wenn man ein Getränk schickt; zur Vorschau gleich in der Hand
+            Section("Getränke", "drink", AvatarCatalog.Drinks, TileCrop.Body),
         ];
         Animations = RigCatalog.Anims.Select(a => new EditorChoice(a.Id, a.Label)).ToArray();
-        Items = AvatarCatalog.Items.Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
-        Drinks = AvatarCatalog.Drinks.Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
+        // Getränke haben ihre eigene Kategorie
+        Items = AvatarCatalog.Items.Where(i => !AvatarCatalog.Drinks.Contains(i)).Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
         Backgrounds = [new("desktop", "Desktop"), new("light", "Hell"), new("dark", "Dunkel")];
 
         SelectTileCommand = new RelayCommand(p =>
@@ -63,8 +68,6 @@ public sealed class AvatarEditorViewModel : Observable
         SelectSwatchCommand = new RelayCommand(p => { if (p is ColorSwatch s) SetColor(s.Material, s.Hex); });
         SelectAnimationCommand = new RelayCommand(p => { if (p is EditorChoice c) Animation = c.Id; });
         SelectItemCommand = new RelayCommand(p => { if (p is EditorChoice c) Recipe = Recipe with { Item = c.Id }; });
-        // Lieblingsgetränk gleich in die Hand, damit man es in der Vorschau sieht
-        SelectDrinkCommand = new RelayCommand(p => { if (p is EditorChoice c) Recipe = Recipe with { Drink = c.Id, Item = c.Id }; });
         SelectBackgroundCommand = new RelayCommand(p => { if (p is EditorChoice c) Background = c.Id; });
         RandomizeCommand = new RelayCommand(_ => Randomize());
         ResetCommand = new RelayCommand(_ => Reset());
@@ -76,9 +79,8 @@ public sealed class AvatarEditorViewModel : Observable
 
     public IReadOnlyList<EditorSection> Sections { get; }
     public IReadOnlyList<EditorChoice> Animations { get; }
+    /// <summary>Gegenstände in der Hand ohne Getränke; die wählt man als Kategorie „Getränke“ (<see cref="AvatarRecipe.Drink"/>).</summary>
     public IReadOnlyList<EditorChoice> Items { get; }
-    /// <summary>Lieblingsgetränk (<see cref="AvatarRecipe.Drink"/>): kommt statt Wasser.</summary>
-    public IReadOnlyList<EditorChoice> Drinks { get; }
     public IReadOnlyList<EditorChoice> Backgrounds { get; }
 
     /// <summary>Begrüßung beim ersten Start; sonst null.</summary>
@@ -88,7 +90,6 @@ public sealed class AvatarEditorViewModel : Observable
     public ICommand SelectSwatchCommand { get; }
     public ICommand SelectAnimationCommand { get; }
     public ICommand SelectItemCommand { get; }
-    public ICommand SelectDrinkCommand { get; }
     public ICommand SelectBackgroundCommand { get; }
     public ICommand RandomizeCommand { get; }
     public ICommand ResetCommand { get; }
@@ -193,7 +194,8 @@ public sealed class AvatarEditorViewModel : Observable
         var top = Pick(Ids(AvatarCatalog.Tops).Where(id => !AvatarShop.IsLocked("top", id, _unlocked)).ToArray());
         var pr = _random.NextDouble();
         var pants = pr < .1 ? "shorts" : pr < .2 ? "skirt" : pr < .25 ? "dolphin" : pr < .3 ? "baggy" : pr < .33 ? "lederhose"
-            : pr < .37 ? "ripped" : pr < .41 ? "cargo" : pr < .44 ? "flares" : pr < .47 ? "tutu" : "long";
+            : pr < .37 ? "ripped" : pr < .41 ? "cargo" : pr < .44 ? "flares" : pr < .47 ? "tutu"
+            : pr < .5 ? "camo" : pr < .53 ? "jogger" : pr < .56 ? "pajama" : pr < .59 ? "kilt" : "long";
         var legs = Some(AvatarCatalog.Legwear, .15);
         var s = AvatarCatalog.Swatches.Hair;
         Recipe = Recipe with
@@ -257,7 +259,6 @@ public sealed class AvatarEditorViewModel : Observable
             foreach (var row in section.ColorRows) row.Update(GetColor(r.Colors, row.Material));
         }
         foreach (var item in Items) item.IsSelected = item.Id == r.Item;
-        foreach (var drink in Drinks) drink.IsSelected = drink.Id == r.Drink;
         Bubble = $"{(string.IsNullOrWhiteSpace(r.Name) ? "Buddy" : r.Name)} {ItemVerbs.GetValueOrDefault(r.Item, "sagt Hallo!")}";
     }
 
@@ -272,7 +273,7 @@ public sealed class AvatarEditorViewModel : Observable
     private static string Get(AvatarRecipe r, string key) => key switch
     {
         "hair" => r.Hair, "beard" => r.Beard, "glasses" => r.Glasses, "hat" => r.Hat, "neck" => r.Neck,
-        "extra" => r.Extra, "top" => r.Top, "pants" => r.Pants, "legs" => r.Legs, "item" => r.Item,
+        "extra" => r.Extra, "top" => r.Top, "pants" => r.Pants, "legs" => r.Legs, "item" => r.Item, "drink" => r.Drink,
         _ => throw new ArgumentException($"Unbekanntes Feld: {key}", nameof(key)),
     };
 
@@ -281,6 +282,8 @@ public sealed class AvatarEditorViewModel : Observable
         "hair" => r with { Hair = id }, "beard" => r with { Beard = id }, "glasses" => r with { Glasses = id },
         "hat" => r with { Hat = id }, "neck" => r with { Neck = id }, "extra" => r with { Extra = id },
         "top" => r with { Top = id }, "pants" => r with { Pants = id }, "legs" => r with { Legs = id }, "item" => r with { Item = id },
+        // Lieblingsgetränk gleich in die Hand, damit man es in der Vorschau sieht
+        "drink" => r with { Drink = id, Item = id },
         _ => throw new ArgumentException($"Unbekanntes Feld: {key}", nameof(key)),
     };
 

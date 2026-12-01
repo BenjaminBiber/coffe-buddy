@@ -347,6 +347,30 @@ internal static class RigParts
             case "mullet":   // vorne kurz, hinten lang bis auf die Schultern
                 Cap(f, 2, _ => 24, _ => 34); Capsule(f, 52, 26, 55, 40, 4); Capsule(f, 55, 38, 58, 44, 2.4); Capsule(f, 51, 36, 52, 44, 2.2);
                 break;
+            case "bowl":   // Topfschnitt: gerader Pony bis zu den Brauen
+                Cap(f, 2.5, _ => 26, _ => 37);
+                for (var x = 28; x <= 45; x += 3) Set(f, x, 25, 2);
+                break;
+            case "undercut":   // oben lang und zur Seite gekämmt, Seiten raspelkurz (dunkler)
+                Cap(f, 1, _ => 26, _ => 31);
+                for (var y = 22; y < 40; y++) for (var x = 18; x < 66; x++) if (f[y * W + x] != 0) f[y * W + x] = 2;
+                Cap(f, 2.4, _ => 21, _ => 21); Capsule(f, 30, 19, 47, 14.5, 3.4); Disc(f, 29.5, 21.5, 2.4);
+                break;
+            case "curtains":   // Mittelscheitel, Strähnen fallen zu beiden Seiten in die Stirn
+                Cap(f, 2, x => Round(19 + Math.Abs(x - 37) * 0.6), _ => 35);
+                for (var y = 15; y <= 19; y++) Set(f, 37, y, 2);
+                break;
+            case "dreads":   // Dreadlocks: dicke Strähnen hängen bis auf die Schultern
+                Cap(f, 2, _ => 24, _ => 34);
+                foreach (var (x0, y0, x1, y1) in new (double, double, double, double)[] { (30, 22, 29, 33), (33, 21, 32.5, 26), (49, 30, 50, 44), (52.5, 27, 54, 45), (56, 25, 58.5, 42) })
+                {
+                    Capsule(f, x0, y0, x1, y1, 1.7);
+                    for (var k = 2; k < 12; k += 3) Set(f, x0 + (x1 - x0) * k / 12, y0 + (y1 - y0) * k / 12, 2);   // Wülste
+                }
+                break;
+            case "topknot":   // Samurai-Knoten auf dem Hinterkopf
+                Cap(f, 1, _ => 23, _ => 33); Disc(f, 48, 12.5, 3.6); Capsule(f, 47, 15, 46, 18, 2); Set(f, 47, 16, 3); Set(f, 48, 11, 3);
+                break;
             case "sides":
                 for (var y = 26; y <= 36; y++)
                     for (var x = 46; x < 58; x++)
@@ -362,6 +386,7 @@ internal static class RigParts
         ["none"] = 0, ["beanie"] = 25, ["pompom"] = 25, ["cap"] = 25, ["tophat"] = 22, ["cowboy"] = 22, ["crown"] = 22, ["chef"] = 22,
         ["santa"] = 25, ["party"] = 0, ["headband"] = 0, ["bow"] = 0, ["headphones"] = 0, ["catears"] = 0,
         ["wizard"] = 22, ["viking"] = 23, ["beret"] = 0, ["halo"] = 0,
+        ["bucket"] = 25, ["pirate"] = 22, ["flowers"] = 0, ["antlers"] = 0, ["propeller"] = 24,
     };
 
     // Farbschlüssel für Kopfhörer-Muschel und Halszubehör (PHONE_KEY, NECK_KEY in rig.js)
@@ -383,6 +408,23 @@ internal static class RigParts
     public static readonly IReadOnlyDictionary<char, int> SkateKey = new Dictionary<char, int> { ['o'] = Fx("frame"), ['A'] = Code(Acc, 1), ['S'] = Code(Acc, 3) };
 
     public static readonly IReadOnlyDictionary<char, int> HeartKey = new Dictionary<char, int> { ['o'] = Fx("heartO"), ['a'] = Fx("heart1"), ['b'] = Fx("heart2") };
+
+    public static readonly IReadOnlyDictionary<char, int> SkullKey = new Dictionary<char, int> { ['w'] = Fx("white"), ['e'] = Fx("eye") };
+    public static readonly IReadOnlyDictionary<char, int> AntlerKey = new Dictionary<char, int> { ['o'] = Fx("brO"), ['a'] = Fx("br2"), ['b'] = Fx("br1") };
+    public static readonly IReadOnlyDictionary<char, int> PropKey = new Dictionary<char, int> { ['r'] = Fx("gemB"), ['b'] = Fx("gold"), ['o'] = Fx("frame") };
+    public static readonly IReadOnlyDictionary<char, int> AviatorKey = new Dictionary<char, int> { ['o'] = Fx("gold"), ['w'] = Fx("white"), ['a'] = Fx("avi1"), ['b'] = Fx("avi2") };
+    public static readonly IReadOnlyDictionary<char, int> CateyeKey = new Dictionary<char, int> { ['o'] = Code(Acc, 3), ['p'] = Code(Acc, 1) };
+    public static readonly IReadOnlyDictionary<char, int> PixelKey = new Dictionary<char, int> { ['o'] = Fx("eye"), ['w'] = Fx("white") };
+    public static readonly IReadOnlyDictionary<char, int> SweatKey = new Dictionary<char, int> { ['o'] = Fx("glO"), ['a'] = Fx("gl1"), ['b'] = Fx("gl2") };
+    public static readonly IReadOnlyDictionary<char, int> WhistleKey = new Dictionary<char, int> { ['o'] = Fx("canO"), ['a'] = Fx("can1"), ['b'] = Fx("canS") };
+    public static readonly IReadOnlyDictionary<char, int> CameraKey = new Dictionary<char, int>
+    {
+        ['o'] = Fx("frame"), ['a'] = Fx("canS"), ['s'] = Fx("can1"), ['g'] = Fx("glO"), ['h'] = Fx("gl2"),
+    };
+    public static readonly IReadOnlyDictionary<char, int> HeroKey = new Dictionary<char, int> { ['o'] = Code(Acc, 4), ['a'] = Code(Acc, 1), ['w'] = Fx("white") };
+    public static readonly IReadOnlyDictionary<char, int> TuxKey = new Dictionary<char, int> { ['o'] = Fx("frame"), ['A'] = Code(Acc, 1) };
+    public static readonly IReadOnlyDictionary<char, int> SporranKey = new Dictionary<char, int> { ['o'] = Fx("brO"), ['a'] = Fx("br1"), ['b'] = Fx("br2") };
+    public static readonly IReadOnlyDictionary<char, int> BunnyKey = new Dictionary<char, int> { ['o'] = Fx("mug3"), ['a'] = Fx("ham") };
 
     public static readonly IReadOnlyDictionary<char, int> MedalKey = new Dictionary<char, int>
     {
@@ -435,6 +477,21 @@ internal static class RigParts
         ["cocktail"] = new("cocktail", [-4, -10], [-3, -7],
             ["..rrr..", ".rrrrr.", "...k.l.", "ooooolo", "owyyyyo", ".oyzyo.", "..ozo..", "...o...", "...o...", ".ooooo."],
             Key(('r', "red"), ('k', "brO"), ('l', "lime"), ('o', "glO"), ('y', "cocktail1"), ('z', "cocktail2"), ('w', "gl1"))),
+        ["wine"] = new("wine", [-4, -10], [-3, -7],
+            ["ooooooo", "owggggo", "ogggggo", "ohrrrdo", ".ohrdo.", "..ooo..", "...o...", "...o...", "...o...", ".ooooo."],
+            Key(('o', "glO"), ('w', "white"), ('g', "gl1"), ('h', "wineHi"), ('r', "wine1"), ('d', "wine2"))),
+        ["champagne"] = new("champagne", [-3, -11], [-2, -8],
+            ["ooooo", "offfo", "ocwdo", "occdo", "owcdo", "occdo", ".odo.", "..o..", "..o..", "..o..", ".ooo."],
+            Key(('o', "glO"), ('f', "foam"), ('c', "champ1"), ('d', "champ2"), ('w', "white"))),
+        ["milkshake"] = new("milkshake", [-4, -11], [-3, -8],
+            ["....rr.", "...r...", "..sswc.", ".swwwwc", "ooooooo", "opppppo", "opsppbo", "oppppbo", "opppbbo", ".opbbo.", "..ooo.."],
+            Key(('o', "glO"), ('w', "cord"), ('c', "mug2"), ('p', "shake1"), ('b', "shake2"), ('r', "red"), ('s', "white"))),
+        ["bubbletea"] = new("bubbletea", [-4, -11], [-3, -8],
+            ["....s..", "....s..", "..oosoo", ".owwsww", "ooooooo", "ommmmno", "ommmmno", "ommmmno", "obmbmbo", ".obbbo.", "..ooo.."],
+            Key(('o', "glO"), ('w', "gl1"), ('s', "shake2"), ('m', "mtea1"), ('n', "mtea2"), ('b', "boba"))),
+        ["juice"] = new("juice", [-4, -9], [-3, -6],
+            [".....oo.", "....oabo", "oooooabo", "owjjjoo.", "ojjjjko.", "ojjjjko.", "ojjjjko.", "ojjjkko.", ".ooooo.."],
+            Key(('o', "glO"), ('w', "white"), ('j', "oj1"), ('k', "oj2"), ('a', "beerHi"), ('b', "oj2"))),
         // Essen: wird beim Benutzen wie das Mittagessen gegessen
         ["donut"] = new("donut", [-6, -7], [-5, -5],
             ["..ooooo..", ".oihiyio.", "oiriooibo", "oiio..oio", "odiiooido", ".odddddo.", "..ooooo.."],
@@ -445,5 +502,21 @@ internal static class RigParts
         ["pizza"] = new("pizza", [-6, -7], [-5, -5],
             ["oooooooo", "orrrrrro", "ochcppco", ".occcpo.", ".opcco..", "..oco...", "..oo...."],
             Key(('o', "brO"), ('r', "crust"), ('c', "cheese"), ('h', "cheeseHi"), ('p', "sauce")), Food: true),
+        ["croissant"] = new("croissant", [-6, -6], [-5, -5],
+            ["...ooo...", ".ooahboo.", "oaabahbao", "obao.obao", ".oo...oo."],
+            Key(('o', "brO"), ('a', "crois1"), ('b', "crois2"), ('h', "br1")), Food: true),
+        ["banana"] = new("banana", [-5, -9], [-4, -6],
+            [".......t", "......oo", ".....oao", ".....oab", "....oaab", "o..oaabo", "ooaaabo.", ".obbbo..", "..ooo..."],
+            Key(('o', "banO"), ('a', "ban1"), ('b', "ban2"), ('t', "brO")), Food: true),
+        // Sonstiges: die Spritze piekst beim Benutzen in die Wange
+        ["syringe"] = new("syringe", [-10, -2], [-8, -1],
+            ["...oooooooo.o.", "nnnolllllaaoso", "...olllllaaoso", "...oooooooo.o."],
+            Key(('o', "syrO"), ('n', "needle"), ('l', "syrL"), ('a', "syr1"), ('s', "canS"))),
+        ["phone"] = new("phone", [-4, -9], [-3, -7],
+            ["ooooo", "ohsso", "oshso", "ossso", "ossso", "ossso", "ooboo", ".ooo."],
+            Key(('o', "frame"), ('s', "screen"), ('h', "screenHi"), ('b', "canS"))),
+        ["book"] = new("book", [-6, -8], [-7, -8],
+            ["ooooooo.", "odrrrrro", "odrgggro", "odrrrrro", "odrrrrro", "odrrrrro", "oopppppo", ".ooooooo"],
+            Key(('o', "frame"), ('d', "wine2"), ('r', "red"), ('g', "gold"), ('p', "cord"))),
     };
 }
