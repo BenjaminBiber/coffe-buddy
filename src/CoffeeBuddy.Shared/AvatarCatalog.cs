@@ -10,7 +10,7 @@ public static class AvatarCatalog
     public static IReadOnlyList<AvatarOption> Hairstyles { get; } = L(
         ("messy", "Wuschelig"), ("short", "Kurz"), ("sidepart", "Seitenscheitel"), ("quiff", "Tolle"),
         ("buzz", "Raspelkurz"), ("curly", "Locken"), ("afro", "Afro"), ("bob", "Bob"), ("long", "Lang"),
-        ("ponytail", "Zopf"), ("bun", "Dutt"), ("sides", "Halbglatze"), ("none", "Glatze"));
+        ("wavy", "Wellen"), ("braid", "Flechtzopf"), ("pigtails", "Zöpfe"), ("ponytail", "Zopf"), ("bun", "Dutt"), ("sides", "Halbglatze"), ("none", "Glatze"));
 
     public static IReadOnlyList<AvatarOption> Beards { get; } = L(
         ("none", "Kein Bart"), ("stubble", "Stoppeln"), ("mustache", "Schnurrbart"), ("goatee", "Kinnbart"), ("full", "Vollbart"));

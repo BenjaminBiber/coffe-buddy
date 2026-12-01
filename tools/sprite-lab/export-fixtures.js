@@ -44,6 +44,9 @@ const acc = [...Object.keys(R.HATS).filter(k => k !== "none").map(k => v({ hat: 
   ...["monocle", "patch"].map(k => v({ glasses: k, hair: "short" })), ...Object.keys(R.NECK).filter(k => k !== "none").map(k => v({ neck: k, item: "none" }, { accent: "#c8504a" })),
   ...Object.keys(R.EXTRAS).filter(k => k !== "none").map(k => v({ extra: k, hair: "short" }))];
 acc.forEach((r, n) => add(`acc${String(n).padStart(2, "0")}`, r, "idle", 0));
+// Rasterfrisuren mit jeder Kopfbedeckung (Kappen, Schnittkante, Krone/Kochmütze im Haar, Haargummi in Akzentfarbe)
+for (const hair of ["long", "wavy", "braid", "pigtails"]) for (const hat of Object.keys(R.HATS).filter(k => k !== "none"))
+  add(`hathair-${hair}-${hat}`, v({ hair, hat }, { accent: "#c8504a" }), "idle", 0);
 const tophat = v({ hat: "tophat", glasses: "monocle", neck: "bowtie" }, { accent: "#3c3844" });
 for (let i = 0; i < R.ANIMS.happy.n; i++) add("tophat", tophat, "happy", i);
 // bewegte Varianten: Kleidung/Haare, die mit Armen, Beinen und Wippen mitlaufen
