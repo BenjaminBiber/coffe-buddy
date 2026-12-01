@@ -4,91 +4,115 @@ using Microsoft.Extensions.Options;
 
 namespace CoffeeBuddy.Server;
 
+/// <summary>
+/// Hub für alle Räume. Der Raum ergibt sich beim Verbinden aus dem Raum-Code (<see cref="RoomCodeMiddleware"/>);
+/// alles danach – Buddies, Anfragen, Nachrichten – bleibt innerhalb dieses Raums.
+/// </summary>
 public class BuddyHub(
-    PresenceRegistry registry,
-    ProfileStore profiles,
-    RequestService requests,
-    MessageService messages,
+    RoomStore rooms,
+    RoomManager roomManager,
     IOptions<CoffeeBuddyOptions> options,
     TimeProvider time,
     ILogger<BuddyHub> logger) : Hub<IBuddyClient>, IBuddyHub
 {
     private const string UserIdKey = "userId";
+    private const string RoomKey = "room";
 
-    public static string UserGroup(string userId) => $"user:{userId.ToLowerInvariant()}";
+    private Room CurrentRoom =>
+        Context.Items.TryGetValue(RoomKey, out var room) && room is Room r
+            ? r
+            : throw new HubException("Kein Raum");
 
     private string CurrentUserId =>
         Context.Items.TryGetValue(UserIdKey, out var id) && id is string s
             ? s
             : throw new HubException("Nicht angemeldet");
 
+    private IBuddyClient RoomClients => Clients.Group(Room.Group(CurrentRoom.Id));
+
     public async Task<IReadOnlyList<BuddyInfo>> Join(Profile me)
     {
         if (string.IsNullOrWhiteSpace(me.UserId))
             throw new HubException("Benutzer-Id fehlt");
 
+        var room = CurrentRoom;
         Context.Items[UserIdKey] = me.UserId;
-        registry.Add(Context.ConnectionId, me, profiles.Upsert(me));
-        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(me.UserId));
-        logger.LogInformation("{UserId} angemeldet ({ConnectionId})", me.UserId, Context.ConnectionId);
+        room.Presence.Add(Context.ConnectionId, me, room.Profiles.Upsert(me));
+        await Groups.AddToGroupAsync(Context.ConnectionId, Room.UserGroup(room.Id, me.UserId));
+        logger.LogInformation("{UserId} angemeldet in Raum {RoomId} ({ConnectionId})", me.UserId, room.Id, Context.ConnectionId);
 
-        var buddies = registry.Snapshot();
-        await Clients.All.BuddiesChanged(buddies);
-        await requests.DeliverBuffered(me.UserId);
+        var buddies = room.Presence.Snapshot();
+        await RoomClients.BuddiesChanged(buddies);
+        await room.Requests.DeliverBuffered(me.UserId);
         return buddies;
     }
 
     public Task<string> Ping() => Task.FromResult($"pong {time.GetUtcNow().UtcDateTime:O}");
+
+    public Task<RoomInfo> GetRoom() =>
+        Task.FromResult(new RoomInfo(CurrentRoom.Id, CurrentRoom.Record.Name));
 
     public Task<IReadOnlyList<RequestType>> GetRequestTypes() =>
         Task.FromResult(options.Value.EffectiveRequestTypes);
 
     public async Task SetPresence(PresenceState state)
     {
-        registry.SetPresence(CurrentUserId, state);
-        await Clients.All.BuddiesChanged(registry.Snapshot());
-        await requests.DeliverBuffered(CurrentUserId);
+        var room = CurrentRoom;
+        room.Presence.SetPresence(CurrentUserId, state);
+        await RoomClients.BuddiesChanged(room.Presence.Snapshot());
+        await room.Requests.DeliverBuffered(CurrentUserId);
     }
 
     public Task<SendResult> SendRequest(string typeId, string[]? targets) =>
-        requests.SendRequest(CurrentUserId, typeId, targets);
+        CurrentRoom.Requests.SendRequest(CurrentUserId, typeId, targets);
 
-    public Task WithdrawRequest(Guid requestId) => requests.WithdrawRequest(CurrentUserId, requestId);
+    public Task WithdrawRequest(Guid requestId) => CurrentRoom.Requests.WithdrawRequest(CurrentUserId, requestId);
 
     public Task Respond(Guid requestId, ResponseKind kind, int? laterMinutes) =>
-        requests.Respond(CurrentUserId, requestId, kind, laterMinutes);
+        CurrentRoom.Requests.Respond(CurrentUserId, requestId, kind, laterMinutes);
 
     public Task AcceptLater(Guid requestId, string responderId) =>
-        requests.AcceptLater(CurrentUserId, requestId, responderId);
+        CurrentRoom.Requests.AcceptLater(CurrentUserId, requestId, responderId);
 
     public Task SetMuted(string buddyId, bool muted)
     {
-        requests.SetMuted(CurrentUserId, buddyId, muted);
+        CurrentRoom.Requests.SetMuted(CurrentUserId, buddyId, muted);
         return Task.CompletedTask;
     }
 
     public Task<MessageResult> SendMessage(string[] targets, Emotion emotion, string text) =>
-        messages.SendMessage(CurrentUserId, targets, emotion, text);
+        CurrentRoom.Messages.SendMessage(CurrentUserId, targets, emotion, text);
 
     public async Task SaveAvatar(AvatarRecipe recipe)
     {
-        var userId = CurrentUserId;
-        registry.SetAvatar(userId, profiles.SaveAvatar(userId, recipe ?? new AvatarRecipe()));
-        await Clients.All.BuddiesChanged(registry.Snapshot());
+        var (room, userId) = (CurrentRoom, CurrentUserId);
+        room.Presence.SetAvatar(userId, room.Profiles.SaveAvatar(userId, recipe ?? new AvatarRecipe()));
+        await RoomClients.BuddiesChanged(room.Presence.Snapshot());
     }
 
-    public override Task OnConnectedAsync()
+    public override async Task OnConnectedAsync()
     {
-        logger.LogInformation("Verbindung {ConnectionId} geöffnet", Context.ConnectionId);
-        return base.OnConnectedAsync();
+        var record = Context.GetHttpContext() is { } http ? rooms.Find(http.Request) : null;
+        if (record is null)
+        {
+            logger.LogWarning("Verbindung {ConnectionId} ohne gültigen Raum-Code", Context.ConnectionId);
+            Context.Abort();
+            return;
+        }
+        Context.Items[RoomKey] = roomManager.Get(record);
+        // Schon vor Join im Raum: Buddy-Änderungen kommen an jede Verbindung mit gültigem Code.
+        await Groups.AddToGroupAsync(Context.ConnectionId, Room.Group(record.Id));
+        logger.LogInformation("Verbindung {ConnectionId} geöffnet (Raum {RoomId})", Context.ConnectionId, record.Id);
+        await base.OnConnectedAsync();
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         logger.LogInformation("Verbindung {ConnectionId} getrennt", Context.ConnectionId);
-        if (Context.Items.TryGetValue(UserIdKey, out var id) && id is string userId
-            && registry.Remove(Context.ConnectionId, userId))
-            await Clients.All.BuddiesChanged(registry.Snapshot());
+        if (Context.Items.TryGetValue(RoomKey, out var r) && r is Room room
+            && Context.Items.TryGetValue(UserIdKey, out var id) && id is string userId
+            && room.Presence.Remove(Context.ConnectionId, userId))
+            await Clients.Group(Room.Group(room.Id)).BuddiesChanged(room.Presence.Snapshot());
         await base.OnDisconnectedAsync(exception);
     }
 }

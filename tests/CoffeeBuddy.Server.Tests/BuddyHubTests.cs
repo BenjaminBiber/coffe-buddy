@@ -32,7 +32,7 @@ public class BuddyHubTests(HubFactory factory) : IClassFixture<HubFactory>
             {
                 o.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
                 if (key is not null)
-                    o.Headers[HubRoutes.TeamKeyHeader] = key;
+                    o.Headers[HubRoutes.RoomCodeHeader] = key;
             })
             .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
             .Build();
@@ -193,7 +193,7 @@ public class BuddyHubTests(HubFactory factory) : IClassFixture<HubFactory>
         await second.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("carol-t", "Carol"));
         await first.StopAsync();
 
-        var registry = factory.Services.GetRequiredService<PresenceRegistry>();
+        var registry = factory.Services.GetRequiredService<RoomManager>().Find(RoomStore.LegacyRoomId)!.Presence;
         await watch.WaitFor(_ => true);
         Assert.Contains(registry.Snapshot(), b => b.UserId == "carol-t" && b.Online);
 

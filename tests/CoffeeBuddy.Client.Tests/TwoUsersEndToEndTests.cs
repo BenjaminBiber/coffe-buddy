@@ -159,7 +159,7 @@ public sealed class TwoUsersEndToEndTests : IAsyncLifetime
         public static async Task<User> Start(TwoUsersEndToEndTests test, string id, string name)
         {
             var cli = new CommandLine(id, Path.Combine(test._dir, id), null, false);
-            var settings = new AppSettings { ServerUrl = test._server.Server.BaseAddress.ToString(), TeamKey = Key, DisplayName = name };
+            var settings = new AppSettings { ServerUrl = test._server.Server.BaseAddress.ToString(), RoomCode = Key, DisplayName = name };
             var user = new User();
             var connection = user._connection = new BuddyConnection(cli, settings, NullLogger<BuddyConnection>.Instance, o =>
             {

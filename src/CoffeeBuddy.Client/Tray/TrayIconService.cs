@@ -14,6 +14,7 @@ public sealed class TrayIconService(
     BuddyConnection connection,
     BuddyDirectory directory,
     CommandLine cli,
+    AppSettings settings,
     TrayNotifier notifier) : IHostedService
 {
     private TaskbarIcon? _icon;
@@ -76,7 +77,7 @@ public sealed class TrayIconService(
             ConnectionStatus.Connecting => "verbinde …",
             _ => "getrennt",
         };
-        return $"Coffee Buddy ({cli.UserId}) – {state}";
+        return $"Coffee Buddy ({cli.UserId}, {settings.CurrentRoom.Name}) – {state}";
     }
 
     /// <summary>Default-Avatar mit Kaffeetasse als Icon (ICO mit PNG-Eintrag; H.NotifyIcon kann gerenderte Bitmaps nicht direkt).</summary>

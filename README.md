@@ -35,6 +35,7 @@ Wer gerade im Meeting ist, wird nicht gestört.
 ## Funktionen
 
 - ☕ **Anfragen mit einem Klick** – Kaffee, Wasser, Zigarette, Mittagessen; an alle oder an einzelne Personen.
+- 🏠 **Eigener Server, eigene Räume** – Server-Adresse beim ersten Start angeben, einem Raum per Code beitreten oder selbst einen erstellen; Räume verwalten und wechseln im Fenster „Räume“.
 - 🧍 **Animierter Overlay-Avatar** – läuft herein, stiehlt nie den Fokus, verschwindet nach 30 Sekunden (die Anfrage bleibt im Tray offen).
 - ✅ **Annehmen, Ablehnen, Später** – „Später“ in 5, 10 oder 15 Minuten, mit Erinnerung für beide.
 - 🎨 **Avatar-Editor** – Frisuren, Bärte, Brillen, Hüte, Kleidung und Accessoires in beliebigen Farben.
@@ -67,10 +68,11 @@ Wer gerade im Meeting ist, wird nicht gestört.
 ## Installation
 
 1. Unter [Releases](https://github.com/BenjaminBiber/coffe-buddy/releases/latest) `CoffeeBuddy-win-Setup.exe` herunterladen und starten.
-2. Beim ersten Start den **Team-Schlüssel** eingeben (bekommst du vom Team) und deinen Avatar bauen.
+2. Beim ersten Start die **Server-Adresse** eingeben und einem **Raum beitreten** (Code bekommst du vom Team)
+   oder einen **neuen Raum erstellen** – dann den angezeigten Code ans Team weitergeben. Danach deinen Avatar bauen.
 3. Fertig: Coffee Buddy startet ab jetzt automatisch mit Windows und aktualisiert sich selbst.
 
-> Coffee Buddy ist ein internes Team-Projekt. Ohne Server und Team-Schlüssel ist der Client nicht nutzbar;
+> Coffee Buddy ist ein internes Team-Projekt. Ohne Server (Betrieb: [deploy/README.md](deploy/README.md)) ist der Client nicht nutzbar;
 > die Nutzung ist nur mit Erlaubnis des Rechteinhabers gestattet (siehe [Lizenz](#lizenz)).
 
 ## Architektur
@@ -79,7 +81,8 @@ Wer gerade im Meeting ist, wird nicht gestört.
 Windows-Client (WPF, .NET 10)                       Server (ASP.NET Core, Docker)
 ┌────────────────────────────────┐   WSS / SignalR  ┌──────────────────────────────┐
 │ Tray-Menü · Overlay · Editor   │ ───────────────► │ BuddyHub · RequestService    │
-│ Avatar-Rig · Presence-Monitor  │   Team-Schlüssel │ PresenceRegistry · SQLite    │
+│ Avatar-Rig · Presence-Monitor  │   Raum-Code      │ Räume · PresenceRegistry     │
+│                                │                  │ SQLite                       │
 └────────────────────────────────┘                  └──────────────────────────────┘
 ```
 
@@ -104,8 +107,9 @@ dotnet run --project src/CoffeeBuddy.Client -- --user Alice --data $env:TEMP\cb-
 ```
 
 Mehrere Clients mit unterschiedlichem `--user` und `--data` simulieren ein Team auf einem Rechner.
-Der Dev-Team-Schlüssel `dev-team-key` steht in `appsettings.Development.json` und gilt nur lokal.
-Echte Schlüssel gehören nicht ins Repo.
+Debug-Builds verbinden ohne Nachfrage mit `http://localhost:5080` und dem Raum-Code `dev-team-key`
+(der feste Raum „Team“ aus `appsettings.Development.json`, gilt nur lokal). Release-Builds enthalten keinen
+Server und fragen beim ersten Start. Echte Schlüssel gehören nicht ins Repo.
 
 **Sprite-Lab:** `cd tools/sprite-lab && npm ci`, dann `node serve.js` (Konfigurator auf http://localhost:5178)
 oder `node export.js`. Logo, App-/Installer-Icon, Splash und die Bilder in diesem README erzeugt
