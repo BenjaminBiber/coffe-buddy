@@ -24,7 +24,8 @@ public sealed class AvatarEditorViewModel : Observable
         ["wine"] = "will Wein!", ["champagne"] = "will Sekt!", ["milkshake"] = "will einen Milchshake!", ["bubbletea"] = "will Bubble Tea!",
         ["juice"] = "will O-Saft!", ["donut"] = "will Donuts!", ["icecream"] = "will ein Eis!", ["pizza"] = "will Pizza!",
         ["croissant"] = "will ein Croissant!", ["banana"] = "will eine Banane!", ["syringe"] = "will eine Spritze!",
-        ["phone"] = "will telefonieren!", ["book"] = "will lesen!", ["none"] = "sagt Hallo!",
+        ["phone"] = "will telefonieren!", ["book"] = "will lesen!", ["saber"] = "will ein Lichtschwert-Duell!", ["rod"] = "will angeln!",
+        ["none"] = "sagt Hallo!",
     };
 
     private static readonly Dictionary<string, IReadOnlyList<string>> SwatchesByMaterial = new()

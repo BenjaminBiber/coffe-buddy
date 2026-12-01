@@ -556,7 +556,125 @@
       grid: ["ooooo", "ohsso", "oshso", "ossso", "ossso", "ossso", "ooboo", ".ooo."] },
     book: { label: "Buch", hold: [-6, -8], mouth: [-7, -8], key: key({ o: "frame", d: "wine2", r: "red", g: "gold", p: "cord" }),
       grid: ["ooooooo.", "odrrrrro", "odrgggro", "odrrrrro", "odrrrrro", "odrrrrro", "oopppppo", ".ooooooo"] },
+    // Werkzeuge: werden entlang einer Richtung (dir) gezeichnet statt gestempelt und haben eine eigene Benutzen-Animation (TOOL_USE)
+    saber: { label: "Lichtschwert", hold: [0, 0], mouth: [0, 0], tool: true, dir: [0, -1], key: {}, grid: [] },
+    rod: { label: "Angel", hold: [0, 0], mouth: [0, 0], tool: true, dir: [-0.6, -0.8], key: {}, grid: [] },
   };
+
+  // Richtungen sind Pythagoras-Tripel (0.6/0.8), damit beide Ports Bit für Bit gleich runden
+  // Fisch (Maul links in Zeile 2), zappelnd mit hochgeschlagener Schwanzflosse, kleiner springender Fisch im Teich
+  const FISH = ["...oooo.....", "..obbbbo..oo", ".oebbbbbooto", "obbbbbbbbtto", ".owwwwwbooto", "..ooooo...oo"];
+  const FISH_WIGGLE = ["...oooo...oo", "..obbbbo.oto", ".oebbbbboott", "obbbbbbbbto.", ".owwwwwboo..", "..ooooo....."];
+  const FISH_LEAP = [".oo.o", "obbbo", ".oo.o"], FISH_KEY = { o: fx("doughO"), b: fx("oj1"), t: fx("oj2"), w: fx("cord"), e: fx("eye") };
+  const Z_SMALL = ["ooo", ".o.", "ooo"], Z_BIG = ["oooo", "..o.", ".o..", "oooo"], BANG = ["o", "o", "o", ".", "o"];
+  const POND = [10, 74];   // Mitte des Teichs vor den Füßen
+  // Werkzeug-Maske entlang v ab dem Punkt (x, y): Kapsel von k0 bis k1 mit Radius r
+  const toolMask = (x, y, v, k0, k1, r) => { const m = mk(); capsule(m, x + v[0] * k0, y + v[1] * k0, x + v[0] * k1, y + v[1] * k1, r); return m; };
+  const edgeOf = (m, p) => { const x = p % W, y = (p / W) | 0; return N4.some(([dx, dy]) => !inb(x + dx, y + dy) || !m[(y + dy) * W + x + dx]); };
+  const star = (T, x, y, arm) => { px(T, x, y, fx("white")); px(T, x - 1, y, arm); px(T, x + 1, y, arm); px(T, x, y - 1, arm); px(T, x, y + 1, arm); };   // Funkeln
+  const unit = (x, y) => { const l = Math.sqrt(x * x + y * y); return [x / l, y / l]; };
+  // hx, hy = Hand mit dem Werkzeug; ox, oy = Kopfversatz; nh = nahe Hand
+  function drawTool(T, id, hx, hy, P, uy, ox, oy, nh) {
+    const d = P.tool || ITEMS[id].dir;
+    if (id === "saber") {   // Lichtschwert: Hieb-Bogen, summende Klinge in Akzentfarbe mit weißem Kern, Metallgriff
+      if (P.trail) {   // Bogen zwischen alter und neuer Klingenrichtung, nur eine schmale Sichel außen; Nachglühen gepunktet
+        const t = P.trail, mid = unit(t[0] + d[0], t[1] + d[1]), m = mk();
+        tri(m, hx, hy, hx + t[0] * 16, hy + t[1] * 16, hx + mid[0] * 16, hy + mid[1] * 16); tri(m, hx, hy, hx + mid[0] * 16, hy + mid[1] * 16, hx + d[0] * 16, hy + d[1] * 16);
+        for (let p = 0; p < W * W; p++) {
+          const x = p % W, y = (p / W) | 0, r2 = (x - hx) ** 2 + (y - hy) ** 2;
+          if (m[p] && r2 >= 121 && (!P.afterglow || (x + y) % 2 === 0)) T[p] = code(ACC, P.afterglow || r2 >= 225 ? 1 : 0);
+        }
+      }
+      const glow = toolMask(hx, hy, d, 4, 16, P.hum ? 1.3 : 1.7), core = toolMask(hx, hy, d, 4, 16, 0.8);
+      for (let p = 0; p < W * W; p++) if (glow[p]) T[p] = core[p] ? fx("white") : code(ACC, 0);
+      const hilt = toolMask(hx, hy, d, -6, 3, 1.2);   // langer Griff für zwei Hände
+      for (let p = 0; p < W * W; p++) if (hilt[p]) T[p] = fx(edgeOf(hilt, p) ? "canO" : "canS");
+      px(T, Math.round(hx + d[0] * 3), Math.round(hy + d[1] * 3), fx("frame")); px(T, Math.round(hx - d[0] * 6), Math.round(hy - d[1] * 6), fx("canO"));
+      const tx = Math.round(hx + d[0] * 16), ty = Math.round(hy + d[1] * 16);
+      if (P.sparks) for (const [x, y, c] of [[-2, -1, "gold"], [1, -3, "white"], [-1, 2, "gold"], [3, 1, "white"], [-4, 1, "beerHi"], [2, 3, "gold"]]) px(T, tx + x, ty + y, fx(c));   // Treffer-Funken
+      if (P.sparkle) star(T, tx - 2, ty - 2, code(ACC, 0));
+      if (P.sparkle > 1) { star(T, tx + 3, ty + 1, fx("gold")); px(T, tx - 4, ty + 3, fx("white")); }
+      return;
+    }
+    // Angel: Teich vor den Füßen mit Wellen, Rute mit Korkgriff und Rolle (biegt sich in einer Kurve), Schnur zur Pose bzw. zum Fisch
+    const c = P.cast, [px0, py0] = [POND[0], POND[1] + uy];
+    if (c >= 2) {
+      for (let y = py0 - 2; y <= py0 + 2; y++) for (let x = px0 - 9; x <= px0 + 9; x++) {
+        const e = ((x - px0) / 9.2) ** 2 + ((y - py0) / 2.3) ** 2; if (e > 1) continue;
+        px(T, x, y, fx(e > 0.6 ? "gl3" : (x + y) % 5 === 0 ? "gl1" : "gl2"));
+      }
+      if (P.leap) { stamp(T, FISH_LEAP, px0 - 8, py0 - 7, { key: FISH_KEY }); px(T, px0 - 6, py0 - 2, fx("white")); px(T, px0 - 4, py0 - 3, fx("gl1")); }   // ein Fisch springt
+    }
+    const m = mk(), segs = P.bend ? [[d, 8], [unit(d[0] + P.bend[0], d[1] + P.bend[1]), 7], [P.bend, 6]] : [[d, 20]];
+    let [jx, jy] = [hx - d[0] * 3, hy - d[1] * 3];
+    segs.forEach(([v, l], k) => { const L = k === 0 ? l + 3 : l; capsule(m, jx, jy, jx + v[0] * L, jy + v[1] * L, 0.7); jx += v[0] * L; jy += v[1] * L; });
+    for (let p = 0; p < W * W; p++) if (m[p]) T[p] = fx(edgeOf(m, p) ? "brO" : "br2");
+    const grip = toolMask(hx, hy, d, -4, 2, 1.2);
+    for (let p = 0; p < W * W; p++) if (grip[p]) T[p] = fx(edgeOf(grip, p) ? "brO" : "br1");
+    const rx = Math.round(hx + d[0] * 3 + d[1] * 2), ry = Math.round(hy + d[1] * 3 - d[0] * 2);   // Rolle unter der Rute
+    stamp(T, [".o.", "oso", ".o."], rx - 1, ry - 1, { key: { o: fx("canO"), s: fx("canS") } });
+    const tx = Math.round(jx), ty = Math.round(jy);
+    if (c === 6) {   // Fisch vom Haken, stolz in der nahen Hand
+      stamp(T, P.wiggle ? FISH_WIGGLE : FISH, nh[0] - 5, nh[1] + 1, { key: FISH_KEY });
+      px(T, tx, ty + 1, fx("mug3")); px(T, tx, ty + 2, fx("mug3"));
+    } else {
+      const [ex, ey] = c === 0 ? [tx, ty + 5] : c === 1 ? [tx - 9, ty + 3] : c === 2 ? [px0, py0 - 2] : c === 3 ? [px0, py0 - 1] : c === 4 ? [tx - 4, ty + 10] : [tx, ty + 7];
+      const n = Math.max(Math.abs(ex - tx), Math.abs(ey - ty), 1);
+      for (let k = 1; k < n; k++) px(T, Math.round(tx + (ex - tx) * k / n), Math.round(ty + (ey - ty) * k / n), fx("mug3"));
+      if (c === 2 || c === 3) {   // Wellenringe um die Pose, beim Biss weiter
+        const r = (P.ripple || 2) + (c === 3 ? 1 : 0);
+        for (const sx of [-1, 1]) { px(T, ex + sx * r, ey + 2, fx("gl1")); px(T, ex + sx * (r + 2), ey + 2, fx("white")); px(T, ex + sx * (r - 1), ey + 1, fx("gl1")); }
+      }
+      if (c === 3) { for (const [x, y] of [[-3, -1], [3, -1], [-2, -3], [2, -3], [0, -4]]) px(T, ex + x, ey + y, fx("white")); }   // Biss: Pose taucht ab, es spritzt
+      else if (c >= 4) {
+        stamp(T, P.wiggle ? FISH_WIGGLE : FISH, ex, ey - 2, { key: FISH_KEY });
+        if (c === 4) for (const [x, y] of [[-2, 4], [3, 5], [8, 3], [1, 7], [11, 6], [6, 8]]) px(T, ex + x, ey + y, fx(y > 5 ? "gl2" : "gl1"));   // Tropfen
+      } else { px(T, ex, ey, fx("red")); px(T, ex + 1, ey, fx("red")); px(T, ex, ey - 1, fx("white")); px(T, ex + 1, ey - 1, fx("white")); }
+    }
+    if (P.sparkle && c >= 5) {
+      const [fx0, fy0] = c === 6 ? [nh[0] - 5, nh[1] + 1] : [tx, ty + 5];
+      star(T, fx0 + 13, fy0, fx("gold")); if (P.sparkle > 1) star(T, fx0 - 2, fy0 - 2, fx("gold"));
+    }
+    if (P.zzz) { stamp(T, Z_SMALL, 57 + ox, 18 + oy, { key: { o: fx("blue") } }); if (P.zzz > 1) stamp(T, Z_BIG, 61 + ox, 11 + oy, { key: { o: fx("blue") } }); }   // döst
+    if (P.alert) stamp(T, BANG, 47 + ox, 5 + oy, { key: { o: fx("red") } });   // Biss!
+  }
+  // Benutzen-Animation der Werkzeuge; mit Lichtschwert oder Angel gibt es nur diese (poseOf verteilt jede Animation auf die 10 Frames)
+  const STANCE = [[-16, 12], [18, 12]], LUNGE = [[20, 10], [-15, 5]], CROUCH = [[15.6, 41.6], [15.6, 41.6]], TUCK = [[40, 60], [30, 50]];
+  const READY_F = [-43, 113, 0.9], READY_N = [42, 22, 1.2], CHEER = [-140, -25, 1], HIP = [-60, 63, 0.7], GRAB = [25, 115, 0.9];
+  const pose = (b, o) => { Object.assign(b, o); if (o.legs) { b.legF = o.legs[0]; b.legN = o.legs[1]; } };
+  const TOOL_USE = {
+    saber(i, b) {   // Kampfhaltung (Griff auf Bauchhöhe), ausholen, Hieb mit Funken, Hocke, Drehsprung, Hieb in der Luft, Stich, Siegersprung
+      pose(b, [
+        { far: READY_F, near: READY_N, twoHand: true, tool: [-0.6, -0.8], legs: STANCE, head: [-1, 0], brows: "angry" },
+        { far: [142, 26, 0.9], near: [-40, 20, 1], tool: [0, -1], legs: STANCE, head: [1, -1], jump: -1, brows: "angry" },
+        { far: [95, 15, 1], near: [-40, 20, 1], tool: [-0.8, 0.6], trail: [0, -1], legs: LUNGE, head: [-1, 0], mouth: "big", brows: "angry" },
+        { far: [55, 25, 1], near: [-40, 20, 1], tool: [-0.6, 0.8], trail: [-0.8, 0.6], afterglow: 1, sparks: 1, legs: LUNGE, eyes: "closed", mouth: "big", brows: "angry" },
+        { far: [-60, 50, 0.7], near: [22, 18, 1], twoHand: true, tool: [-0.6, -0.8], legs: CROUCH, head: [0, 1], brows: "angry" },
+        { far: [150, 10, 1], near: [-150, -10, 1], tool: [0, -1], flip: true, jump: -6, legs: TUCK, eyes: "happy", mouth: "o" },
+        { far: [100, 10, 1], near: [-60, 10, 1], tool: [-1, 0], trail: [0, -1], jump: -3, legs: [[20, 40], [10, 30]], mouth: "big", brows: "angry" },
+        { far: [85, 5, 0.9], near: [-40, 20, 1], tool: [-0.8, -0.6], legs: LUNGE, mouth: "big", brows: "angry", sparkle: 1 },
+        { far: [150, 15, 1], near: CHEER, tool: [-0.6, -0.8], jump: -4, legs: [[10, 20], [-5, 15]], eyes: "happy", mouth: "big", sparkle: 2 },
+        { far: [150, 15, 1], near: CHEER, tool: [-0.6, -0.8], legs: [[6, 10], [6, 10]], bob: 1, eyes: "happy", mouth: "big", sparkle: 1 },
+      ][i]);
+      b.hum = i % 2;   // die Klinge summt
+    },
+    rod(i, b) {   // pfeifend warten, ausholen, auswerfen, dösen (Zzz, ein Fisch springt), Biss (!), gegen die gebogene Rute ziehen, Freudensprung, Fisch stolz zeigen
+      pose(b, [
+        { far: HOLD, near: HIP, tool: [-0.6, -0.8], cast: 0, mouth: "o" },
+        { far: [120, 30, 1], near: [-40, 20, 1], tool: [0, -1], cast: 0, legs: STANCE, head: [1, 0], brows: "angry" },
+        { far: [80, 30, 1], near: [-30, 10, 1], tool: [-0.8, -0.6], cast: 1, legs: LUNGE, head: [-1, 0], mouth: "o", eyes: "happy" },
+        { far: [55, 45, 1], near: HIP, tool: [-0.8, -0.6], cast: 2, ripple: 2, eyes: "closed", bob: 1, zzz: 1 },
+        { far: [50, 50, 1], near: HIP, tool: [-0.8, -0.6], cast: 2, ripple: 3, eyes: "closed", bob: 2, head: [0, 1], mouth: "o", zzz: 2, leap: 1 },
+        { far: [60, 40, 1], near: GRAB, tool: [-0.8, -0.6], bend: [-0.6, 0.8], cast: 3, jump: -2, alert: 1, mouth: "o", head: [0, -1] },
+        { far: [110, 30, 1], near: GRAB, tool: [0, -1], bend: [-0.8, -0.6], cast: 4, legs: STANCE, head: [1, 0], brows: "angry", mouth: "big" },
+        { far: [95, 45, 1], near: CHEER, tool: [-0.6, -0.8], cast: 5, jump: -4, legs: [[10, 20], [-5, 15]], eyes: "happy", mouth: "big", sparkle: 1 },
+        { far: [10, 40, 0.8], near: [-95, 10, 1], tool: [-0.6, -0.8], cast: 6, head: [1, 0], eyes: "happy", mouth: "big", sparkle: 1 },
+        { far: [10, 40, 0.8], near: [-95, 10, 1], tool: [-0.6, -0.8], cast: 6, wiggle: 1, bob: 1, head: [1, 0], eyes: "happy", mouth: "big", sparkle: 2 },
+      ][i]);
+    },
+  };
+
+
 
   // Schuhe, die das Schuhraster umfärben: r = Zeile (5 = Sohle), c = Spalte (0 = Spitze), ch = F (Fläche) oder G (Kontur)
   const SHOE_STYLES = ["sneakers", "flipflops", "sandals", "slippers"];
@@ -654,8 +772,10 @@
     } },
   };
   function poseOf(recipe, anim, i) {
-    const A = ANIMS[anim], b = { far: recipe.item !== "none" ? holdOf(recipe) : HANG_F, near: HANG_N, legF: [0, 0], legN: [0, 0], bob: 0, jump: 0, dx: 0, rot: 0, flip: false, tornado: 0, swirl: 0, head: [0, 0], eyes: "open", mouth: "flat", brows: "n", itemT: 0, puff: 0 };
-    A.pose(((i % A.n) + A.n) % A.n, b, recipe);
+    const A = ANIMS[anim], b = { far: recipe.item !== "none" ? holdOf(recipe) : HANG_F, near: HANG_N, legF: [0, 0], legN: [0, 0], bob: 0, jump: 0, dx: 0, rot: 0, flip: false, tornado: 0, swirl: 0, head: [0, 0], eyes: "open", mouth: "flat", brows: "n", itemT: 0, puff: 0, tool: null, trail: null, cast: 0, twoHand: false, bend: null, sparkle: 0, wiggle: 0, hum: 0, afterglow: 0, sparks: 0, ripple: 0, leap: 0, zzz: 0, alert: 0 };
+    const k = ((i % A.n) + A.n) % A.n, tool = TOOL_USE[recipe.item];
+    // Mit Lichtschwert oder Angel gibt es nur deren Animation; jede andere wird auf ihre 10 Frames verteilt
+    if (tool) tool(Math.floor(k * 10 / A.n), b); else A.pose(k, b, recipe);
     return b;
   }
 
@@ -1339,6 +1459,7 @@
     for (const [q, c] of beardLow) T[q] = c;
 
     // 7) Arme: naher Arm, dann ferner Arm mit Hand und Gegenstand
+    let nearHand = [0, 0];
     const arm = (sh, ang, item) => {
       const s = [sh[0], sh[1] + uy], [el, wr, d2] = limb(s, ang[0], ang[1], UA, FA * (ang[2] ?? 1));
       const hand = [wr[0] + d2[0] * 2.5, wr[1] + d2[1] * 2.5], hxr = Math.round(hand[0]), hyr = Math.round(hand[1]);
@@ -1360,6 +1481,12 @@
       }
       if (hair.drape) stamp(T, hair.ref, OX + hx, OY + hy, { minRow: Math.max(DRAPE_ROW, clipY ? clipY - OY : 0), key: HAIR_KEY });   // Strähnen über der Schulter, Hand und Gegenstand davor
       const it0 = item && recipe.item !== "none" ? ITEMS[recipe.item] : null;
+      if (!item) nearHand = [hxr, hyr];
+      if (it0 && it0.tool) {   // die Hand umgreift den Griff, beim Zweihandgriff auch die nahe Hand weiter unten
+        drawTool(T, recipe.item, hxr, hyr, P, uy, hx, hy, nearHand); stamp(T, REF_HAND, hxr - 4, hyr - 3);
+        if (P.twoHand || P.cast === 6) stamp(T, REF_HAND, nearHand[0] - 4, nearHand[1] - 3);
+        return;
+      }
       if (!(it0 && it0.hideHand && P.itemT === 0 && !P.lowArm)) stamp(T, REF_HAND, hxr - 4, hyr - 3);
       if (it0) {
         const it = ITEMS[recipe.item], off = lerp(it.hold, it.mouth, P.itemT), ox = hxr + Math.round(off[0]), oy = hyr + Math.round(off[1]);

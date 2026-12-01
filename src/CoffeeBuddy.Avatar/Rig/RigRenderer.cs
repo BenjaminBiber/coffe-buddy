@@ -673,6 +673,7 @@ public static partial class RigRenderer
 
         // 7) Arme: naher Arm, dann ferner Arm mit Hand und Gegenstand (rig.js Z. 449–466)
         if (info != null) info.Item = null;
+        var nearHand = (X: 0, Y: 0);
         void Arm(double[] sh, double[] ang, bool withItem)
         {
             double[] s = [sh[0], sh[1] + uy];
@@ -707,6 +708,13 @@ public static partial class RigRenderer
             // Strähnen über der Schulter, Hand und Gegenstand davor
             if (hair.Drape) Stamp(t, hair.Grid!, OX + hx, OY + hy, HairKey, minRow: Math.Max(DrapeRow, clipY != 0 ? clipY - OY : 0));
             var it = withItem && item != "none" ? Items.GetValueOrDefault(item) : null;
+            if (!withItem) nearHand = (hxr, hyr);
+            if (it is { Tool: true })   // die Hand umgreift den Griff, beim Zweihandgriff auch die nahe Hand weiter unten
+            {
+                DrawTool(t, item, hxr, hyr, P, uy, hx, hy, nearHand); Stamp(t, RefHand, hxr - 4, hyr - 3);
+                if (P.TwoHand || P.Cast == 6) Stamp(t, RefHand, nearHand.X - 4, nearHand.Y - 3);
+                return;
+            }
             if (!(it != null && it.HideHand && P.ItemT == 0 && !P.LowArm)) Stamp(t, RefHand, hxr - 4, hyr - 3);
             if (it != null)
             {
@@ -775,6 +783,113 @@ public static partial class RigRenderer
         if (info == null) return;
         info.Mouth = (P.Flip ? 83 - P.Dx - info.Mouth.X : info.Mouth.X + P.Dx, info.Mouth.Y);
         if (info.Item is { } it) info.Item = P.Rot != 0 || P.Flip ? null : it with { X = it.X + P.Dx };
+    }
+
+    private static readonly int[] Pond = [10, 74];   // Mitte des Teichs vor den Füßen
+
+    /// <summary>
+    /// Werkzeuge (drawTool in rig.js): Lichtschwert bzw. Angel ab der Hand (hx, hy) entlang P.Tool.
+    /// ox, oy = Kopfversatz (für Zzz und !), nh = nahe Hand (hält den gefangenen Fisch).
+    /// </summary>
+    private static void DrawTool(int[] t, string id, int hx, int hy, Pose P, int uy, int ox, int oy, (int X, int Y) nh)
+    {
+        var d = P.Tool ?? Items[id].Dir!;
+        byte[] ToolMask(double x, double y, double[] v, double k0, double k1, double r) { var m = Mk(); Capsule(m, x + v[0] * k0, y + v[1] * k0, x + v[0] * k1, y + v[1] * k1, r); return m; }
+        static bool EdgeOf(byte[] m, int p)
+        {
+            int x = p % W, y = p / W;
+            return !Inb(x + 1, y) || m[p + 1] == 0 || !Inb(x - 1, y) || m[p - 1] == 0 || !Inb(x, y + 1) || m[p + W] == 0 || !Inb(x, y - 1) || m[p - W] == 0;
+        }
+        static double[] Unit(double x, double y) { var l = Math.Sqrt(x * x + y * y); return [x / l, y / l]; }
+        void Star(int x, int y, int arm) { Px(t, x, y, Fx("white")); Px(t, x - 1, y, arm); Px(t, x + 1, y, arm); Px(t, x, y - 1, arm); Px(t, x, y + 1, arm); }   // Funkeln
+        if (id == "saber")   // Lichtschwert: Hieb-Bogen, summende Klinge in Akzentfarbe mit weißem Kern, Metallgriff
+        {
+            if (P.Trail is { } tr)   // Bogen zwischen alter und neuer Klingenrichtung, nur eine schmale Sichel außen; Nachglühen gepunktet
+            {
+                var mid = Unit(tr[0] + d[0], tr[1] + d[1]);
+                var m = Mk();
+                Tri(m, hx, hy, hx + tr[0] * 16, hy + tr[1] * 16, hx + mid[0] * 16, hy + mid[1] * 16);
+                Tri(m, hx, hy, hx + mid[0] * 16, hy + mid[1] * 16, hx + d[0] * 16, hy + d[1] * 16);
+                for (var p = 0; p < W * W; p++)
+                {
+                    int x = p % W, y = p / W;
+                    var r2 = Sq(x - hx) + Sq(y - hy);
+                    if (m[p] != 0 && r2 >= 121 && (!P.Afterglow || (x + y) % 2 == 0)) t[p] = Code(Acc, P.Afterglow || r2 >= 225 ? 1 : 0);
+                }
+            }
+            byte[] glow = ToolMask(hx, hy, d, 4, 16, P.Hum ? 1.3 : 1.7), core = ToolMask(hx, hy, d, 4, 16, 0.8);
+            for (var p = 0; p < W * W; p++) if (glow[p] != 0) t[p] = core[p] != 0 ? Fx("white") : Code(Acc, 0);
+            var hilt = ToolMask(hx, hy, d, -6, 3, 1.2);   // langer Griff für zwei Hände
+            for (var p = 0; p < W * W; p++) if (hilt[p] != 0) t[p] = Fx(EdgeOf(hilt, p) ? "canO" : "canS");
+            Px(t, Round(hx + d[0] * 3), Round(hy + d[1] * 3), Fx("frame")); Px(t, Round(hx - d[0] * 6), Round(hy - d[1] * 6), Fx("canO"));
+            int sx = Round(hx + d[0] * 16), sy = Round(hy + d[1] * 16);
+            if (P.Sparks)   // Treffer-Funken
+                foreach (var (x, y, c) in new[] { (-2, -1, "gold"), (1, -3, "white"), (-1, 2, "gold"), (3, 1, "white"), (-4, 1, "beerHi"), (2, 3, "gold") }) Px(t, sx + x, sy + y, Fx(c));
+            if (P.Sparkle > 0) Star(sx - 2, sy - 2, Code(Acc, 0));
+            if (P.Sparkle > 1) { Star(sx + 3, sy + 1, Fx("gold")); Px(t, sx - 4, sy + 3, Fx("white")); }
+            return;
+        }
+        // Angel: Teich vor den Füßen mit Wellen, Rute mit Korkgriff und Rolle (biegt sich in einer Kurve), Schnur zur Pose bzw. zum Fisch
+        var cast = P.Cast;
+        int px0 = Pond[0], py0 = Pond[1] + uy;
+        if (cast >= 2)
+        {
+            for (var y = py0 - 2; y <= py0 + 2; y++)
+                for (var x = px0 - 9; x <= px0 + 9; x++)
+                {
+                    var e = Sq((x - px0) / 9.2) + Sq((y - py0) / 2.3);
+                    if (e > 1) continue;
+                    Px(t, x, y, Fx(e > 0.6 ? "gl3" : (x + y) % 5 == 0 ? "gl1" : "gl2"));
+                }
+            if (P.Leap) { Stamp(t, FishLeap, px0 - 8, py0 - 7, FishKey); Px(t, px0 - 6, py0 - 2, Fx("white")); Px(t, px0 - 4, py0 - 3, Fx("gl1")); }   // ein Fisch springt
+        }
+        var rod = Mk();
+        (double[] V, double L)[] segs = P.Bend is { } bend ? [(d, 8), (Unit(d[0] + bend[0], d[1] + bend[1]), 7), (bend, 6)] : [(d, 20)];
+        double jx = hx - d[0] * 3, jy = hy - d[1] * 3;
+        for (var k = 0; k < segs.Length; k++)
+        {
+            var (v, l) = segs[k];
+            var len = k == 0 ? l + 3 : l;
+            Capsule(rod, jx, jy, jx + v[0] * len, jy + v[1] * len, 0.7);
+            jx += v[0] * len; jy += v[1] * len;
+        }
+        for (var p = 0; p < W * W; p++) if (rod[p] != 0) t[p] = Fx(EdgeOf(rod, p) ? "brO" : "br2");
+        var grip = ToolMask(hx, hy, d, -4, 2, 1.2);
+        for (var p = 0; p < W * W; p++) if (grip[p] != 0) t[p] = Fx(EdgeOf(grip, p) ? "brO" : "br1");
+        int rx = Round(hx + d[0] * 3 + d[1] * 2), ry = Round(hy + d[1] * 3 - d[0] * 2);   // Rolle unter der Rute
+        Stamp(t, [".o.", "oso", ".o."], rx - 1, ry - 1, ReelKey);
+        int tx = Round(jx), ty = Round(jy);
+        if (cast == 6)   // Fisch vom Haken, stolz in der nahen Hand
+        {
+            Stamp(t, P.Wiggle ? FishWiggle : Fish, nh.X - 5, nh.Y + 1, FishKey);
+            Px(t, tx, ty + 1, Fx("mug3")); Px(t, tx, ty + 2, Fx("mug3"));
+        }
+        else
+        {
+            var (ex, ey) = cast switch { 0 => (tx, ty + 5), 1 => (tx - 9, ty + 3), 2 => (px0, py0 - 2), 3 => (px0, py0 - 1), 4 => (tx - 4, ty + 10), _ => (tx, ty + 7) };
+            var n = Math.Max(Math.Max(Math.Abs(ex - tx), Math.Abs(ey - ty)), 1);
+            for (var k = 1; k < n; k++) Px(t, Round(tx + (double)((ex - tx) * k) / n), Round(ty + (double)((ey - ty) * k) / n), Fx("mug3"));
+            if (cast is 2 or 3)   // Wellenringe um die Pose, beim Biss weiter
+            {
+                var r = (P.Ripple != 0 ? P.Ripple : 2) + (cast == 3 ? 1 : 0);
+                foreach (var sxn in new[] { -1, 1 }) { Px(t, ex + sxn * r, ey + 2, Fx("gl1")); Px(t, ex + sxn * (r + 2), ey + 2, Fx("white")); Px(t, ex + sxn * (r - 1), ey + 1, Fx("gl1")); }
+            }
+            if (cast == 3) { foreach (var (x, y) in new[] { (-3, -1), (3, -1), (-2, -3), (2, -3), (0, -4) }) Px(t, ex + x, ey + y, Fx("white")); }   // Biss: Pose taucht ab, es spritzt
+            else if (cast >= 4)
+            {
+                Stamp(t, P.Wiggle ? FishWiggle : Fish, ex, ey - 2, FishKey);
+                if (cast == 4) foreach (var (x, y) in new[] { (-2, 4), (3, 5), (8, 3), (1, 7), (11, 6), (6, 8) }) Px(t, ex + x, ey + y, Fx(y > 5 ? "gl2" : "gl1"));   // Tropfen
+            }
+            else { Px(t, ex, ey, Fx("red")); Px(t, ex + 1, ey, Fx("red")); Px(t, ex, ey - 1, Fx("white")); Px(t, ex + 1, ey - 1, Fx("white")); }
+        }
+        if (P.Sparkle > 0 && cast >= 5)
+        {
+            var (fx0, fy0) = cast == 6 ? (nh.X - 5, nh.Y + 1) : (tx, ty + 5);
+            Star(fx0 + 13, fy0, Fx("gold"));
+            if (P.Sparkle > 1) Star(fx0 - 2, fy0 - 2, Fx("gold"));
+        }
+        if (P.Zzz > 0) { Stamp(t, ZSmall, 57 + ox, 18 + oy, ZzzKey); if (P.Zzz > 1) Stamp(t, ZBig, 61 + ox, 11 + oy, ZzzKey); }   // döst
+        if (P.Alert) Stamp(t, Bang, 47 + ox, 5 + oy, BangKey);   // Biss!
     }
 
     /// <summary>Schuhe, die das Schuhraster umfärben (shoeStyle in rig.js): r = Zeile (5 = Sohle), c = Spalte (0 = Spitze), ch = F (Fläche) oder G (Kontur).</summary>
