@@ -65,7 +65,7 @@ public static class AvatarCatalog
         ("beer", "Bier"), ("monster", "Monster Ultra White"), ("cola", "Cola"), ("mate", "Mate"), ("tea", "Tee"), ("cocktail", "Cocktail"),
         ("wine", "Wein"), ("champagne", "Sekt"), ("milkshake", "Milchshake"), ("bubbletea", "Bubble Tea"), ("juice", "O-Saft"),
         ("donut", "Donut"), ("icecream", "Eis"), ("pizza", "Pizza"), ("croissant", "Croissant"), ("banana", "Banane"),
-        ("syringe", "Spritze"), ("phone", "Handy"), ("book", "Buch"));
+        ("syringe", "Spritze"), ("phone", "Handy"), ("book", "Buch"), ("saber", "Lichtschwert"), ("rod", "Angel"));
 
     /// <summary>
     /// Getränke (DRINKS in rig.js): eigene Kategorie im Editor, das gewählte ist das Lieblingsgetränk (<see cref="AvatarRecipe.Drink"/>).

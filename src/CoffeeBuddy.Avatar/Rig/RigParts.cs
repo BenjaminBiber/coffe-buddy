@@ -5,8 +5,9 @@ using static CoffeeBuddy.Avatar.Rig.RigMasks;
 namespace CoffeeBuddy.Avatar.Rig;
 
 /// <summary>Gegenstand in der Hand (rig.js Z. 227–236).</summary>
-/// <remarks>Food: wird beim Benutzen gegessen statt getrunken.</remarks>
-internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, double[]? Pose = null, bool HideHand = false, bool Food = false);
+/// <remarks>Food: wird beim Benutzen gegessen statt getrunken. Tool: wird entlang Dir gezeichnet statt gestempelt (RigRenderer.DrawTool).</remarks>
+internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, double[]? Pose = null, bool HideHand = false, bool Food = false,
+    bool Tool = false, double[]? Dir = null);
 
 /// <summary>Haarmasken einer Frisur (rig.js Z. 213).</summary>
 internal sealed record HairMasks(byte[] Front, byte[]? Back, bool Ear, string[]? Grid, bool Drape = false);
@@ -518,5 +519,19 @@ internal static class RigParts
         ["book"] = new("book", [-6, -8], [-7, -8],
             ["ooooooo.", "odrrrrro", "odrgggro", "odrrrrro", "odrrrrro", "odrrrrro", "oopppppo", ".ooooooo"],
             Key(('o', "frame"), ('d', "wine2"), ('r', "red"), ('g', "gold"), ('p', "cord"))),
+        // Werkzeuge mit eigener Benutzen-Animation
+        ["saber"] = new("saber", [0, 0], [0, 0], [], Key(), Tool: true, Dir: [0, -1]),
+        ["rod"] = new("rod", [0, 0], [0, 0], [], Key(), Tool: true, Dir: [-0.6, -0.8]),
     };
+
+    // Fisch an der Angel
+    public static readonly string[] Fish = ["...oooo.....", "..obbbbo..oo", ".oebbbbbooto", "obbbbbbbbtto", ".owwwwwbooto", "..ooooo...oo"];
+    public static readonly string[] FishWiggle = ["...oooo...oo", "..obbbbo.oto", ".oebbbbboott", "obbbbbbbbto.", ".owwwwwboo..", "..ooooo....."];
+    public static readonly string[] FishLeap = [".oo.o", "obbbo", ".oo.o"];
+    public static readonly IReadOnlyDictionary<char, int> FishKey = new Dictionary<char, int> { ['o'] = Fx("doughO"), ['b'] = Fx("oj1"), ['t'] = Fx("oj2"), ['w'] = Fx("cord"), ['e'] = Fx("eye") };
+    // Zzz beim Dösen und Ausrufezeichen beim Biss
+    public static readonly string[] ZSmall = ["ooo", ".o.", "ooo"], ZBig = ["oooo", "..o.", ".o..", "oooo"], Bang = ["o", "o", "o", ".", "o"];
+    public static readonly IReadOnlyDictionary<char, int> ZzzKey = new Dictionary<char, int> { ['o'] = Fx("blue") };
+    public static readonly IReadOnlyDictionary<char, int> BangKey = new Dictionary<char, int> { ['o'] = Fx("red") };
+    public static readonly IReadOnlyDictionary<char, int> ReelKey = new Dictionary<char, int> { ['o'] = Fx("canO"), ['s'] = Fx("canS") };
 }

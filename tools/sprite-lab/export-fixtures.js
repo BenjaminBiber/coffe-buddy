@@ -124,6 +124,11 @@ const moving3 = {
 for (const [name, r] of Object.entries(moving3)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`moving3-${name}`, r, a, i);
 for (const a of ["backflip", "dance", "karate"]) for (let i = 0; i < R.ANIMS[a].n; i++) { add(`anim3-superhero`, moving3.superhero, a, i); add(`anim3-kilt`, moving3.kilt, a, i); }
 
+// Werkzeuge mit eigener Benutzen-Animation: Lichtschwert in Akzentfarbe, Angel mit Fang; auch mit Haaren über der Schulter und im Kostüm
+const tools = { saber: v({ item: "saber", hair: "long", top: "bathrobe" }, { accent: "#c8504a", top: "#ece6dc" }), rod: v({ item: "rod", hat: "bucket", beard: "viking", legs: "rainboots" }, { accent: "#4c9a5c" }),
+  saberdino: v({ item: "saber", top: "dino" }, { accent: "#3aa39a" }), rodmaid: v({ item: "rod", top: "maid", hair: "pigtails" }, { top: "#2e2c36", accent: "#ece6dc" }) };
+for (const [name, r] of Object.entries(tools)) for (const a of ["use", "walk", "sad", "happy"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`tool-${name}`, r, a, i);
+
 // Blinzeln und ohne Sticker-Rand
 add("blink", v({}), "idle", 0, { blink: true });
 add("blink-walk", v({}), "walk", 3, { blink: true });
