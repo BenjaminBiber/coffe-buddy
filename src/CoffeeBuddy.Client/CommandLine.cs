@@ -1,7 +1,8 @@
 namespace CoffeeBuddy.Client;
 
-/// <summary>Kommandozeile: <c>--user &lt;id&gt; --data &lt;ordner&gt; --server &lt;url&gt; --gallery</c> (Fake-User zum Testen).</summary>
-public sealed record CommandLine(string UserId, string DataDir, string? ServerUrl, bool Gallery)
+/// <summary>Kommandozeile: <c>--user &lt;id&gt; --data &lt;ordner&gt; --server &lt;url&gt; --gallery</c> (Fake-User zum Testen);
+/// <c>--restart</c> setzt der Client selbst beim Neustart nach einem Raum-Wechsel.</summary>
+public sealed record CommandLine(string UserId, string DataDir, string? ServerUrl, bool Gallery, bool Restarted = false)
 {
     public static string DefaultDataDir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CoffeeBuddy");
@@ -12,7 +13,7 @@ public sealed record CommandLine(string UserId, string DataDir, string? ServerUr
     {
         string user = defaultUser, data = defaultDataDir;
         string? server = null;
-        bool gallery = false;
+        bool gallery = false, restarted = false;
 
         for (int i = 0; i < args.Count; i++)
         {
@@ -22,12 +23,13 @@ public sealed record CommandLine(string UserId, string DataDir, string? ServerUr
                 case "--data": data = Value(args, ref i); break;
                 case "--server": server = Value(args, ref i).TrimEnd('/'); break;
                 case "--gallery": gallery = true; break;
+                case AppRestart.Flag: restarted = true; break;
                 default: throw new ArgumentException($"Unbekanntes Argument „{args[i]}“.");
             }
         }
 
         if (string.IsNullOrWhiteSpace(user)) throw new ArgumentException("--user darf nicht leer sein.");
-        return new CommandLine(user.Trim().ToLowerInvariant(), Path.GetFullPath(data), server, gallery);
+        return new CommandLine(user.Trim().ToLowerInvariant(), Path.GetFullPath(data), server, gallery, restarted);
     }
 
     private static string Value(IReadOnlyList<string> args, ref int i)

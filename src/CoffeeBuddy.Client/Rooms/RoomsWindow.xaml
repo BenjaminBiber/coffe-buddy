@@ -1,0 +1,248 @@
+<Window x:Class="CoffeeBuddy.Client.Rooms.RoomsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Coffee Buddy – Räume"
+        Width="560" SizeToContent="Height" MaxHeight="900" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Background="#2B2433"
+        FontFamily="Cascadia Mono, Consolas, Courier New" FontSize="13" Foreground="#3A2A2E"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- Gleiche Optik wie der Avatar-Editor -->
+        <Style x:Key="Card" TargetType="ContentControl">
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Border Background="#59000000" Margin="3,3,0,0" />
+                            <Border Background="#F6ECD9" BorderBrush="#3A2A2E" BorderThickness="3" Margin="0,0,3,3">
+                                <Border BorderBrush="#EAD9BD" BorderThickness="0,0,3,3" Padding="12">
+                                    <ContentPresenter />
+                                </Border>
+                            </Border>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#C8504A" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#8A7468" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style x:Key="PixelButton" TargetType="Button">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="#3A2A2E" />
+            <Setter Property="Background" Value="#FFF7E6" />
+            <Setter Property="BorderBrush" Value="#3A2A2E" />
+            <Setter Property="BorderThickness" Value="3" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Shadow" Background="#4D000000" Margin="2,2,0,0" />
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FFE9B8" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Shadow" Property="Visibility" Value="Hidden" />
+                                <Setter TargetName="Bd" Property="Margin" Value="2,2,0,0" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource PixelButton}">
+            <Setter Property="Background" Value="#C8504A" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+
+        <!-- Umschalter Beitreten / Erstellen: gewählt = rot -->
+        <Style x:Key="ModeToggle" TargetType="RadioButton">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid>
+                            <Border Background="#4D000000" Margin="2,2,0,0" />
+                            <Border x:Name="Bd" Background="#FFF7E6" BorderBrush="#3A2A2E" BorderThickness="3" Padding="10,5" Margin="0,0,2,2">
+                                <ContentPresenter x:Name="Text" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FFE9B8" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#C8504A" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PixelTextBox" TargetType="TextBox">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="BorderBrush" Value="#3A2A2E" />
+            <Setter Property="BorderThickness" Value="3" />
+            <Setter Property="Padding" Value="5,4" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Margin" Value="0,2,0,10" />
+        </Style>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="#8A7468" />
+        </Style>
+    </Window.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18,12,18,6">
+            <!-- Kopf -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                <TextBlock Text="☕ COFFEE BUDDY" FontSize="18" FontWeight="Bold" Foreground="#F6ECD9" VerticalAlignment="Center" />
+                <TextBlock Text="Räume" FontSize="12" Foreground="#B9A9C4" Margin="12,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Begrüßung beim ersten Start -->
+            <ContentControl Style="{StaticResource Card}" Visibility="{Binding IsSetup, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock TextWrapping="Wrap" FontWeight="Bold"
+                           Text="Willkommen! Coffee Buddy braucht einen Server. Alle in einem Raum sehen sich gegenseitig und können sich auf einen Kaffee einladen. Tritt einem Raum bei oder erstelle einen neuen." />
+            </ContentControl>
+
+            <!-- Gerade hinzugefügt / erstellt -->
+            <ContentControl Style="{StaticResource Card}" Visibility="{Binding HasAdded, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding AddedTitle}" Style="{StaticResource Heading}" />
+                    <TextBlock Text="{Binding AddedText}" TextWrapping="Wrap" />
+                    <StackPanel Visibility="{Binding AddedWasCreated, Converter={StaticResource BoolToVisibility}}" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding Added.ServerUrl}" Style="{StaticResource Hint}" />
+                        <TextBox Text="{Binding Added.Code, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource PixelTextBox}"
+                                 FontSize="22" HorizontalContentAlignment="Center" Margin="0,4,0,8" />
+                    </StackPanel>
+                    <WrapPanel Margin="0,6,0,0">
+                        <Button Content="{Binding UseAddedLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding UseAddedCommand}"
+                                Visibility="{Binding AddedCanSwitch, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="Code kopieren" Style="{StaticResource PixelButton}" Command="{Binding CopyAddedCodeCommand}"
+                                Visibility="{Binding AddedWasCreated, Converter={StaticResource BoolToVisibility}}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ContentControl>
+
+            <!-- Meine Räume -->
+            <ContentControl Style="{StaticResource Card}" Visibility="{Binding HasRooms, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="MEINE RÄUME" Style="{StaticResource Heading}" />
+                    <ItemsControl ItemsSource="{Binding Rooms}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Row" Background="#FFF7E6" BorderBrush="#3A2A2E" BorderThickness="3" Padding="10,8,4,2" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,6,2">
+                                            <Border x:Name="Badge" DockPanel.Dock="Right" Background="#4C9A5C" Padding="6,1" VerticalAlignment="Center" Visibility="Collapsed">
+                                                <TextBlock Text="AKTIV" Foreground="White" FontWeight="Bold" FontSize="11" />
+                                            </Border>
+                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding ServerUrl}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" Margin="0,0,6,8" />
+                                        <WrapPanel>
+                                            <Button Content="Wechseln" Style="{StaticResource PrimaryButton}"
+                                                    Command="{Binding DataContext.SwitchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanSwitch, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Code kopieren" Style="{StaticResource PixelButton}"
+                                                    Command="{Binding DataContext.CopyCodeCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                            <Button Content="{Binding LeaveLabel}" Style="{StaticResource PixelButton}"
+                                                    Command="{Binding DataContext.LeaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                        <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
+                                        <Setter TargetName="Row" Property="Background" Value="#FFE9B8" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding Status}" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </ContentControl>
+
+            <!-- Beitreten / erstellen -->
+            <ContentControl Style="{StaticResource Card}">
+                <StackPanel IsEnabled="{Binding IsIdle}">
+                    <TextBlock Text="RAUM HINZUFÜGEN" Style="{StaticResource Heading}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <RadioButton Content="Beitreten" GroupName="mode" Style="{StaticResource ModeToggle}" IsChecked="{Binding IsJoining}" />
+                        <RadioButton Content="Neu erstellen" GroupName="mode" Style="{StaticResource ModeToggle}" IsChecked="{Binding IsCreating}" />
+                    </StackPanel>
+
+                    <TextBlock Text="Server-Adresse" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="ServerBox" Style="{StaticResource PixelTextBox}" Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <StackPanel Visibility="{Binding IsJoining, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Raum-Code" Style="{StaticResource FieldLabel}" />
+                        <TextBox x:Name="CodeBox" Style="{StaticResource PixelTextBox}" CharacterCasing="Upper"
+                                 Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsCreating, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Name des Raums" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PixelTextBox}" MaxLength="40" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="Ersteller-Schlüssel (nur falls der Server einen verlangt)" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PixelTextBox}" Text="{Binding CreateKey, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Error}" Foreground="#C8504A" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,8">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <WrapPanel>
+                        <Button Content="{Binding SubmitLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding SubmitCommand}" IsDefault="True" />
+                        <Button Content="Beenden" Style="{StaticResource PixelButton}" Click="OnCancelClick"
+                                Visibility="{Binding IsSetup, Converter={StaticResource BoolToVisibility}}" />
+                    </WrapPanel>
+                </StackPanel>
+            </ContentControl>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

@@ -4,7 +4,8 @@ services:
     restart: unless-stopped
     environment:
       ASPNETCORE_URLS: http://+:8080
-      CoffeeBuddy__TeamKey: ${CB_TEAM_KEY}
+      CoffeeBuddy__TeamKey: ${CB_TEAM_KEY:-}
+      CoffeeBuddy__CreateRoomKey: ${CB_CREATE_ROOM_KEY:-}
       ConnectionStrings__Db: Data Source=/data/coffeebuddy.db
     volumes:
       - coffee-data:/data
