@@ -7,8 +7,23 @@ public class CoffeeBuddyOptions
 {
     public const string Section = "CoffeeBuddy";
 
-    /// <summary>Gemeinsamer Team-Schlüssel; ohne ihn startet der Server nicht.</summary>
+    /// <summary>
+    /// Optional, aus der Zeit vor den Räumen: ist er gesetzt, gibt es einen festen Raum (<see cref="TeamName"/>),
+    /// dessen Code dieser Schlüssel ist. Bestehende Clients mit diesem Schlüssel funktionieren so weiter.
+    /// </summary>
     public string TeamKey { get; set; } = "";
+
+    /// <summary>Name des Raums zum <see cref="TeamKey"/>.</summary>
+    public string TeamName { get; set; } = "Team";
+
+    /// <summary>
+    /// Optional: nur wer diesen Schlüssel kennt, darf neue Räume anlegen (Header <see cref="RoomRoutes.CreateKeyHeader"/>).
+    /// Leer = jeder, der den Server erreicht, darf Räume erstellen.
+    /// </summary>
+    public string CreateRoomKey { get; set; } = "";
+
+    /// <summary>Höchstens so viele neue Räume pro Minute (über alle Clients).</summary>
+    public int RoomsPerMinute { get; set; } = 10;
 
     /// <summary>Konfigurierte Anfragetypen; leer = <see cref="RequestType.Defaults"/>
     /// (kein Vorbelegen, weil der Binder Listen ergänzt statt ersetzt).</summary>

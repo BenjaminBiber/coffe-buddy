@@ -18,6 +18,8 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
     private readonly HubConnection _hub;
     private volatile Profile _me;
     private readonly ILogger<BuddyConnection> _logger;
+    private readonly CommandLine _cli;
+    private readonly AppSettings _settings;
     private readonly CancellationTokenSource _stop = new();
     private Task _runLoop = Task.CompletedTask;
 
@@ -31,11 +33,13 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         Action<Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions>? configureHttp)
     {
         _logger = logger;
+        _cli = cli;
+        _settings = settings;
         _me = new Profile(cli.UserId, settings.DisplayName);
         _hub = new HubConnectionBuilder()
             .WithUrl(settings.ServerUrl.TrimEnd('/') + HubRoutes.Buddy, o =>
             {
-                o.Headers[HubRoutes.TeamKeyHeader] = settings.TeamKey;
+                o.Headers[HubRoutes.RoomCodeHeader] = settings.RoomCode;
                 configureHttp?.Invoke(o);
             })
             .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
@@ -161,11 +165,29 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
             _logger.LogInformation("Angemeldet als {UserId}, {Count} online", _me.UserId, buddies.Count);
             SetStatus(ConnectionStatus.Connected);
             BuddiesChanged?.Invoke(buddies);
+            _ = RefreshRoomNameAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Join fehlgeschlagen");
             throw;
+        }
+    }
+
+    /// <summary>Übernimmt den Raum-Namen vom Server (z. B. nach dem Umstieg vom alten Team-Schlüssel, da fehlt er noch).</summary>
+    private async Task RefreshRoomNameAsync()
+    {
+        try
+        {
+            var room = await _hub.InvokeAsync<RoomInfo>(nameof(IBuddyHub.GetRoom));
+            if (room.Name == _settings.RoomName) return;
+            _settings.RoomName = room.Name;
+            _settings.Remember(_settings.CurrentRoom);
+            _settings.Save(_cli.DataDir);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Raum-Name nicht abgefragt");
         }
     }
 

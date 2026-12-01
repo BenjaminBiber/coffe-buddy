@@ -21,6 +21,33 @@ public class SqliteDatabase
             muted_id TEXT NOT NULL COLLATE NOCASE,
             PRIMARY KEY(user_id, muted_id));
         """,
+        // Räume: Profile und Stummschaltungen gehören ab jetzt zu einem Raum; Bestehendes wandert in den
+        // Raum des alten Team-Schlüssels (RoomStore.LegacyRoomId).
+        """
+        CREATE TABLE rooms(
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            code_hash TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL);
+        CREATE TABLE profiles_v2(
+            room_id TEXT NOT NULL,
+            user_id TEXT NOT NULL COLLATE NOCASE,
+            display_name TEXT NOT NULL,
+            avatar_json TEXT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY(room_id, user_id));
+        INSERT INTO profiles_v2 SELECT 'team', user_id, display_name, avatar_json, updated_at FROM profiles;
+        DROP TABLE profiles;
+        ALTER TABLE profiles_v2 RENAME TO profiles;
+        CREATE TABLE mutes_v2(
+            room_id TEXT NOT NULL,
+            user_id TEXT NOT NULL COLLATE NOCASE,
+            muted_id TEXT NOT NULL COLLATE NOCASE,
+            PRIMARY KEY(room_id, user_id, muted_id));
+        INSERT INTO mutes_v2 SELECT 'team', user_id, muted_id FROM mutes;
+        DROP TABLE mutes;
+        ALTER TABLE mutes_v2 RENAME TO mutes;
+        """,
     ];
 
     private readonly string _connectionString;

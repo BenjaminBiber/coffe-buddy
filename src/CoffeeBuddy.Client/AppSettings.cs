@@ -1,34 +1,98 @@
-using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client;
 
+/// <summary>Ein Raum, in dem man schon war: Server, Code und Name (für den Raum-Wechsel im Tray-Menü).</summary>
+public sealed record SavedRoom(string ServerUrl, string Code, string Name)
+{
+    public bool SameAs(string serverUrl, string code) =>
+        string.Equals(AppSettings.NormalizeUrl(ServerUrl), AppSettings.NormalizeUrl(serverUrl), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(AppSettings.NormalizeCode(Code), AppSettings.NormalizeCode(code), StringComparison.Ordinal);
+}
+
 /// <summary>Einstellungen pro Nutzer in <c>&lt;data&gt;/settings.json</c>.</summary>
+/// <remarks>
+/// Server und Raum sind nicht im Build enthalten: wer die App installiert, gibt beim ersten Start den Server an
+/// und tritt einem Raum bei bzw. erstellt einen (<see cref="RoomSetupDialog"/>).
+/// </remarks>
 public sealed class AppSettings
 {
     public const string FileName = "settings.json";
 
     public string ServerUrl { get; set; } = DefaultServerUrl;
-    public string TeamKey { get; set; } = DefaultTeamKey;
+    /// <summary>Code des aktuellen Raums (früher „Team-Schlüssel“).</summary>
+    public string RoomCode { get; set; } = DefaultRoomCode;
+    /// <summary>Anzeigename des aktuellen Raums (vom Server).</summary>
+    public string RoomName { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public bool SoundOn { get; set; } = true;
 
-    /// <summary>Stummgeschaltete Buddies (User-Ids); der Server speichert das ebenfalls, hier nur für die Menüanzeige.</summary>
+    /// <summary>Alle Räume, in denen man schon war (inklusive des aktuellen).</summary>
+    public List<SavedRoom> Rooms { get; set; } = [];
+
+    /// <summary>Stummgeschaltete Buddies (User-Ids) im aktuellen Raum; der Server speichert das ebenfalls, hier nur für die Menüanzeige.</summary>
     public List<string> MutedBuddies { get; set; } = [];
 
     /// <summary>Eigenes Avatar-Rezept (Kopie des Server-Stands, für Offline-Anzeige); null = noch keins gebaut.</summary>
     public AvatarRecipe? Avatar { get; set; }
 
-    public static string DefaultServerUrl { get; } =
-        typeof(AppSettings).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .FirstOrDefault(a => a.Key == "DefaultServerUrl")?.Value is { Length: > 0 } url ? url : "http://localhost:5080";
+    /// <summary>Nur zum Lesen alter Dateien: der Team-Schlüssel wird beim Laden zum <see cref="RoomCode"/>.</summary>
+    [JsonPropertyName("teamKey"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacyTeamKey { get; set; }
 
 #if DEBUG
-    public const string DefaultTeamKey = "dev-team-key";
+    public const string DefaultServerUrl = "http://localhost:5080";
+    public const string DefaultRoomCode = "dev-team-key";
 #else
-    public const string DefaultTeamKey = "";
+    public const string DefaultServerUrl = "";
+    public const string DefaultRoomCode = "";
 #endif
+
+    /// <summary>Server und Raum sind bekannt; sonst fragt der Client beim Start danach.</summary>
+    [JsonIgnore]
+    public bool IsConfigured => ServerUrl.Length > 0 && RoomCode.Length > 0;
+
+    [JsonIgnore]
+    public SavedRoom CurrentRoom => new(ServerUrl, RoomCode, RoomName.Length > 0 ? RoomName : "Raum");
+
+    /// <summary>Macht <paramref name="room"/> zum aktuellen Raum und merkt ihn sich in <see cref="Rooms"/>.</summary>
+    public void UseRoom(SavedRoom room)
+    {
+        var changed = !room.SameAs(ServerUrl, RoomCode);
+        ServerUrl = NormalizeUrl(room.ServerUrl);
+        RoomCode = room.Code.Trim();
+        RoomName = room.Name;
+        if (changed) MutedBuddies.Clear();
+        Remember(CurrentRoom);
+    }
+
+    /// <summary>Nimmt den Raum auf bzw. aktualisiert seinen Namen.</summary>
+    public void Remember(SavedRoom room)
+    {
+        var index = Rooms.FindIndex(r => r.SameAs(room.ServerUrl, room.Code));
+        if (index >= 0) Rooms[index] = room;
+        else Rooms.Add(room);
+    }
+
+    /// <summary>Vergisst den Raum. War es der aktuelle, ist danach keiner mehr gewählt.</summary>
+    public void Forget(SavedRoom room)
+    {
+        Rooms.RemoveAll(r => r.SameAs(room.ServerUrl, room.Code));
+        if (room.SameAs(ServerUrl, RoomCode))
+        {
+            RoomCode = "";
+            RoomName = "";
+            MutedBuddies.Clear();
+        }
+    }
+
+    public static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');
+
+    /// <summary>Wie der Server vergleicht: ohne Leerzeichen und Bindestriche, Großbuchstaben.</summary>
+    public static string NormalizeCode(string code) =>
+        new(code.Where(c => !char.IsWhiteSpace(c) && c != '-').Select(char.ToUpperInvariant).ToArray());
 
     public static string PathFor(string dataDir) => Path.Combine(dataDir, FileName);
 
@@ -44,7 +108,16 @@ public sealed class AppSettings
         }
         settings ??= new AppSettings();
         if (string.IsNullOrWhiteSpace(settings.DisplayName)) settings.DisplayName = defaultDisplayName;
-        if (string.IsNullOrWhiteSpace(settings.ServerUrl)) settings.ServerUrl = DefaultServerUrl;
+        settings.ServerUrl = NormalizeUrl(settings.ServerUrl ?? "");
+        settings.RoomCode ??= "";
+        settings.RoomName ??= "";
+        settings.Rooms ??= [];
+        // Alte Dateien haben nur „teamKey“ (neue schreiben ihn nie), also gewinnt er.
+        if (settings.LegacyTeamKey is { Length: > 0 } legacy)
+            settings.RoomCode = legacy;
+        settings.LegacyTeamKey = null;
+        if (settings.IsConfigured && !settings.Rooms.Any(r => r.SameAs(settings.ServerUrl, settings.RoomCode)))
+            settings.Rooms.Add(settings.CurrentRoom);
         return settings;
     }
 

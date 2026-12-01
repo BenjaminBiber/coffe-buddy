@@ -8,14 +8,15 @@ public interface IMuteStore
     void SetMuted(string userId, string buddyId, bool muted);
 }
 
-/// <summary>Stumm-Liste in SQLite (Tabelle <c>mutes</c>); überlebt Neustarts.</summary>
-public class SqliteMuteStore(SqliteDatabase db) : IMuteStore
+/// <summary>Stumm-Liste eines Raums in SQLite (Tabelle <c>mutes</c>); überlebt Neustarts.</summary>
+public class SqliteMuteStore(SqliteDatabase db, string roomId) : IMuteStore
 {
     public bool IsMuted(string userId, string buddyId)
     {
         using var connection = db.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT 1 FROM mutes WHERE user_id = $u AND muted_id = $m;";
+        cmd.CommandText = "SELECT 1 FROM mutes WHERE room_id = $r AND user_id = $u AND muted_id = $m;";
+        cmd.Parameters.AddWithValue("$r", roomId);
         cmd.Parameters.AddWithValue("$u", userId);
         cmd.Parameters.AddWithValue("$m", buddyId);
         return cmd.ExecuteScalar() is not null;
@@ -26,8 +27,9 @@ public class SqliteMuteStore(SqliteDatabase db) : IMuteStore
         using var connection = db.Open();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = muted
-            ? "INSERT OR IGNORE INTO mutes(user_id, muted_id) VALUES ($u, $m);"
-            : "DELETE FROM mutes WHERE user_id = $u AND muted_id = $m;";
+            ? "INSERT OR IGNORE INTO mutes(room_id, user_id, muted_id) VALUES ($r, $u, $m);"
+            : "DELETE FROM mutes WHERE room_id = $r AND user_id = $u AND muted_id = $m;";
+        cmd.Parameters.AddWithValue("$r", roomId);
         cmd.Parameters.AddWithValue("$u", userId);
         cmd.Parameters.AddWithValue("$m", buddyId);
         cmd.ExecuteNonQuery();
