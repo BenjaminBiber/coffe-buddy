@@ -145,7 +145,8 @@ public class RequestService(
             if (entry.Confirmed)
                 throw new HubException("Ihr seid schon verabredet");
 
-            var response = new BuddyResponse(entry.UserId, kind, kind == ResponseKind.Later ? laterMinutes : null, now);
+            var response = new BuddyResponse(entry.UserId, kind, kind == ResponseKind.Later ? laterMinutes : null, now,
+                registry.Find(entry.UserId)?.Avatar);
             entry.Response = response;
             outbox.Add(() => notifier.User(request.From).ReceiveResponse(request.Id, response));
         }

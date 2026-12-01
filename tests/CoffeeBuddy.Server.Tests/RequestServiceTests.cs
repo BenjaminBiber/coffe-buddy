@@ -241,6 +241,19 @@ public class RequestServiceTests
         Assert.Equal(new BuddyResponse("bob", kind, laterMinutes, Start.AddMinutes(1)), sent.Args[1]);
     }
 
+    [Fact]
+    public async Task Respond_CarriesResponderAvatar()
+    {
+        var avatar = new AvatarRecipe { Name = "Bob" };
+        _registry.SetAvatar("bob", avatar);
+        var id = await Send();
+
+        await _service.Respond("bob", id, ResponseKind.Accept, null);
+
+        var sent = Assert.Single(_notifier.To("alice", nameof(IBuddyClient.ReceiveResponse)));
+        Assert.Same(avatar, ((BuddyResponse)sent.Args[1]!).ResponderAvatar);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(0)]

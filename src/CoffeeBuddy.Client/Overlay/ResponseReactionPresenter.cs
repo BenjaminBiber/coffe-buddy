@@ -32,7 +32,7 @@ public sealed class ResponseReactionPresenter : IReminderPresenter, Messages.IMe
     private void OnResponse(Guid requestId, BuddyResponse response)
     {
         var typeId = _outgoing.Find(requestId)?.TypeId ?? "none";
-        var request = RequestOf(requestId, response.ResponderId, typeId);
+        var request = RequestOf(requestId, response.ResponderId, typeId, response.ResponderAvatar);
         _overlay.Enqueue(OverlayItem.ForReaction(request, response.Kind,
             RequestTexts.Reaction(request.FromDisplayName, response.Kind, response.LaterMinutes)));
     }
@@ -50,10 +50,11 @@ public sealed class ResponseReactionPresenter : IReminderPresenter, Messages.IMe
     }
 
     /// <summary>Anfrage aus Sicht der anderen Person: sie ist es, die im Overlay erscheint.</summary>
-    internal BuddyRequest RequestOf(Guid requestId, string userId, string typeId)
+    /// <param name="avatar">Vom Server mitgeschickter Avatar; sonst aus der Buddy-Liste.</param>
+    internal BuddyRequest RequestOf(Guid requestId, string userId, string typeId, AvatarRecipe? avatar = null)
     {
         var name = _directory.NameOf(userId);
-        var avatar = AvatarOf(userId) ?? new AvatarRecipe { Name = name };
+        avatar ??= AvatarOf(userId) ?? new AvatarRecipe { Name = name };
         var now = _time.GetUtcNow();
         return new BuddyRequest(requestId, typeId, userId, name, avatar, now, now);
     }

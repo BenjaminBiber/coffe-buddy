@@ -32,7 +32,9 @@ public record BuddyRequest(
 
 public enum ResponseKind { Accept, Decline, Later }
 
-public record BuddyResponse(string ResponderId, ResponseKind Kind, int? LaterMinutes, DateTimeOffset At);
+/// <param name="ResponderAvatar">Avatar des Antwortgebers, damit der Absender ihn zeigen kann; ältere Server schicken keinen.</param>
+public record BuddyResponse(string ResponderId, ResponseKind Kind, int? LaterMinutes, DateTimeOffset At,
+    AvatarRecipe? ResponderAvatar = null);
 
 /// <summary>Zustellstatus je Empfänger. Stummgeschaltet erscheint dem Absender als <see cref="Delivered"/>.</summary>
 public enum DeliveryState { Delivered, Buffered, Away, Expired }
