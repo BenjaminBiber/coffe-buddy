@@ -30,6 +30,7 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="Velopack" />
+    <PackageReference Include="XamlAnimatedGif" />
   </ItemGroup>
 
   <ItemGroup>

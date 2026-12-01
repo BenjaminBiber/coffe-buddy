@@ -32,7 +32,10 @@ public interface IBuddyConnection
     /// <summary>Freigeschaltete Premium-Optionen (<see cref="AvatarShop"/>).</summary>
     Task<IReadOnlyList<string>> GetUnlocksAsync();
     Task<RedeemResult> RedeemUnlockCodeAsync(string code);
-    Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text);
+    /// <param name="gifId">Optional: GIF aus <see cref="SearchGifsAsync"/>.</param>
+    Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text, string? gifId = null);
+    /// <summary>GIF-Suche über den Server (Giphy); leer = gerade beliebte. Wirft, wenn der Server keine GIFs kann.</summary>
+    Task<IReadOnlyList<GifInfo>> SearchGifsAsync(string query);
     /// <summary>Ändert den Anzeigenamen; ist die Verbindung offen, meldet sich der Client damit neu an.</summary>
     Task SetDisplayNameAsync(string displayName);
     Task SetPresenceAsync(PresenceState state);

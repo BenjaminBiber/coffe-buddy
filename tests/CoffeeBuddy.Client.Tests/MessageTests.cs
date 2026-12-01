@@ -26,6 +26,20 @@ public sealed class MessageTests : IDisposable
     }
 
     [Fact]
+    public async Task Send_WithGif_PassesGifId()
+    {
+        await Sender().SendAsync(["bob"], Emotion.Happy, "", "abc123");
+        Assert.Equal("SendMessage bob Happy  gif:abc123", Assert.Single(_f.Connection.Calls));
+    }
+
+    [Fact]
+    public async Task Send_InvalidGifId_FailsBeforeServer()
+    {
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Sender().SendAsync(["bob"], Emotion.Happy, "", "../evil"));
+        Assert.Empty(_f.Connection.Calls);
+    }
+
+    [Fact]
     public async Task Send_ReportsBuddiesNotReached()
     {
         _f.Connection.NextMessageResult = new MessageResult(["lisa"]);

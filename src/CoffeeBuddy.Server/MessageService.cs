@@ -15,10 +15,12 @@ public class MessageService(
     TimeProvider time,
     ILogger<MessageService> logger)
 {
-    public async Task<MessageResult> SendMessage(string from, string[]? targets, Emotion emotion, string? text)
+    public async Task<MessageResult> SendMessage(string from, string[]? targets, Emotion emotion, string? text, string? gifId = null)
     {
         if (!Enum.IsDefined(emotion))
             throw new HubException("Unbekannte Emotion");
+        if (gifId is not null && !Gifs.IsValidId(gifId))
+            throw new HubException("Ungültiges GIF");
         var body = (text ?? "").Trim();
         if (body.Length > BuddyMessage.MaxTextLength)
             throw new HubException($"Die Nachricht ist zu lang (höchstens {BuddyMessage.MaxTextLength} Zeichen)");
@@ -31,7 +33,7 @@ public class MessageService(
 
         var sender = registry.Find(from) ?? throw new HubException("Nicht angemeldet");
         var now = time.GetUtcNow();
-        var message = new BuddyMessage(Guid.NewGuid(), sender.UserId, sender.DisplayName, sender.Avatar, emotion, body, now);
+        var message = new BuddyMessage(Guid.NewGuid(), sender.UserId, sender.DisplayName, sender.Avatar, emotion, body, now, gifId);
         var notReached = new List<string>();
 
         foreach (var id in recipients)

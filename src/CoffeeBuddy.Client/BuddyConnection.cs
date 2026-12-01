@@ -113,8 +113,13 @@ public sealed class BuddyConnection : IBuddyConnection, IAsyncDisposable
     public Task<RedeemResult> RedeemUnlockCodeAsync(string code) =>
         _hub.InvokeAsync<RedeemResult>(nameof(IBuddyHub.RedeemUnlockCode), code);
 
-    public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text) =>
-        _hub.InvokeAsync<MessageResult>(nameof(IBuddyHub.SendMessage), targets, emotion, text);
+    public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text, string? gifId = null) =>
+        gifId is null
+            ? _hub.InvokeAsync<MessageResult>(nameof(IBuddyHub.SendMessage), targets, emotion, text)
+            : _hub.InvokeAsync<MessageResult>(nameof(IBuddyHub.SendGifMessage), targets, emotion, text, gifId);
+
+    public Task<IReadOnlyList<GifInfo>> SearchGifsAsync(string query) =>
+        _hub.InvokeAsync<IReadOnlyList<GifInfo>>(nameof(IBuddyHub.SearchGifs), query);
 
     public async Task SetDisplayNameAsync(string displayName)
     {

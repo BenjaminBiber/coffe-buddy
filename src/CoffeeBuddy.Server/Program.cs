@@ -44,6 +44,8 @@ builder.Services.AddSingleton(sp =>
 });
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddSingleton<UnlockStore>();
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<IGifSearch, GiphyGifSearch>(c => c.Timeout = TimeSpan.FromSeconds(10));
 builder.Services.AddHealthChecks();
 builder.Services.AddRateLimiter(o =>
 {
