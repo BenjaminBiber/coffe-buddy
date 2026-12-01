@@ -68,14 +68,36 @@ public record MessageResult(IReadOnlyList<string> NotReached);
 public static class HubRoutes
 {
     public const string Buddy = "/hub";
-    public const string TeamKeyHeader = "X-CoffeeBuddy-Key";
+    /// <summary>Raum-Code (früher Team-Schlüssel); bestimmt, in welchem Raum die Verbindung landet.</summary>
+    public const string RoomCodeHeader = "X-CoffeeBuddy-Key";
 }
+
+/// <summary>HTTP-Endpunkte für Räume (Gruppen).</summary>
+public static class RoomRoutes
+{
+    /// <summary>POST <see cref="CreateRoomRequest"/> → <see cref="CreatedRoom"/>.</summary>
+    public const string Rooms = "/rooms";
+    /// <summary>GET mit Header <see cref="HubRoutes.RoomCodeHeader"/> → <see cref="RoomInfo"/> oder 401.</summary>
+    public const string Current = "/rooms/current";
+    /// <summary>Nur nötig, wenn der Server das Erstellen von Räumen mit einem Schlüssel schützt.</summary>
+    public const string CreateKeyHeader = "X-CoffeeBuddy-Create-Key";
+    public const int MaxNameLength = 40;
+}
+
+public record CreateRoomRequest(string Name);
+
+public record RoomInfo(string Id, string Name);
+
+/// <summary>Antwort beim Erstellen; den <see cref="Code"/> gibt es nur hier im Klartext.</summary>
+public record CreatedRoom(string Id, string Name, string Code);
 
 public interface IBuddyHub
 {
     Task<IReadOnlyList<BuddyInfo>> Join(Profile me);
     /// <summary>"pong &lt;serverzeit&gt;" für den Verbindungstest.</summary>
     Task<string> Ping();
+    /// <summary>Raum dieser Verbindung.</summary>
+    Task<RoomInfo> GetRoom();
     Task<IReadOnlyList<RequestType>> GetRequestTypes();
     Task SetPresence(PresenceState state);
     /// <param name="targets">null = alle</param>

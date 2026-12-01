@@ -3,24 +3,27 @@ using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Server;
 
-/// <summary>Anzeigenamen und Avatar-Rezepte in SQLite; Rezepte aller bekannten Nutzer liegen zusätzlich im Speicher.</summary>
+/// <summary>Anzeigenamen und Avatar-Rezepte eines Raums in SQLite; Rezepte aller bekannten Nutzer liegen zusätzlich im Speicher.</summary>
 public class ProfileStore
 {
     private readonly SqliteDatabase _db;
+    private readonly string _roomId;
     private readonly TimeProvider _time;
     private readonly ILogger<ProfileStore> _logger;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, AvatarRecipe> _avatars = new(StringComparer.OrdinalIgnoreCase);
 
-    public ProfileStore(SqliteDatabase db, TimeProvider time, ILogger<ProfileStore> logger)
+    public ProfileStore(SqliteDatabase db, string roomId, TimeProvider time, ILogger<ProfileStore> logger)
     {
         _db = db;
+        _roomId = roomId;
         _time = time;
         _logger = logger;
 
         using var connection = _db.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT user_id, avatar_json FROM profiles WHERE avatar_json IS NOT NULL;";
+        cmd.CommandText = "SELECT user_id, avatar_json FROM profiles WHERE room_id = $r AND avatar_json IS NOT NULL;";
+        cmd.Parameters.AddWithValue("$r", _roomId);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
             if (Parse(reader.GetString(0), reader.GetString(1)) is { } recipe)
@@ -34,9 +37,10 @@ public class ProfileStore
         using var connection = _db.Open();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO profiles(user_id, display_name, avatar_json, updated_at) VALUES ($id, $name, NULL, $now)
-            ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name, updated_at = excluded.updated_at;
+            INSERT INTO profiles(room_id, user_id, display_name, avatar_json, updated_at) VALUES ($r, $id, $name, NULL, $now)
+            ON CONFLICT(room_id, user_id) DO UPDATE SET display_name = excluded.display_name, updated_at = excluded.updated_at;
             """;
+        cmd.Parameters.AddWithValue("$r", _roomId);
         cmd.Parameters.AddWithValue("$id", profile.UserId);
         cmd.Parameters.AddWithValue("$name", profile.DisplayName);
         cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToString("O"));
@@ -51,9 +55,10 @@ public class ProfileStore
         using var connection = _db.Open();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """
-            INSERT INTO profiles(user_id, display_name, avatar_json, updated_at) VALUES ($id, $id, $json, $now)
-            ON CONFLICT(user_id) DO UPDATE SET avatar_json = excluded.avatar_json, updated_at = excluded.updated_at;
+            INSERT INTO profiles(room_id, user_id, display_name, avatar_json, updated_at) VALUES ($r, $id, $id, $json, $now)
+            ON CONFLICT(room_id, user_id) DO UPDATE SET avatar_json = excluded.avatar_json, updated_at = excluded.updated_at;
             """;
+        cmd.Parameters.AddWithValue("$r", _roomId);
         cmd.Parameters.AddWithValue("$id", userId);
         cmd.Parameters.AddWithValue("$json", JsonSerializer.Serialize(clean, CoffeeBuddyJson.Options));
         cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToString("O"));

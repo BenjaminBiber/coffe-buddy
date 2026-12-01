@@ -3,6 +3,7 @@ using CoffeeBuddy.Client.Editor;
 using CoffeeBuddy.Client.Overlay;
 using CoffeeBuddy.Client.Presence;
 using CoffeeBuddy.Client.Requests;
+using CoffeeBuddy.Client.Rooms;
 using CoffeeBuddy.Client.Tray;
 using CoffeeBuddy.Client.Updates;
 using Microsoft.Extensions.DependencyInjection;
@@ -40,7 +41,7 @@ public partial class App : Application
 #endif
 
         _singleInstance = new Mutex(true, $"CoffeeBuddy-{cli.UserId}", out bool first);
-        if (!first)
+        if (!first && !(cli.Restarted && AppRestart.WaitForPreviousInstance(_singleInstance)))
         {
             _singleInstance.Dispose();
             _singleInstance = null;
@@ -52,11 +53,10 @@ public partial class App : Application
         var settings = AppSettings.Load(cli.DataDir, defaultDisplayName: cli.UserId == Environment.UserName.ToLowerInvariant()
             ? Environment.UserName : cli.UserId);
         if (cli.ServerUrl is not null) settings.ServerUrl = cli.ServerUrl;
-        if (string.IsNullOrEmpty(settings.TeamKey))
+        if (!settings.IsConfigured)
         {
-            var dialog = new TeamKeyDialog();
-            if (dialog.ShowDialog() != true) { Shutdown(); return; }
-            settings.TeamKey = dialog.TeamKey;
+            // Server und Raum stecken nicht im Build: beim ersten Start (oder nach „Raum verlassen“) fragen.
+            if (RoomsController.RunSetup(settings, cli, new RoomApi()) is null) { Shutdown(); return; }
         }
         settings.Save(cli.DataDir);
 
@@ -72,6 +72,7 @@ public partial class App : Application
         builder.Services.AddSingleton<TrayIconService>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<TrayIconService>());
         builder.Services.AddSingleton<ITrayMenuContributor, OnlineBuddiesMenu>();
+        builder.Services.AddRooms();
         builder.Services.AddSingleton<ITrayMenuContributor, ExitMenu>();
         builder.Services.AddRequests();
         builder.Services.AddAvatarEditor();
@@ -87,7 +88,7 @@ public partial class App : Application
         _host.Services.StartAvatarEditor();
         _host.Services.StartPresence();
         await _host.StartAsync();
-        _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server}", cli.UserId, settings.ServerUrl);
+        _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server} (Raum {Room})", cli.UserId, settings.ServerUrl, settings.RoomName);
     }
 
     protected override void OnExit(ExitEventArgs e)

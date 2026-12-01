@@ -9,7 +9,8 @@ public interface IRequestNotifier
     IBuddyClient User(string userId);
 }
 
-public class HubRequestNotifier(IHubContext<BuddyHub, IBuddyClient> hub) : IRequestNotifier
+/// <summary>Erreicht einen Nutzer innerhalb eines Raums.</summary>
+public class HubRequestNotifier(IHubContext<BuddyHub, IBuddyClient> hub, string roomId) : IRequestNotifier
 {
-    public IBuddyClient User(string userId) => hub.Clients.Group(BuddyHub.UserGroup(userId));
+    public IBuddyClient User(string userId) => hub.Clients.Group(Room.UserGroup(roomId, userId));
 }

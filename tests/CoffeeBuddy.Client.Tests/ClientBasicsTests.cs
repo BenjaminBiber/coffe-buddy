@@ -49,19 +49,19 @@ public sealed class AppSettingsTests : IDisposable
         var s = AppSettings.Load(_dir, "Alice");
         Assert.Equal("Alice", s.DisplayName);
         Assert.Equal("http://localhost:5080", s.ServerUrl);
-        Assert.Equal(AppSettings.DefaultTeamKey, s.TeamKey);
+        Assert.Equal(AppSettings.DefaultRoomCode, s.RoomCode);
         Assert.True(s.SoundOn);
     }
 
     [Fact]
     public void RoundTrip_InDataFolder()
     {
-        new AppSettings { ServerUrl = "https://cb.example", TeamKey = "secret", DisplayName = "Alice A.", SoundOn = false }.Save(_dir);
+        new AppSettings { ServerUrl = "https://cb.example", RoomCode = "secret", DisplayName = "Alice A.", SoundOn = false }.Save(_dir);
 
         Assert.True(File.Exists(Path.Combine(_dir, "settings.json")));
         var s = AppSettings.Load(_dir, "fallback");
         Assert.Equal("https://cb.example", s.ServerUrl);
-        Assert.Equal("secret", s.TeamKey);
+        Assert.Equal("secret", s.RoomCode);
         Assert.Equal("Alice A.", s.DisplayName);
         Assert.False(s.SoundOn);
     }

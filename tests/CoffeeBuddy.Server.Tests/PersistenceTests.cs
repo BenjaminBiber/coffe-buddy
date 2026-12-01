@@ -26,7 +26,7 @@ public class PersistenceTests : IAsyncDisposable
             .WithUrl(new Uri(factory.Server.BaseAddress, HubRoutes.Buddy), HttpTransportType.LongPolling, o =>
             {
                 o.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
-                o.Headers[HubRoutes.TeamKeyHeader] = HubFactory.Key;
+                o.Headers[HubRoutes.RoomCodeHeader] = HubFactory.Key;
             })
             .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
             .Build();
@@ -60,14 +60,14 @@ public class PersistenceTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Schema_IsCreatedOnStart_WithVersion1()
+    public void Schema_IsCreatedOnStart_WithVersion2()
     {
         var factory = Start();
         _ = factory.Server;
 
-        Assert.Equal(1, factory.Services.GetRequiredService<SqliteDatabase>().Version);
+        Assert.Equal(2, factory.Services.GetRequiredService<SqliteDatabase>().Version);
         // zweiter Start migriert nicht erneut
-        Assert.Equal(1, new SqliteDatabase($"Data Source={_dbPath}").Version);
+        Assert.Equal(2, new SqliteDatabase($"Data Source={_dbPath}").Version);
     }
 
     [Fact]
@@ -121,8 +121,8 @@ public class PersistenceTests : IAsyncDisposable
         await first.DisposeAsync();
 
         var second = Start();
-        Assert.True(second.Services.GetRequiredService<IMuteStore>().IsMuted("bob", "carol"));
-        Assert.False(second.Services.GetRequiredService<IMuteStore>().IsMuted("carol", "bob"));
+        Assert.True(new SqliteMuteStore(second.Services.GetRequiredService<SqliteDatabase>(), RoomStore.LegacyRoomId).IsMuted("bob", "carol"));
+        Assert.False(new SqliteMuteStore(second.Services.GetRequiredService<SqliteDatabase>(), RoomStore.LegacyRoomId).IsMuted("carol", "bob"));
 
         await using var alice2 = Connect(second);
         await alice2.StartAsync();
@@ -150,17 +150,44 @@ public class PersistenceTests : IAsyncDisposable
             connection.Open();
             using var cmd = connection.CreateCommand();
             cmd.CommandText = """
-                INSERT INTO profiles VALUES ('broken', 'B', '{kein json', '2026-01-01');
-                INSERT INTO profiles VALUES ('odd', 'O', '{"hair":"glatze","colors":{"skin":"blau"}}', '2026-01-01');
+                INSERT INTO profiles VALUES ('team', 'broken', 'B', '{kein json', '2026-01-01');
+                INSERT INTO profiles VALUES ('team', 'odd', 'O', '{"hair":"glatze","colors":{"skin":"blau"}}', '2026-01-01');
                 """;
             cmd.ExecuteNonQuery();
         }
 
-        var store = Start().Services.GetRequiredService<ProfileStore>();
+        var store = new ProfileStore(Start().Services.GetRequiredService<SqliteDatabase>(), RoomStore.LegacyRoomId,
+            TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<ProfileStore>.Instance);
 
         Assert.Null(store.GetAvatar("broken"));
         var odd = store.GetAvatar("odd");
         Assert.Equal(new AvatarRecipe(), odd);
+    }
+
+    [Fact]
+    public async Task OldDatabase_IsMigrated_IntoTheTeamRoom()
+    {
+        using (var connection = new SqliteConnection($"Data Source={_dbPath};Pooling=False"))
+        {
+            connection.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE schema_version(version INTEGER NOT NULL);
+                INSERT INTO schema_version VALUES (1);
+                CREATE TABLE profiles(user_id TEXT PRIMARY KEY COLLATE NOCASE, display_name TEXT NOT NULL, avatar_json TEXT NULL, updated_at TEXT NOT NULL);
+                CREATE TABLE mutes(user_id TEXT NOT NULL COLLATE NOCASE, muted_id TEXT NOT NULL COLLATE NOCASE, PRIMARY KEY(user_id, muted_id));
+                INSERT INTO profiles VALUES ('alice', 'Alice', '{"hair":"bob"}', '2026-01-01');
+                INSERT INTO mutes VALUES ('bob', 'carol');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        var factory = Start();
+        Assert.True(new SqliteMuteStore(factory.Services.GetRequiredService<SqliteDatabase>(), RoomStore.LegacyRoomId).IsMuted("bob", "carol"));
+        await using var alice = Connect(factory);
+        await alice.StartAsync();
+        var buddies = await alice.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), new Profile("alice", "Alice"));
+        Assert.Equal("bob", buddies.Single().Avatar?.Hair);
     }
 
     public async ValueTask DisposeAsync()
