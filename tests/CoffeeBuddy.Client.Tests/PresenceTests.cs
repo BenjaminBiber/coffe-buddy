@@ -50,6 +50,33 @@ public sealed class PresenceTests : IDisposable
     }
 
     [Fact]
+    public void Locked_pc_is_away_immediately_and_back_on_unlock()
+    {
+        var sessionLock = new SimulatedSessionLock();
+        var connection = new FakeBuddyConnection();
+        using var monitor = new PresenceMonitor(connection, _time, [_signal], NullLogger<PresenceMonitor>.Instance, sessionLock);
+        monitor.Start();
+
+        sessionLock.IsLocked = true;
+        Assert.Equal(new PresenceState(PresenceKind.Away, null), monitor.Current);
+        Assert.True(monitor.IsAutomatic);
+        Assert.Equal("abwesend (PC gesperrt)", new StatusMenu(monitor, _time).Describe(monitor.Current, monitor.IsAutomatic));
+
+        // gesperrt schlägt „Nicht stören“ und Meeting-Signale
+        monitor.SetDoNotDisturb(TimeSpan.FromMinutes(30));
+        _signal.Active = true;
+        Advance(PresenceMonitor.PollInterval);
+        Assert.Equal(PresenceKind.Away, monitor.Current.Kind);
+
+        // entsperrt: sofort wieder der vorige Status
+        sessionLock.IsLocked = false;
+        Assert.Equal(PresenceKind.DoNotDisturb, monitor.Current.Kind);
+        monitor.ClearManual();
+        Assert.Equal(PresenceKind.Busy, monitor.Current.Kind);
+        Assert.Contains("SetPresence Away ", connection.Calls);
+    }
+
+    [Fact]
     public void Manual_status_overrides_detection_and_expires()
     {
         _signal.Active = true;

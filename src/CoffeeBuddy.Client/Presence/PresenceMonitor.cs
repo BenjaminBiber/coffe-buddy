@@ -6,7 +6,9 @@ namespace CoffeeBuddy.Client.Presence;
 /// <summary>
 /// Fragt alle 3 s die <see cref="IPresenceSignal"/>s ab und meldet den eigenen Status per SetPresence:
 /// beschäftigt sofort, frei erst nach 60 s ohne Signal. Ein manueller Status (Nicht stören, Heute nicht im Büro)
-/// hat Vorrang und läuft zur gewählten Zeit ab. Nach jedem (Wieder-)Verbinden wird der Status erneut gesendet.
+/// hat Vorrang und läuft zur gewählten Zeit ab. Ist der PC gesperrt (<see cref="ISessionLock"/>), gilt man sofort als
+/// abwesend – das schlägt auch „Nicht stören“; beim Entsperren gilt sofort wieder der vorige Status.
+/// Nach jedem (Wieder-)Verbinden wird der Status erneut gesendet.
 /// </summary>
 public sealed class PresenceMonitor : IDisposable
 {
@@ -17,6 +19,7 @@ public sealed class PresenceMonitor : IDisposable
     private readonly TimeProvider _time;
     private readonly IReadOnlyList<IPresenceSignal> _signals;
     private readonly ILogger<PresenceMonitor> _logger;
+    private readonly ISessionLock? _sessionLock;
     private readonly Lock _lock = new();
     private ITimer? _timer;
 
@@ -24,12 +27,20 @@ public sealed class PresenceMonitor : IDisposable
     private PresenceState? _manual;
     private PresenceState _current = new(PresenceKind.Free, null);
 
-    public PresenceMonitor(IBuddyConnection connection, TimeProvider time, IEnumerable<IPresenceSignal> signals, ILogger<PresenceMonitor> logger)
+    public PresenceMonitor(IBuddyConnection connection, TimeProvider time, IEnumerable<IPresenceSignal> signals, ILogger<PresenceMonitor> logger,
+        ISessionLock? sessionLock = null)
     {
         _connection = connection;
         _time = time;
         _signals = signals.ToList();
         _logger = logger;
+        _sessionLock = sessionLock;
+        if (_sessionLock is not null)
+            _sessionLock.Changed += locked =>
+            {
+                _logger.LogInformation("PC {State}", locked ? "gesperrt" : "entsperrt");
+                Update();
+            };
         _connection.StatusChanged += status =>
         {
             if (status == ConnectionStatus.Connected) Send(Current);
@@ -41,7 +52,9 @@ public sealed class PresenceMonitor : IDisposable
     public PresenceState Current { get { lock (_lock) return _current; } }
 
     /// <summary>Ob der aktuelle Status aus der automatischen Erkennung stammt (für „im Meeting (automatisch)“).</summary>
-    public bool IsAutomatic { get { lock (_lock) return _manual is null; } }
+    public bool IsAutomatic { get { lock (_lock) return _manual is null || IsLocked; } }
+
+    private bool IsLocked => _sessionLock?.IsLocked == true;
 
     public void Start() => _timer ??= _time.CreateTimer(_ => Tick(), null, TimeSpan.Zero, PollInterval);
 
@@ -89,7 +102,9 @@ public sealed class PresenceMonitor : IDisposable
         PresenceState next;
         lock (_lock)
         {
-            next = _manual ?? new PresenceState(_lastSignal is null ? PresenceKind.Free : PresenceKind.Busy, null);
+            next = IsLocked
+                ? new PresenceState(PresenceKind.Away, null)
+                : _manual ?? new PresenceState(_lastSignal is null ? PresenceKind.Free : PresenceKind.Busy, null);
             if (next == _current) return;
             _current = next;
         }
