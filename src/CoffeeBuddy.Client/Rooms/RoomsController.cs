@@ -1,11 +1,14 @@
 using System.Windows;
 using CoffeeBuddy.Client.Tray;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CoffeeBuddy.Client.Rooms;
 
 /// <summary>Öffnet die Raum-Verwaltung (höchstens ein Fenster, nicht modal) bzw. beim ersten Start modal.</summary>
-public sealed class RoomsController(AppSettings settings, CommandLine cli, RoomApi api)
+public sealed class RoomsController(AppSettings settings, CommandLine cli, RoomApi api, RoomConnections connections,
+    ILogger<RoomsController> logger)
 {
     private RoomsWindow? _window;
 
@@ -19,31 +22,46 @@ public sealed class RoomsController(AppSettings settings, CommandLine cli, RoomA
             _window.Activate();
             return;
         }
-        _window = Create(settings, cli, api, isSetup: false);
-        _window.Closed += (_, _) => _window = null;
-        _window.Show();
-        _window.Activate();
+        var window = _window = Create(settings, cli, api, isSetup: false, connections, logger);
+        var viewModel = (RoomsViewModel)window.DataContext;
+        // Verbindungszustände live nachziehen, solange das Fenster offen ist.
+        Action refresh = () => window.Dispatcher.BeginInvoke(viewModel.Reload);
+        connections.RoomsChanged += refresh;
+        window.Closed += (_, _) =>
+        {
+            connections.RoomsChanged -= refresh;
+            _window = null;
+        };
+        window.Show();
+        window.Activate();
     }
 
     /// <summary>Erster Start: fragt modal nur nach dem Server; danach ist man im offenen Bereich „Alle“.</summary>
     /// <returns>Der gewählte Raum, schon in <paramref name="settings"/> eingetragen; null = abgebrochen.</returns>
     public static SavedRoom? RunSetup(AppSettings settings, CommandLine cli, RoomApi api)
     {
-        var window = Create(settings, cli, api, isSetup: true);
+        var window = Create(settings, cli, api, isSetup: true, connections: null, NullLogger.Instance);
         if (window.ShowDialog() != true || window.Room is not { } room) return null;
-        // Sicherstellen, dass der gewählte Raum auch der aktuelle ist (sonst startet die App ohne Server-Adresse).
+        // Sicherstellen, dass der gewählte Raum auch aktiv ist (sonst startet die App ohne Server-Adresse).
         settings.UseRoom(room);
         return room;
     }
 
-    private static RoomsWindow Create(AppSettings settings, CommandLine cli, RoomApi api, bool isSetup)
+    private static RoomsWindow Create(AppSettings settings, CommandLine cli, RoomApi api, bool isSetup,
+        RoomConnections? connections, ILogger logger)
     {
         RoomsWindow? window = null;
         var viewModel = new RoomsViewModel(settings, cli, api, isSetup)
         {
             Confirm = question => window?.Ask(question) ?? false,
             SetClipboard = SetClipboard,
-            Restart = AppRestart.Restart,
+            ApplyRooms = async () =>
+            {
+                if (connections is null) return;
+                try { await connections.ApplyRoomsAsync(); }
+                catch (Exception ex) { logger.LogError(ex, "Räume nicht übernommen"); }
+            },
+            StatusOf = room => connections?.Rooms.FirstOrDefault(r => r.Room.SameAs(room)) is { Room: not null } r ? r.Status : null,
         };
         window = new RoomsWindow(viewModel);
         return window;

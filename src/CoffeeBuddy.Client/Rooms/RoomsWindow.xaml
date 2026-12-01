@@ -192,6 +192,8 @@
             <ContentControl Style="{StaticResource Card}" Visibility="{Binding HasRooms, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel>
                     <TextBlock Text="MEINE RÄUME" Style="{StaticResource Heading}" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,-4,0,8"
+                               Text="Du kannst in mehreren Räumen gleichzeitig sein. Wer in mehreren deiner Räume ist, bekommt deine Anfragen trotzdem nur einmal." />
                     <ItemsControl ItemsSource="{Binding Rooms}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -203,22 +205,28 @@
                                             </Border>
                                             <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" TextTrimming="CharacterEllipsis" />
                                         </DockPanel>
-                                        <TextBlock Text="{Binding ServerUrl}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" Margin="0,0,6,8" />
+                                        <DockPanel Margin="0,0,6,8">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding StatusText}" Style="{StaticResource Hint}" Margin="8,0,0,0" />
+                                            <TextBlock Text="{Binding ServerUrl}" Style="{StaticResource Hint}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                        </DockPanel>
                                         <WrapPanel>
-                                            <Button Content="Wechseln" Style="{StaticResource PrimaryButton}"
-                                                    Command="{Binding DataContext.SwitchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                    Visibility="{Binding CanSwitch, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Betreten" Style="{StaticResource PrimaryButton}"
+                                                    Command="{Binding DataContext.EnterCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanEnter, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Verlassen" Style="{StaticResource PixelButton}"
+                                                    Command="{Binding DataContext.ExitCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanExit, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Content="Code kopieren" Style="{StaticResource PixelButton}"
                                                     Command="{Binding DataContext.CopyCodeCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                     Visibility="{Binding CanCopy, Converter={StaticResource BoolToVisibility}}" />
-                                            <Button Content="{Binding LeaveLabel}" Style="{StaticResource PixelButton}"
-                                                    Command="{Binding DataContext.LeaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
-                                                    Visibility="{Binding CanLeave, Converter={StaticResource BoolToVisibility}}" />
+                                            <Button Content="Entfernen" Style="{StaticResource PixelButton}"
+                                                    Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanRemove, Converter={StaticResource BoolToVisibility}}" />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
                                 <DataTemplate.Triggers>
-                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                    <DataTrigger Binding="{Binding IsActive}" Value="True">
                                         <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
                                         <Setter TargetName="Row" Property="Background" Value="#FFE9B8" />
                                     </DataTrigger>

@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace CoffeeBuddy.Client.Tests;
 
-/// <summary>Raum-Einstellungen, Raum-Menü und die HTTP-Aufrufe zum Beitreten/Erstellen.</summary>
+/// <summary>Raum-Einstellungen, Raum-Fenster und die HTTP-Aufrufe zum Beitreten/Erstellen.</summary>
 public sealed class RoomClientTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "cb-room-" + Guid.NewGuid().ToString("N"));
@@ -14,7 +14,7 @@ public sealed class RoomClientTests : IDisposable
     }
 
     [Fact]
-    public void OldTeamKey_BecomesRoomCode()
+    public void OldTeamKey_BecomesActiveRoom()
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(AppSettings.PathFor(_dir), """{ "serverUrl": "https://cb.example/", "teamKey": "alt-schluessel" }""");
@@ -22,40 +22,31 @@ public sealed class RoomClientTests : IDisposable
         var s = AppSettings.Load(_dir, "Alice");
 
         Assert.Equal("https://cb.example", s.ServerUrl);
-        Assert.Equal("alt-schluessel", s.RoomCode);
         Assert.True(s.IsConfigured);
-        Assert.Single(s.Rooms);
+        Assert.False(s.LobbyActive);
+        Assert.Equal("alt-schluessel", s.ActiveRooms.Single().Code);
         s.Save(_dir);
         Assert.DoesNotContain("teamKey", File.ReadAllText(AppSettings.PathFor(_dir)));
     }
 
     [Fact]
-    public void UseRoom_RemembersRooms_AndForgetClearsCurrent()
+    public void OldCurrentRoom_BecomesTheOnlyActiveRoom()
     {
-        var s = new AppSettings { ServerUrl = "", RoomCode = "" };
-        s.UseRoom(new SavedRoom("https://a.example/", "AAAA-BBBB-CCCC", "A"));
-        s.MutedBuddies.Add("bob");
-        s.UseRoom(new SavedRoom("https://b.example", "DDDD-EEEE-FFFF", "B"));
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(AppSettings.PathFor(_dir), """
+            { "serverUrl": "https://a.example", "roomCode": "B-CODE", "roomName": "B",
+              "rooms": [ { "serverUrl": "https://a.example", "code": "A-CODE", "name": "A" },
+                         { "serverUrl": "https://a.example", "code": "B-CODE", "name": "B" } ] }
+            """);
 
+        var s = AppSettings.Load(_dir, "Alice");
+
+        Assert.Equal(["B"], s.ActiveRooms.Select(r => r.Name));
         Assert.Equal(["A", "B"], s.Rooms.Select(r => r.Name));
-        Assert.Equal("https://b.example", s.ServerUrl);
-        Assert.Empty(s.MutedBuddies);
-
-        // derselbe Raum anders geschrieben: kein Duplikat
-        s.UseRoom(new SavedRoom("https://a.example", "aaaabbbbcccc", "A neu"));
-        Assert.Equal(["A neu", "B"], s.Rooms.Select(r => r.Name));
-
-        // Verlassen: weiter im offenen Bereich desselben Servers
-        s.Forget(s.CurrentRoom);
-        Assert.True(s.IsConfigured);
-        Assert.True(s.IsLobby);
-        Assert.Equal("https://a.example", s.CurrentRoom.ServerUrl);
-        Assert.Equal("Alle", s.CurrentRoom.Name);
-        Assert.Equal(["B"], s.Rooms.Select(r => r.Name));
-
-        // der offene Bereich landet nicht in der Liste
-        s.UseRoom(SavedRoom.Lobby("https://b.example"));
-        Assert.Equal(["B"], s.Rooms.Select(r => r.Name));
+        s.Save(_dir);
+        var json = File.ReadAllText(AppSettings.PathFor(_dir));
+        Assert.DoesNotContain("roomCode", json);
+        Assert.Equal(["B"], AppSettings.Load(_dir, "x").ActiveRooms.Select(r => r.Name));
     }
 
     [Fact]
@@ -67,78 +58,143 @@ public sealed class RoomClientTests : IDisposable
         var s = AppSettings.Load(_dir, "Alice");
 
         Assert.True(s.IsConfigured);
-        Assert.True(s.IsLobby);
+        Assert.True(s.LobbyActive);
+        Assert.Equal(["Alle"], s.ActiveRooms.Select(r => r.Name));
         Assert.Empty(s.Rooms);
+    }
+
+    [Fact]
+    public void SeveralRooms_CanBeActive_AtTheSameTime()
+    {
+        var s = new AppSettings { ServerUrl = "https://a.example", LobbyActive = true };
+        s.SetActive(new SavedRoom("https://a.example/", "AAAA-BBBB-CCCC", "A"), true);
+        s.SetActive(new SavedRoom("https://b.example", "DDDD-EEEE-FFFF", "B"), true);
+        s.MutedBuddies.Add("bob");
+
+        Assert.Equal(["Alle", "A", "B"], s.ActiveRooms.Select(r => r.Name));
+        Assert.Equal("Alle, A, B", s.ActiveRoomNames);
+        Assert.Equal(["bob"], s.MutedBuddies);
+
+        // derselbe Raum anders geschrieben: kein Duplikat, Name aktualisiert, bleibt aktiv
+        s.Remember(new SavedRoom("https://a.example", "aaaabbbbcccc", "A neu"));
+        Assert.Equal(["A neu", "B"], s.Rooms.Select(r => r.Name));
+        Assert.True(s.IsActive(s.Rooms[0]));
+
+        // verlassen: bleibt gemerkt
+        s.SetActive(s.Rooms[0], false);
+        s.SetActive(s.LobbyRoom, false);
+        Assert.Equal(["B"], s.ActiveRooms.Select(r => r.Name));
+        Assert.Equal(2, s.Rooms.Count);
+
+        // den letzten aktiven Raum vergessen: zurück nach „Alle“
+        s.Forget(s.Rooms[1]);
+        Assert.Equal(["Alle"], s.ActiveRooms.Select(r => r.Name));
+        Assert.Equal(["A neu"], s.Rooms.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void UseRoom_OnSetup_MakesItTheOnlyActiveRoom()
+    {
+        var s = new AppSettings { ServerUrl = "" };
+        s.UseRoom(new SavedRoom("https://a.example/", "A-CODE", "A"));
+        Assert.Equal("https://a.example", s.ServerUrl);
+        Assert.Equal(["A"], s.ActiveRooms.Select(r => r.Name));
+
+        s.UseRoom(SavedRoom.Lobby("https://b.example"));
+        Assert.Equal(["Alle"], s.ActiveRooms.Select(r => r.Name));
+        Assert.Equal("https://b.example", s.ActiveRooms[0].ServerUrl);
+        Assert.Equal(["A"], s.Rooms.Select(r => r.Name)); // der offene Bereich landet nicht in der Liste
     }
 
     private CommandLine Cli => new("alice", _dir, null, false);
 
-    [Fact]
-    public void RoomsWindow_ListsRooms_SwitchesAndLeaves_ThenRestarts()
+    private static AppSettings TwoRooms()
     {
-        var s = new AppSettings();
-        s.UseRoom(new SavedRoom("https://a.example", "A-CODE", "A"));
-        s.UseRoom(new SavedRoom("https://b.example", "B-CODE", "B"));
-        var restarts = 0;
+        var s = new AppSettings { ServerUrl = "https://a.example", LobbyActive = true };
+        s.Remember(new SavedRoom("https://a.example", "A-CODE", "A"));
+        s.SetActive(new SavedRoom("https://b.example", "B-CODE", "B"), true);
+        return s;
+    }
+
+    [Fact]
+    public void RoomsWindow_EntersAndExitsRooms_WithoutRestart()
+    {
+        var s = TwoRooms();
+        var applied = 0;
         string? clipboard = null;
         var vm = new RoomsViewModel(s, Cli, new RoomApi(), isSetup: false)
         {
-            Restart = () => restarts++,
+            ApplyRooms = () => { applied++; return Task.CompletedTask; },
             SetClipboard = t => clipboard = t,
+            StatusOf = r => r.Name == "B" ? ConnectionStatus.Connected : null,
         };
 
         Assert.Equal(["Alle", "A", "B"], vm.Rooms.Select(r => r.Name));
-        Assert.Equal("B", vm.Rooms.Single(r => r.IsCurrent).Name);
-        Assert.Equal("Verlassen", vm.Rooms[2].LeaveLabel);
-        Assert.False(vm.Rooms[0].CanLeave);
+        Assert.Equal(["Alle", "B"], vm.Rooms.Where(r => r.IsActive).Select(r => r.Name));
+        Assert.Equal("verbunden", vm.Rooms[2].StatusText);
+        Assert.Equal("", vm.Rooms[1].StatusText);
+        Assert.False(vm.Rooms[0].CanRemove);
         Assert.False(vm.Rooms[0].CanCopy);
+        Assert.True(vm.Rooms[0].CanExit);
 
         vm.CopyCodeCommand.Execute(vm.Rooms[1]);
         Assert.Equal("A-CODE", clipboard);
 
-        vm.SwitchCommand.Execute(vm.Rooms[1]);
-        Assert.Equal(1, restarts);
-        Assert.Equal("A", AppSettings.Load(_dir, "x").RoomName);
+        // A zusätzlich betreten
+        vm.EnterCommand.Execute(vm.Rooms[1]);
+        Assert.Equal(1, applied);
+        Assert.Equal(["Alle", "A", "B"], AppSettings.Load(_dir, "x").ActiveRooms.Select(r => r.Name));
 
-        vm.SwitchCommand.Execute(vm.Rooms[0]);
-        Assert.Equal(2, restarts);
-        Assert.True(AppSettings.Load(_dir, "x").IsLobby);
+        // „Alle“ und B verlassen
+        vm.ExitCommand.Execute(vm.Rooms[0]);
+        vm.ExitCommand.Execute(vm.Rooms[2]);
+        Assert.Equal(3, applied);
+        Assert.Equal(["A"], AppSettings.Load(_dir, "x").ActiveRooms.Select(r => r.Name));
+
+        // den letzten nicht
+        vm.ExitCommand.Execute(vm.Rooms[1]);
+        Assert.Equal(3, applied);
+        Assert.Contains("mindestens einem Raum", vm.Status);
+        Assert.Equal(["A"], s.ActiveRooms.Select(r => r.Name));
     }
 
     [Fact]
-    public void Leaving_OtherRoom_OnlyRemovesIt_LeavingCurrent_Restarts()
+    public void Removing_ActiveRoom_LeavesIt_RemovingLastActive_FallsBackToLobby()
     {
-        var s = new AppSettings();
-        s.UseRoom(new SavedRoom("https://a.example", "A-CODE", "A"));
-        s.UseRoom(new SavedRoom("https://b.example", "B-CODE", "B"));
-        var restarts = 0;
+        var s = new AppSettings { ServerUrl = "https://a.example", LobbyActive = false };
+        s.Remember(new SavedRoom("https://a.example", "A-CODE", "A"));
+        s.SetActive(new SavedRoom("https://b.example", "B-CODE", "B"), true);
+        var applied = 0;
         var answer = false;
-        var vm = new RoomsViewModel(s, Cli, new RoomApi(), isSetup: false) { Restart = () => restarts++, Confirm = _ => answer };
+        var vm = new RoomsViewModel(s, Cli, new RoomApi(), isSetup: false)
+        {
+            ApplyRooms = () => { applied++; return Task.CompletedTask; },
+            Confirm = _ => answer,
+        };
 
-        vm.LeaveCommand.Execute(vm.Rooms[1]);
+        vm.RemoveCommand.Execute(vm.Rooms[1]);
         Assert.Equal(3, vm.Rooms.Count); // abgelehnt
 
         answer = true;
-        vm.LeaveCommand.Execute(vm.Rooms[0]); // „Alle“ lässt sich nicht verlassen
+        vm.RemoveCommand.Execute(vm.Rooms[0]); // „Alle“ lässt sich nicht entfernen
         Assert.Equal(3, vm.Rooms.Count);
 
-        vm.LeaveCommand.Execute(vm.Rooms[1]);
+        vm.RemoveCommand.Execute(vm.Rooms[1]); // A war nicht aktiv
         Assert.Equal(["Alle", "B"], vm.Rooms.Select(r => r.Name));
-        Assert.Equal(0, restarts);
+        Assert.Equal(0, applied);
 
-        vm.LeaveCommand.Execute(vm.Rooms[1]);
-        Assert.Equal(1, restarts);
+        vm.RemoveCommand.Execute(vm.Rooms[1]); // B war der einzige aktive Raum
+        Assert.Equal(1, applied);
         var saved = AppSettings.Load(_dir, "x");
-        Assert.True(saved.IsConfigured);
-        Assert.True(saved.IsLobby);
-        Assert.Equal("https://b.example", saved.ServerUrl);
+        Assert.Equal(["Alle"], saved.ActiveRooms.Select(r => r.Name));
+        Assert.Equal("https://a.example", saved.ServerUrl);
     }
 
     [Fact]
     public async Task Setup_AsksOnlyForServer_AndLandsInLobby()
     {
         await using var server = StartServer();
-        var s = new AppSettings { ServerUrl = "", RoomCode = "" };
+        var s = new AppSettings { ServerUrl = "" };
         var vm = new RoomsViewModel(s, Cli, new RoomApi(server.Server.CreateHandler()), isSetup: true)
         {
             ServerUrl = server.Server.BaseAddress.ToString(),
@@ -153,7 +209,7 @@ public sealed class RoomClientTests : IDisposable
         Assert.True(finished?.IsLobby);
         var saved = AppSettings.Load(_dir, "x");
         Assert.True(saved.IsConfigured);
-        Assert.True(saved.IsLobby);
+        Assert.True(saved.LobbyActive);
         Assert.Empty(saved.Rooms);
     }
 
@@ -168,7 +224,7 @@ public sealed class RoomClientTests : IDisposable
         var api = new RoomApi(server.Server.CreateHandler());
         var url = server.Server.BaseAddress.ToString();
         var created = await api.CreateAsync(url, "Büro 3");
-        var s = new AppSettings { ServerUrl = "", RoomCode = "" };
+        var s = new AppSettings { ServerUrl = "" };
         var vm = new RoomsViewModel(s, Cli, api, isSetup: true) { ServerUrl = url };
         SavedRoom? finished = null;
         vm.Finished += r => finished = r;
@@ -180,30 +236,34 @@ public sealed class RoomClientTests : IDisposable
         vm.SetupCode = created.Code;
         await vm.ConnectAsync();
         Assert.Equal("Büro 3", finished?.Name);
-        Assert.Equal(created.Code, s.RoomCode);
+        Assert.False(s.LobbyActive);
+        Assert.Equal(created.Code, s.ActiveRooms.Single().Code);
     }
 
     [Fact]
-    public async Task Manage_JoinRoom_AddsToList_WithoutSwitching()
+    public async Task Manage_JoinRoom_IsActiveRightAway_NextToTheOthers()
     {
         await using var server = StartServer();
         var url = server.Server.BaseAddress.ToString();
         var api = new RoomApi(server.Server.CreateHandler());
         var created = await api.CreateAsync(url, "Neu");
-        var s = new AppSettings();
-        s.UseRoom(new SavedRoom("https://a.example", "A-CODE", "A"));
-        var restarts = 0;
-        var vm = new RoomsViewModel(s, Cli, api, isSetup: false) { ServerUrl = url, Code = created.Code, Restart = () => restarts++ };
+        var s = TwoRooms();
+        var applied = 0;
+        var vm = new RoomsViewModel(s, Cli, api, isSetup: false)
+        {
+            ServerUrl = url,
+            Code = created.Code,
+            ApplyRooms = () => { applied++; return Task.CompletedTask; },
+        };
 
         await vm.SubmitAsync();
 
-        Assert.Equal(["Alle", "A", "Neu"], vm.Rooms.Select(r => r.Name));
-        Assert.Equal("A", s.RoomName);
-        Assert.True(vm.AddedCanSwitch);
+        Assert.Equal(["Alle", "A", "B", "Neu"], vm.Rooms.Select(r => r.Name));
+        Assert.Equal(["Alle", "B", "Neu"], s.ActiveRooms.Select(r => r.Name));
+        Assert.Equal(1, applied);
+        Assert.False(vm.AddedCanSwitch);
+        Assert.Equal("Raum „Neu“ beigetreten", vm.AddedTitle);
         Assert.Equal("", vm.Code);
-        vm.UseAddedCommand.Execute(null);
-        Assert.Equal(1, restarts);
-        Assert.Equal("Neu", s.RoomName);
     }
 
     [Fact]
@@ -227,13 +287,14 @@ public sealed class RoomClientTests : IDisposable
             b.UseSetting("ConnectionStrings:Db", $"Data Source={Path.Combine(Path.GetTempPath(), "cb-room-" + Guid.NewGuid().ToString("N") + ".db")}"));
 
     [Fact]
-    public async Task BuddyConnection_CanBeDisposedTwice()
+    public async Task RoomConnections_CanBeDisposedTwice()
     {
-        // Beim Raumwechsel/Beenden entsorgt der DI-Container die Instanz mehrfach (drei Registrierungen).
-        var connection = new BuddyConnection(Cli, new AppSettings { ServerUrl = "http://localhost:1" },
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<BuddyConnection>.Instance);
-        await connection.DisposeAsync();
-        await connection.DisposeAsync();
+        // Beim Beenden entsorgt der DI-Container die Instanz mehrfach (drei Registrierungen).
+        var settings = new AppSettings { ServerUrl = "http://localhost:1", LobbyActive = true };
+        var connections = new RoomConnections(Cli, settings, Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        await connections.StartAsync(CancellationToken.None);
+        await connections.DisposeAsync();
+        await connections.DisposeAsync();
     }
 
     [Fact]

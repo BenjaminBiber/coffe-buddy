@@ -1,0 +1,171 @@
+using CoffeeBuddy.Client.Requests;
+using CoffeeBuddy.Shared;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace CoffeeBuddy.Client.Tests;
+
+/// <summary>
+/// In mehreren Räumen gleichzeitig (<see cref="RoomConnections"/>) gegen den echten Server:
+/// Alice ist in X und Y, Bob nur in X, Carol nur in Y, Dave in beiden.
+/// </summary>
+public sealed class MultiRoomTests : IAsyncLifetime
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "cb-multi-" + Guid.NewGuid().ToString("N"));
+    private WebApplicationFactory<Program> _server = null!;
+    private SavedRoom _x = null!, _y = null!;
+    private User _alice = null!, _bob = null!, _carol = null!, _dave = null!;
+
+    public async Task InitializeAsync()
+    {
+        Directory.CreateDirectory(_dir);
+        _server = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+            b.UseSetting("ConnectionStrings:Db", $"Data Source={Path.Combine(_dir, "server.db")}"));
+        var api = new RoomApi(_server.Server.CreateHandler());
+        var url = _server.Server.BaseAddress.ToString();
+        _x = await api.CreateAsync(url, "X");
+        _y = await api.CreateAsync(url, "Y");
+
+        _alice = await User.Start(this, "alice", _x, _y);
+        _bob = await User.Start(this, "bob", _x);
+        _carol = await User.Start(this, "carol", _y);
+        _dave = await User.Start(this, "dave", _x, _y);
+        await Until(() => Online(_alice) == "alice,bob,carol,dave", "Alice sieht alle");
+    }
+
+    public async Task DisposeAsync()
+    {
+        foreach (var user in new[] { _alice, _bob, _carol, _dave })
+            if (user is not null) await user.DisposeAsync();
+        await _server.DisposeAsync();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    private static string Online(User user) =>
+        string.Join(",", user.Directory.Buddies.Where(b => b.Online).Select(b => b.UserId).Order());
+
+    [Fact]
+    public void Buddies_FromAllRooms_EachOnce()
+    {
+        Assert.Equal(4, _alice.Directory.Buddies.Count);
+        Assert.Equal("alice,bob,dave", Online(_bob));
+        Assert.Equal("alice,carol,dave", Online(_carol));
+        Assert.Equal("alice,bob,carol,dave", Online(_dave));
+    }
+
+    [Fact]
+    public async Task RequestToAll_ReachesEveryoneOnce_AndAnswersComeBack()
+    {
+        var sent = await _alice.Outgoing.SendAsync("coffee", null);
+        Assert.Equal(SendStatus.Ok, sent.Status);
+
+        await Until(() => _bob.Incoming.Open.Count == 1 && _carol.Incoming.Open.Count == 1 && _dave.Incoming.Open.Count == 1,
+            "alle haben die Anfrage");
+        await Task.Delay(300);
+        Assert.Single(_dave.Incoming.Open); // in beiden Räumen, trotzdem nur einmal
+
+        // Eine Anfrage nach außen, Zustellstatus aus beiden Räumen
+        await Until(() => _alice.Outgoing.Active is [{ Recipients.Count: 3 }], "Alice sieht drei Empfänger");
+        var request = _alice.Outgoing.Active.Single();
+        Assert.Equal(sent.RequestId, request.Id);
+
+        // Carol (nur in Y) antwortet; die Antwort landet bei derselben Anfrage
+        await _carol.Incoming.RespondAsync(_carol.Incoming.Open[0].Id, ResponseKind.Later, 10);
+        await Until(() => _alice.Outgoing.Find(request.Id)?.Recipients.Any(r => r.UserId == "carol" && r.Phase == RecipientPhase.Later) == true,
+            "Alice sieht Carols Später");
+        await _alice.Outgoing.AcceptLaterAsync(request.Id, "carol");
+        await Until(() => _alice.Outgoing.Find(request.Id)?.Recipients.Any(r => r.UserId == "carol" && r.Phase == RecipientPhase.Confirmed) == true,
+            "Verabredung mit Carol bestätigt");
+
+        await _bob.Incoming.RespondAsync(_bob.Incoming.Open[0].Id, ResponseKind.Accept, null);
+        await Until(() => _alice.Outgoing.Find(request.Id)?.Recipients.Any(r => r.UserId == "bob" && r.Phase == RecipientPhase.Accepted) == true,
+            "Alice sieht Bobs Zusage");
+
+        // Zurückziehen wirkt in beiden Räumen
+        await _alice.Outgoing.WithdrawAsync(request.Id);
+        await Until(() => _dave.Incoming.Open.Count == 0, "bei Dave zurückgezogen");
+    }
+
+    [Fact]
+    public async Task Message_ToBuddiesInDifferentRooms()
+    {
+        var received = new List<string>();
+        _bob.Connection.MessageReceived += m => { lock (received) received.Add("bob:" + m.Text); };
+        _carol.Connection.MessageReceived += m => { lock (received) received.Add("carol:" + m.Text); };
+
+        var result = await _alice.Connection.SendMessageAsync(["bob", "carol"], Emotion.Wave, "Hallo");
+
+        Assert.Empty(result.NotReached);
+        await Until(() => { lock (received) return received.Count == 2; }, "beide haben die Nachricht");
+    }
+
+    [Fact]
+    public async Task LeavingARoom_Live_HidesItsBuddies()
+    {
+        _alice.Settings.SetActive(_y, false);
+        await _alice.Connection.ApplyRoomsAsync();
+
+        await Until(() => Online(_alice) == "alice,bob,dave", "Carol ist weg");
+        await Until(() => Online(_carol) == "carol,dave", "Carol sieht Alice nicht mehr");
+        Assert.Equal(ConnectionStatus.Connected, _alice.Connection.Status);
+
+        _alice.Settings.SetActive(_y, true);
+        await _alice.Connection.ApplyRoomsAsync();
+        await Until(() => Online(_alice) == "alice,bob,carol,dave", "Carol ist wieder da");
+    }
+
+    private static async Task Until(Func<bool> condition, string what)
+    {
+        var deadline = DateTime.UtcNow + Timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) Assert.Fail($"Zeitüberschreitung: {what}");
+            await Task.Delay(20);
+        }
+    }
+
+    private sealed class User : IAsyncDisposable
+    {
+        public RoomConnections Connection { get; private set; } = null!;
+        public AppSettings Settings { get; private set; } = null!;
+        public BuddyDirectory Directory { get; private set; } = null!;
+        public OutgoingRequestStore Outgoing { get; private set; } = null!;
+        public IncomingRequestStore Incoming { get; private set; } = null!;
+
+        public static async Task<User> Start(MultiRoomTests test, string id, params SavedRoom[] rooms)
+        {
+            var url = test._server.Server.BaseAddress.ToString();
+            var cli = new CommandLine(id, Path.Combine(test._dir, id), null, false);
+            var settings = new AppSettings { ServerUrl = url, LobbyActive = false, DisplayName = id };
+            foreach (var room in rooms) settings.SetActive(room, true);
+
+            var user = new User { Settings = settings };
+            var connection = user.Connection = new RoomConnections(cli, settings, NullLoggerFactory.Instance, o =>
+            {
+                o.HttpMessageHandlerFactory = _ => test._server.Server.CreateHandler();
+                o.Transports = HttpTransportType.LongPolling;
+            });
+            var types = new RequestTypeCatalog(connection, NullLogger<RequestTypeCatalog>.Instance);
+            user.Directory = new BuddyDirectory(connection);
+            user.Outgoing = new OutgoingRequestStore(connection, types, TimeProvider.System);
+            user.Incoming = new IncomingRequestStore(connection, TimeProvider.System);
+
+            await connection.StartAsync(CancellationToken.None);
+            await Until(() => connection.Rooms.Count == rooms.Length && connection.Rooms.All(r => r.Status == ConnectionStatus.Connected),
+                $"{id} in allen Räumen");
+            return user;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await Connection.StopAsync(CancellationToken.None);
+            await Connection.DisposeAsync();
+            Outgoing.Dispose();
+            Incoming.Dispose();
+        }
+    }
+}

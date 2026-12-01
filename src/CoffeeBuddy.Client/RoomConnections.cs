@@ -1,0 +1,617 @@
+using System.Runtime.ExceptionServices;
+using CoffeeBuddy.Shared;
+using Microsoft.AspNetCore.Http.Connections.Client;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace CoffeeBuddy.Client;
+
+/// <summary>
+/// In mehreren Räumen gleichzeitig: je aktivem Raum (<see cref="AppSettings.ActiveRooms"/>) eine <see cref="BuddyConnection"/>,
+/// nach außen eine einzige <see cref="IBuddyConnection"/>. Der Server bleibt dabei unverändert (eine Verbindung = ein Raum),
+/// Räume dürfen auf verschiedenen Servern liegen.
+/// </summary>
+/// <remarks>
+/// <list type="bullet">
+/// <item>Buddies: Vereinigung aller Räume; wer in mehreren Räumen ist, erscheint einmal (online gewinnt).</item>
+/// <item>Anfragen und Nachrichten: jeder Empfänger bekommt sie genau einmal, über den ersten Raum, in dem er online ist.
+/// Verteilt sich eine Anfrage auf mehrere Räume, gibt es je Raum eine Server-Id; nach außen zählt nur die erste
+/// (die übrigen werden auf sie umgeschrieben).</item>
+/// <item>Antworten auf eingehende Anfragen gehen in den Raum zurück, aus dem die Anfrage kam.</item>
+/// <item>Status, Avatar, Anzeigename und Stummschalten gelten in allen Räumen.</item>
+/// </list>
+/// </remarks>
+public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDisposable
+{
+    private static readonly TimeSpan KeepRouting = TimeSpan.FromHours(2);
+
+    private readonly AppSettings _settings;
+    private readonly CommandLine _cli;
+    private readonly ILoggerFactory _loggers;
+    private readonly ILogger _logger;
+    private readonly Action<HttpConnectionOptions>? _configureHttp;
+    private readonly Lock _lock = new();
+    private readonly Lock _publishLock = new();
+    private readonly SemaphoreSlim _apply = new(1, 1);
+    private readonly List<Member> _members = [];
+    /// <summary>Eingehende Anfrage → Raum, aus dem sie kam.</summary>
+    private readonly Dictionary<Guid, (Member Member, DateTimeOffset At)> _incoming = new();
+    /// <summary>Eigene Anfrage (Id nach außen) → Teile je Raum.</summary>
+    private readonly Dictionary<Guid, Outgoing> _outgoing = new();
+    /// <summary>Server-Id eines weiteren Teils → Id nach außen.</summary>
+    private readonly Dictionary<Guid, Guid> _alias = new();
+    private volatile Profile _me;
+    private PresenceState? _presence;
+    private ConnectionStatus _status = ConnectionStatus.Disconnected;
+    private bool _started;
+    private int _disposed;
+
+    public RoomConnections(CommandLine cli, AppSettings settings, ILoggerFactory loggers)
+        : this(cli, settings, loggers, configureHttp: null)
+    {
+    }
+
+    /// <param name="configureHttp">Zusätzliche Verbindungsoptionen (Tests: Handler des TestServers).</param>
+    internal RoomConnections(CommandLine cli, AppSettings settings, ILoggerFactory loggers, Action<HttpConnectionOptions>? configureHttp)
+    {
+        _cli = cli;
+        _settings = settings;
+        _loggers = loggers;
+        _logger = loggers.CreateLogger<RoomConnections>();
+        _configureHttp = configureHttp;
+        _me = new Profile(cli.UserId, settings.DisplayName);
+    }
+
+    public Profile Me => _me;
+
+    public ConnectionStatus Status
+    {
+        get { lock (_lock) return _status; }
+    }
+
+    /// <summary>Verbundene bzw. verbindende Räume mit ihrem Zustand (für Tooltip und Raum-Fenster).</summary>
+    public IReadOnlyList<(SavedRoom Room, ConnectionStatus Status)> Rooms
+    {
+        get { lock (_lock) return _members.Select(m => (m.Connection.Room, m.Connection.Status)).ToList(); }
+    }
+
+    public event Action<ConnectionStatus>? StatusChanged;
+    public event Action<IReadOnlyList<BuddyInfo>>? BuddiesChanged;
+    public event Action<BuddyRequest>? RequestReceived;
+    public event Action<Guid>? RequestWithdrawn;
+    public event Action<Guid, string, DeliveryState>? RecipientStatus;
+    public event Action<Guid, BuddyResponse>? ResponseReceived;
+    public event Action<Guid, DateTimeOffset, string>? LaterConfirmed;
+    public event Action<Guid, string, string>? Reminder;
+    public event Action<BuddyMessage>? MessageReceived;
+
+    /// <summary>Ein Raum wurde betreten, verlassen oder hat seinen Zustand geändert.</summary>
+    public event Action? RoomsChanged;
+
+    // ---------------------------------------------------------------- Räume
+
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock) _started = true;
+        await ApplyRoomsAsync();
+    }
+
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        List<Member> members;
+        lock (_lock)
+        {
+            _started = false;
+            members = [.. _members];
+        }
+        await Task.WhenAll(members.Select(m => m.Connection.StopAsync(cancellationToken)));
+    }
+
+    /// <summary>
+    /// Gleicht die Verbindungen mit <see cref="AppSettings.ActiveRooms"/> ab: neue Räume betreten, abgewählte verlassen –
+    /// ohne Neustart; Verbindungen zu Räumen, die aktiv bleiben, laufen weiter.
+    /// </summary>
+    public async Task ApplyRoomsAsync()
+    {
+        await _apply.WaitAsync();
+        try
+        {
+            var wanted = _settings.ActiveRooms;
+            List<Member> removed, added;
+            bool started;
+            lock (_lock)
+            {
+                removed = _members.Where(m => !wanted.Any(w => w.SameAs(m.Connection.Room))).ToList();
+                foreach (var m in removed) _members.Remove(m);
+                added = wanted.Where(w => !_members.Any(m => m.Connection.Room.SameAs(w))).Select(Create).ToList();
+                _members.AddRange(added);
+                // Reihenfolge wie in den Einstellungen: der erste Raum gewinnt, wenn jemand in mehreren ist.
+                _members.Sort((a, b) => IndexIn(wanted, a).CompareTo(IndexIn(wanted, b)));
+                foreach (var id in _incoming.Where(e => removed.Contains(e.Value.Member)).Select(e => e.Key).ToList())
+                    _incoming.Remove(id);
+                started = _started;
+            }
+
+            foreach (var m in removed)
+            {
+                _logger.LogInformation("Raum {Room} verlassen", m.Connection.Room.Name);
+                try { await m.Connection.StopAsync(CancellationToken.None); } catch (Exception ex) { _logger.LogDebug(ex, "Stop fehlgeschlagen"); }
+                await m.Connection.DisposeAsync();
+            }
+            if (started)
+                foreach (var m in added)
+                {
+                    _logger.LogInformation("Raum {Room} betreten ({Url})", m.Connection.Room.Name, m.Connection.Room.ServerUrl);
+                    await m.Connection.StartAsync(CancellationToken.None);
+                }
+
+            if (removed.Count > 0 || added.Count > 0)
+            {
+                PublishBuddies();
+                PublishStatus();
+                RoomsChanged?.Invoke();
+            }
+        }
+        finally
+        {
+            _apply.Release();
+        }
+    }
+
+    private static int IndexIn(IReadOnlyList<SavedRoom> rooms, Member m)
+    {
+        for (var i = 0; i < rooms.Count; i++)
+            if (rooms[i].SameAs(m.Connection.Room)) return i;
+        return int.MaxValue;
+    }
+
+    private Member Create(SavedRoom room)
+    {
+        var connection = new BuddyConnection(room, _me, _loggers.CreateLogger<BuddyConnection>(), _configureHttp);
+        var m = new Member(connection);
+
+        connection.StatusChanged += s => OnStatus(m, s);
+        connection.BuddiesChanged += b => OnBuddies(m, b);
+        connection.RequestReceived += r =>
+        {
+            if (!IsMember(m)) return;
+            lock (_lock) _incoming[r.Id] = (m, DateTimeOffset.UtcNow);
+            RequestReceived?.Invoke(r);
+        };
+        connection.RequestWithdrawn += id =>
+        {
+            if (!IsMember(m)) return;
+            lock (_lock) _incoming.Remove(id);
+            RequestWithdrawn?.Invoke(id);
+        };
+        connection.RecipientStatus += (id, who, s) => Route(m, id, x => RecipientStatus?.Invoke(x, who, s));
+        connection.ResponseReceived += (id, r) => Route(m, id, x => ResponseReceived?.Invoke(x, r));
+        connection.LaterConfirmed += (id, at, with) => Route(m, id, x => LaterConfirmed?.Invoke(x, at, with));
+        connection.Reminder += (id, with, type) => Route(m, id, x => Reminder?.Invoke(x, with, type));
+        connection.MessageReceived += msg => { if (IsMember(m)) MessageReceived?.Invoke(msg); };
+        return m;
+    }
+
+    private bool IsMember(Member m)
+    {
+        lock (_lock) return _members.Contains(m);
+    }
+
+    private void OnStatus(Member m, ConnectionStatus status)
+    {
+        if (!IsMember(m)) return;
+        if (status == ConnectionStatus.Disconnected)
+        {
+            lock (_lock) m.Buddies = [];
+            PublishBuddies();
+        }
+        if (status == ConnectionStatus.Connected)
+        {
+            lock (_lock) m.AvatarChecked = false;
+            _ = OnJoinedAsync(m);
+        }
+        PublishStatus();
+        RoomsChanged?.Invoke();
+    }
+
+    /// <summary>Nach jedem (Wieder-)Beitreten: Status nachreichen und den Raum-Namen vom Server übernehmen.</summary>
+    private async Task OnJoinedAsync(Member m)
+    {
+        try
+        {
+            PresenceState? presence;
+            lock (_lock) presence = _presence;
+            if (presence is not null) await m.Connection.SetPresenceAsync(presence);
+
+            var info = await m.Connection.GetRoomAsync();
+            var room = m.Connection.Room;
+            if (room.IsLobby) return;
+            lock (_settings)
+            {
+                var saved = _settings.Rooms.FirstOrDefault(r => r.SameAs(room));
+                if (saved is null || saved.Name == info.Name) return;
+                _settings.Remember(saved with { Name = info.Name });
+                _settings.Save(_cli.DataDir);
+            }
+            RoomsChanged?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Nachbereitung für {Room} fehlgeschlagen", m.Connection.Room.Name);
+        }
+    }
+
+    private void OnBuddies(Member m, IReadOnlyList<BuddyInfo> buddies)
+    {
+        if (!IsMember(m)) return;
+        AvatarRecipe? upload = null;
+        lock (_lock)
+        {
+            m.Buddies = buddies;
+            // In einem neuen Raum kennt der Server den eigenen Avatar noch nicht: die lokale Kopie mitbringen.
+            var mine = buddies.FirstOrDefault(b => SameUser(b.UserId, _me.UserId));
+            if (!m.AvatarChecked && mine is not null)
+            {
+                m.AvatarChecked = true;
+                if (mine.Avatar is null) upload = _settings.Avatar;
+            }
+        }
+        if (upload is not null) _ = UploadAvatarAsync(m, upload);
+        PublishBuddies();
+    }
+
+    private async Task UploadAvatarAsync(Member m, AvatarRecipe recipe)
+    {
+        try { await m.Connection.SaveAvatarAsync(recipe); }
+        catch (Exception ex) { _logger.LogDebug(ex, "Avatar für {Room} nicht übertragen", m.Connection.Room.Name); }
+    }
+
+    private void PublishBuddies()
+    {
+        lock (_publishLock)
+        {
+            IReadOnlyList<BuddyInfo> merged;
+            lock (_lock) merged = Merge(_members.Select(m => m.Buddies));
+            BuddiesChanged?.Invoke(merged);
+        }
+    }
+
+    private void PublishStatus()
+    {
+        lock (_publishLock)
+        {
+            ConnectionStatus status;
+            lock (_lock)
+            {
+                var states = _members.Select(m => m.Connection.Status).ToList();
+                status = states.Contains(ConnectionStatus.Connected) ? ConnectionStatus.Connected
+                    : states.Contains(ConnectionStatus.Connecting) ? ConnectionStatus.Connecting
+                    : ConnectionStatus.Disconnected;
+                if (status == _status) return;
+                _status = status;
+            }
+            StatusChanged?.Invoke(status);
+        }
+    }
+
+    /// <summary>Alle Buddy-Listen zu einer; wer in mehreren Räumen ist, steht einmal drin (online vor offline, Avatar wenn irgendwo bekannt).</summary>
+    internal static IReadOnlyList<BuddyInfo> Merge(IEnumerable<IReadOnlyList<BuddyInfo>> lists)
+    {
+        var order = new List<string>();
+        var byId = new Dictionary<string, BuddyInfo>(StringComparer.OrdinalIgnoreCase);
+        foreach (var list in lists)
+            foreach (var b in list)
+            {
+                if (!byId.TryGetValue(b.UserId, out var have))
+                {
+                    byId[b.UserId] = b;
+                    order.Add(b.UserId);
+                    continue;
+                }
+                var (better, other) = !have.Online && b.Online ? (b, have) : (have, b);
+                byId[b.UserId] = better.Avatar is null && other.Avatar is not null ? better with { Avatar = other.Avatar } : better;
+            }
+        return order.Select(id => byId[id]).ToList();
+    }
+
+    /// <summary>
+    /// Ereignis zu einer eigenen Anfrage weiterreichen, mit der Id nach außen. Während ein weiterer Teil gerade verschickt wird,
+    /// ist seine Server-Id noch unbekannt: Meldungen aus diesem Raum werden dann gesammelt und danach nachgereicht.
+    /// </summary>
+    private void Route(Member m, Guid id, Action<Guid> emit)
+    {
+        Guid target;
+        lock (_lock)
+        {
+            if (!_members.Contains(m)) return;
+            if (m.Captured is { } captured && !_alias.ContainsKey(id))
+            {
+                captured.Add((id, emit));
+                return;
+            }
+            target = _alias.GetValueOrDefault(id, id);
+        }
+        emit(target);
+    }
+
+    // ---------------------------------------------------------------- Aufrufe
+
+    public Task<IReadOnlyList<RequestType>> GetRequestTypesAsync() => First().GetRequestTypesAsync();
+
+    public Task<string> PingAsync() => First().PingAsync();
+
+    public async Task<SendResult> SendRequestAsync(string typeId, string[]? targets)
+    {
+        var plan = Plan(targets);
+        Outgoing? outgoing = null;
+        SendResult? first = null;
+        foreach (var (m, part) in plan)
+        {
+            if (outgoing is null)
+            {
+                var result = await m.Connection.SendRequestAsync(typeId, part);
+                if (result.RequestId is not { } id) return result;
+                first = result;
+                outgoing = new Outgoing(id, DateTimeOffset.UtcNow);
+                lock (_lock)
+                {
+                    Prune();
+                    outgoing.Parts.Add(new Part(m, id, part));
+                    _outgoing[id] = outgoing;
+                }
+                continue;
+            }
+
+            var captured = new List<(Guid, Action<Guid>)>();
+            lock (_lock) m.Captured = captured;
+            Guid? serverId = null;
+            try
+            {
+                var result = await m.Connection.SendRequestAsync(typeId, part);
+                serverId = result.RequestId;
+                if (result.Status == SendStatus.Cooldown)
+                    _logger.LogInformation("Anfrage in {Room} wegen Cooldown nicht verschickt", m.Connection.Room.Name);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Anfrage in {Room} nicht verschickt", m.Connection.Room.Name);
+            }
+            finally
+            {
+                List<(Guid Id, Guid Target, Action<Guid> Emit)> replay;
+                lock (_lock)
+                {
+                    m.Captured = null;
+                    if (serverId is { } sid)
+                    {
+                        _alias[sid] = outgoing.Id;
+                        outgoing.Parts.Add(new Part(m, sid, part));
+                    }
+                    replay = captured.Select(c => (c.Item1, _alias.GetValueOrDefault(c.Item1, c.Item1), c.Item2)).ToList();
+                }
+                foreach (var (_, target, emit) in replay) emit(target);
+            }
+        }
+        return first ?? throw new InvalidOperationException("Nicht verbunden");
+    }
+
+    public async Task WithdrawRequestAsync(Guid requestId)
+    {
+        List<Part>? parts = null;
+        lock (_lock)
+        {
+            if (_outgoing.Remove(requestId, out var outgoing))
+            {
+                parts = [.. outgoing.Parts];
+                foreach (var p in parts) _alias.Remove(p.ServerId);
+            }
+        }
+        if (parts is null)
+        {
+            await First().WithdrawRequestAsync(requestId);
+            return;
+        }
+        await parts[0].Member.Connection.WithdrawRequestAsync(parts[0].ServerId);
+        foreach (var p in parts.Skip(1))
+        {
+            try { await p.Member.Connection.WithdrawRequestAsync(p.ServerId); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Zurückziehen in {Room} fehlgeschlagen", p.Member.Connection.Room.Name); }
+        }
+    }
+
+    public Task RespondAsync(Guid requestId, ResponseKind kind, int? laterMinutes)
+    {
+        BuddyConnection? from;
+        lock (_lock) from = _incoming.TryGetValue(requestId, out var e) && _members.Contains(e.Member) ? e.Member.Connection : null;
+        return (from ?? First()).RespondAsync(requestId, kind, laterMinutes);
+    }
+
+    public Task AcceptLaterAsync(Guid requestId, string responderId)
+    {
+        Part? part = null;
+        lock (_lock)
+        {
+            if (_outgoing.TryGetValue(requestId, out var outgoing))
+                part = outgoing.Parts.FirstOrDefault(p => p.Targets?.Contains(responderId, StringComparer.OrdinalIgnoreCase) == true)
+                       ?? outgoing.Parts[0];
+        }
+        return part is null
+            ? First().AcceptLaterAsync(requestId, responderId)
+            : part.Member.Connection.AcceptLaterAsync(part.ServerId, responderId);
+    }
+
+    public Task SetMutedAsync(string buddyId, bool muted) =>
+        ForAllConnected(c => c.SetMutedAsync(buddyId, muted), "Stummschalten");
+
+    public Task SaveAvatarAsync(AvatarRecipe recipe) =>
+        ForAllConnected(c => c.SaveAvatarAsync(recipe), "Avatar speichern");
+
+    public Task SetPresenceAsync(PresenceState state)
+    {
+        lock (_lock) _presence = state;
+        return ForAllConnected(c => c.SetPresenceAsync(state), "Status setzen");
+    }
+
+    public async Task SetDisplayNameAsync(string displayName)
+    {
+        _me = _me with { DisplayName = displayName };
+        List<Member> members;
+        lock (_lock) members = [.. _members];
+        foreach (var m in members)
+        {
+            try { await m.Connection.SetDisplayNameAsync(displayName); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Anzeigename in {Room} nicht geändert", m.Connection.Room.Name); }
+        }
+    }
+
+    public async Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text)
+    {
+        var plan = Plan(targets);
+        if (plan.Count == 1) return await plan[0].Member.Connection.SendMessageAsync(plan[0].Targets ?? targets, emotion, text);
+
+        var notReached = new List<string>();
+        foreach (var (m, part) in plan)
+        {
+            try
+            {
+                var result = await m.Connection.SendMessageAsync(part ?? [], emotion, text);
+                notReached.AddRange(result.NotReached);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Nachricht in {Room} nicht verschickt", m.Connection.Room.Name);
+                notReached.AddRange(part ?? []);
+            }
+        }
+        return new MessageResult(notReached);
+    }
+
+    /// <summary>
+    /// Verteilt die Empfänger auf die verbundenen Räume: jeder über den ersten Raum, in dem er online ist (sonst bekannt,
+    /// sonst der erste Raum). Mit nur einem Raum bleibt alles, wie es ist (auch null = alle).
+    /// </summary>
+    private List<(Member Member, string[]? Targets)> Plan(string[]? targets)
+    {
+        lock (_lock)
+        {
+            var connected = _members.Where(m => m.Connection.Status == ConnectionStatus.Connected).ToList();
+            if (connected.Count == 0)
+            {
+                if (_members.Count == 0) throw new InvalidOperationException("In keinem Raum");
+                connected = [_members[0]]; // wirft beim Aufruf wie bisher „nicht verbunden“
+            }
+            if (connected.Count == 1) return [(connected[0], targets)];
+
+            var me = _me.UserId;
+            var wanted = targets ?? connected
+                .SelectMany(m => m.Buddies)
+                .Where(b => b.Online && !SameUser(b.UserId, me))
+                .Select(b => b.UserId)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            var byMember = new Dictionary<Member, List<string>>();
+            foreach (var id in wanted.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var m = connected.FirstOrDefault(c => c.Buddies.Any(b => b.Online && SameUser(b.UserId, id)))
+                        ?? connected.FirstOrDefault(c => c.Buddies.Any(b => SameUser(b.UserId, id)))
+                        ?? connected[0];
+                if (!byMember.TryGetValue(m, out var list)) byMember[m] = list = [];
+                list.Add(id);
+            }
+            var plan = connected.Where(byMember.ContainsKey).Select(m => (m, (string[]?)byMember[m].ToArray())).ToList();
+            if (plan.Count == 0) plan.Add((connected[0], targets));
+            return plan;
+        }
+    }
+
+    private BuddyConnection First()
+    {
+        lock (_lock)
+            return (_members.FirstOrDefault(m => m.Connection.Status == ConnectionStatus.Connected) ?? _members.FirstOrDefault())?.Connection
+                   ?? throw new InvalidOperationException("In keinem Raum");
+    }
+
+    /// <summary>In allen verbundenen Räumen; Fehler nur, wenn es nirgends geklappt hat.</summary>
+    private async Task ForAllConnected(Func<BuddyConnection, Task> call, string what)
+    {
+        List<BuddyConnection> connections;
+        lock (_lock)
+            connections = _members.Where(m => m.Connection.Status == ConnectionStatus.Connected).Select(m => m.Connection).ToList();
+        if (connections.Count == 0)
+        {
+            await call(First());
+            return;
+        }
+
+        Exception? error = null;
+        var ok = 0;
+        foreach (var c in connections)
+        {
+            try { await call(c); ok++; }
+            catch (Exception ex)
+            {
+                error ??= ex;
+                _logger.LogWarning(ex, "{What} in {Room} fehlgeschlagen", what, c.Room.Name);
+            }
+        }
+        if (ok == 0 && error is not null) ExceptionDispatchInfo.Throw(error);
+    }
+
+    /// <summary>Vergisst Zuordnungen alter Anfragen; nur unter <see cref="_lock"/>.</summary>
+    private void Prune()
+    {
+        var cutoff = DateTimeOffset.UtcNow - KeepRouting;
+        foreach (var (id, o) in _outgoing.Where(e => e.Value.At < cutoff).ToList())
+        {
+            _outgoing.Remove(id);
+            foreach (var p in o.Parts) _alias.Remove(p.ServerId);
+        }
+        foreach (var id in _incoming.Where(e => e.Value.At < cutoff).Select(e => e.Key).ToList())
+            _incoming.Remove(id);
+    }
+
+    private static bool SameUser(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        List<Member> members;
+        lock (_lock)
+        {
+            members = [.. _members];
+            _members.Clear();
+        }
+        foreach (var m in members) await m.Connection.DisposeAsync();
+        _apply.Dispose();
+    }
+
+    /// <summary>Ein Raum; veränderliche Felder nur unter <see cref="_lock"/>.</summary>
+    private sealed class Member(BuddyConnection connection)
+    {
+        public BuddyConnection Connection { get; } = connection;
+        public IReadOnlyList<BuddyInfo> Buddies { get; set; } = [];
+        public bool AvatarChecked { get; set; }
+        /// <summary>Während ein weiterer Teil einer Anfrage hier verschickt wird: zurückgehaltene Meldungen.</summary>
+        public List<(Guid, Action<Guid>)>? Captured { get; set; }
+    }
+
+    /// <param name="Targets">Empfänger dieses Teils; null = alle im Raum.</param>
+    private sealed record Part(Member Member, Guid ServerId, string[]? Targets);
+
+    private sealed class Outgoing(Guid id, DateTimeOffset at)
+    {
+        public Guid Id { get; } = id;
+        public DateTimeOffset At { get; } = at;
+        public List<Part> Parts { get; } = [];
+    }
+}
+
+public static class BuddyConnectionServiceCollectionExtensions
+{
+    public static IServiceCollection AddBuddyConnection(this IServiceCollection services) => services
+        .AddSingleton<RoomConnections>()
+        .AddSingleton<IBuddyConnection>(sp => sp.GetRequiredService<RoomConnections>())
+        .AddHostedService(sp => sp.GetRequiredService<RoomConnections>());
+}

@@ -16,7 +16,7 @@ zur Erstinstallation, danach aktualisiert sich der Client selbst aus den GitHub 
    wird gesetzt und bei Deinstallation wieder entfernt.
 4. **Server und Raum:** Beim ersten Start fragt der Client nur nach der Server-Adresse und landet im
    offenen Bereich (ohne Code; nur wenn der Server keinen hat, zusätzlich nach einem Raum-Code). Eigene
-   Räume erstellen, beitreten und wechseln geht danach im Fenster „Räume“ (Tray-Menü → „Räume …“).
+   Räume erstellen, betreten und verlassen geht danach im Fenster „Räume“ (Tray-Menü → „Räume …“); man kann in mehreren gleichzeitig sein.
 5. **Updates:** Der Client prüft beim Start und alle 6 Stunden, lädt neue Versionen im Hintergrund
    und installiert sie beim nächsten Neustart – oder sofort über den Tray-Eintrag
    „Update bereit – Neustart“. Fehler (z. B. offline) werden nur geloggt.

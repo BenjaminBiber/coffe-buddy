@@ -5,7 +5,7 @@ using System.Windows.Controls;
 namespace CoffeeBuddy.Client.Tray;
 
 /// <summary>Nur im Debug-Build: Server anpingen, Animations-Galerie.</summary>
-public sealed class DebugMenu(BuddyConnection connection) : ITrayMenuContributor
+public sealed class DebugMenu(RoomConnections connection) : ITrayMenuContributor
 {
     public int Order => TrayMenuOrder.Debug;
 
