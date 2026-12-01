@@ -8,6 +8,7 @@ namespace CoffeeBuddy.Client;
 public sealed record SavedRoom(string ServerUrl, string Code, string Name)
 {
     /// <summary>Der offene Bereich des Servers (ohne Code): dort sind alle, die keinen eigenen Raum gewählt haben.</summary>
+    [JsonIgnore]
     public bool IsLobby => string.IsNullOrWhiteSpace(Code);
 
     public static SavedRoom Lobby(string serverUrl) => new(serverUrl, "", RoomRoutes.LobbyName);

@@ -226,6 +226,25 @@ public sealed class RoomClientTests : IDisposable
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
             b.UseSetting("ConnectionStrings:Db", $"Data Source={Path.Combine(Path.GetTempPath(), "cb-room-" + Guid.NewGuid().ToString("N") + ".db")}"));
 
+    [Fact]
+    public async Task BuddyConnection_CanBeDisposedTwice()
+    {
+        // Beim Raumwechsel/Beenden entsorgt der DI-Container die Instanz mehrfach (drei Registrierungen).
+        var connection = new BuddyConnection(Cli, new AppSettings { ServerUrl = "http://localhost:1" },
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BuddyConnection>.Instance);
+        await connection.DisposeAsync();
+        await connection.DisposeAsync();
+    }
+
+    [Fact]
+    public void SavedRoom_IsLobby_IsNotWrittenToSettings()
+    {
+        var s = new AppSettings();
+        s.UseRoom(new SavedRoom("https://a.example", "A-CODE", "A"));
+        s.Save(_dir);
+        Assert.DoesNotContain("isLobby", File.ReadAllText(AppSettings.PathFor(_dir)));
+    }
+
     [Theory]
     [InlineData("coffee.example.org", "https://coffee.example.org")]
     [InlineData("http://localhost:5080/", "http://localhost:5080")]
