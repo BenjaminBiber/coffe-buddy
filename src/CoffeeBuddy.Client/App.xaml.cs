@@ -17,9 +17,19 @@ public partial class App : Application
     private Mutex? _singleInstance;
     private IHost? _host;
 
+    private string _dataDir = CommandLine.DefaultDataDir;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Sonst beendet sich die App bei einem Fehler wortlos (kein Fenster, kein Tray-Icon).
+        DispatcherUnhandledException += (_, args) =>
+        {
+            ReportCrash(args.Exception);
+            args.Handled = true;
+            Shutdown(3);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) => ReportCrash(args.ExceptionObject as Exception);
 
         CommandLine cli;
         try { cli = CommandLine.Parse(e.Args); }
@@ -40,6 +50,7 @@ public partial class App : Application
         }
 #endif
 
+        _dataDir = cli.DataDir;
         _singleInstance = new Mutex(true, $"CoffeeBuddy-{cli.UserId}", out bool first);
         if (!first && !(cli.Restarted && AppRestart.WaitForPreviousInstance(_singleInstance)))
         {
@@ -55,7 +66,7 @@ public partial class App : Application
         if (cli.ServerUrl is not null) settings.ServerUrl = cli.ServerUrl;
         if (!settings.IsConfigured)
         {
-            // Server und Raum stecken nicht im Build: beim ersten Start (oder nach „Raum verlassen“) fragen.
+            // Der Server steckt nicht im Build: beim ersten Start danach fragen; man landet dann im offenen Bereich „Alle“.
             if (RoomsController.RunSetup(settings, cli, new RoomApi()) is null) { Shutdown(); return; }
         }
         settings.Save(cli.DataDir);
@@ -89,6 +100,24 @@ public partial class App : Application
         _host.Services.StartPresence();
         await _host.StartAsync();
         _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server} (Raum {Room})", cli.UserId, settings.ServerUrl, settings.RoomName);
+    }
+
+    /// <summary>Schreibt den Fehler nach <c>&lt;data&gt;/logs/crash.log</c> und zeigt ihn an.</summary>
+    private void ReportCrash(Exception? ex)
+    {
+        var path = Path.Combine(_dataDir, "logs", "crash.log");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch (Exception) { }
+        try
+        {
+            MessageBox.Show($"Coffee Buddy ist auf einen Fehler gestoßen und wird beendet.\n\n{ex?.Message}\n\nDetails: {path}",
+                "Coffee Buddy", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        catch (Exception) { }
     }
 
     protected override void OnExit(ExitEventArgs e)

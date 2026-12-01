@@ -7,6 +7,11 @@ namespace CoffeeBuddy.Client;
 /// <summary>Ein Raum, in dem man schon war: Server, Code und Name (für den Raum-Wechsel im Tray-Menü).</summary>
 public sealed record SavedRoom(string ServerUrl, string Code, string Name)
 {
+    /// <summary>Der offene Bereich des Servers (ohne Code): dort sind alle, die keinen eigenen Raum gewählt haben.</summary>
+    public bool IsLobby => string.IsNullOrWhiteSpace(Code);
+
+    public static SavedRoom Lobby(string serverUrl) => new(serverUrl, "", RoomRoutes.LobbyName);
+
     public bool SameAs(string serverUrl, string code) =>
         string.Equals(AppSettings.NormalizeUrl(ServerUrl), AppSettings.NormalizeUrl(serverUrl), StringComparison.OrdinalIgnoreCase)
         && string.Equals(AppSettings.NormalizeCode(Code), AppSettings.NormalizeCode(code), StringComparison.Ordinal);
@@ -14,22 +19,22 @@ public sealed record SavedRoom(string ServerUrl, string Code, string Name)
 
 /// <summary>Einstellungen pro Nutzer in <c>&lt;data&gt;/settings.json</c>.</summary>
 /// <remarks>
-/// Server und Raum sind nicht im Build enthalten: wer die App installiert, gibt beim ersten Start den Server an
-/// und tritt einem Raum bei bzw. erstellt einen (<see cref="RoomSetupDialog"/>).
+/// Der Server ist nicht im Build enthalten: wer die App installiert, gibt beim ersten Start nur die Server-Adresse an
+/// und landet im offenen Bereich „Alle“. Eigene Räume (mit Code) kommen später über das Fenster „Räume“ dazu.
 /// </remarks>
 public sealed class AppSettings
 {
     public const string FileName = "settings.json";
 
     public string ServerUrl { get; set; } = DefaultServerUrl;
-    /// <summary>Code des aktuellen Raums (früher „Team-Schlüssel“).</summary>
+    /// <summary>Code des aktuellen Raums (früher „Team-Schlüssel“); leer = offener Bereich „Alle“.</summary>
     public string RoomCode { get; set; } = DefaultRoomCode;
     /// <summary>Anzeigename des aktuellen Raums (vom Server).</summary>
     public string RoomName { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public bool SoundOn { get; set; } = true;
 
-    /// <summary>Alle Räume, in denen man schon war (inklusive des aktuellen).</summary>
+    /// <summary>Alle Räume mit Code, in denen man schon war (inklusive des aktuellen; der offene Bereich steht nicht drin).</summary>
     public List<SavedRoom> Rooms { get; set; } = [];
 
     /// <summary>Stummgeschaltete Buddies (User-Ids) im aktuellen Raum; der Server speichert das ebenfalls, hier nur für die Menüanzeige.</summary>
@@ -50,12 +55,18 @@ public sealed class AppSettings
     public const string DefaultRoomCode = "";
 #endif
 
-    /// <summary>Server und Raum sind bekannt; sonst fragt der Client beim Start danach.</summary>
+    /// <summary>Der Server ist bekannt; sonst fragt der Client beim Start danach. Ohne Raum-Code geht es in den offenen Bereich.</summary>
     [JsonIgnore]
-    public bool IsConfigured => ServerUrl.Length > 0 && RoomCode.Length > 0;
+    public bool IsConfigured => ServerUrl.Length > 0;
+
+    /// <summary>Gerade im offenen Bereich „Alle“ (kein Raum-Code).</summary>
+    [JsonIgnore]
+    public bool IsLobby => string.IsNullOrWhiteSpace(RoomCode);
 
     [JsonIgnore]
-    public SavedRoom CurrentRoom => new(ServerUrl, RoomCode, RoomName.Length > 0 ? RoomName : "Raum");
+    public SavedRoom CurrentRoom => IsLobby
+        ? SavedRoom.Lobby(ServerUrl)
+        : new(ServerUrl, RoomCode, RoomName.Length > 0 ? RoomName : "Raum");
 
     /// <summary>Macht <paramref name="room"/> zum aktuellen Raum und merkt ihn sich in <see cref="Rooms"/>.</summary>
     public void UseRoom(SavedRoom room)
@@ -68,15 +79,16 @@ public sealed class AppSettings
         Remember(CurrentRoom);
     }
 
-    /// <summary>Nimmt den Raum auf bzw. aktualisiert seinen Namen.</summary>
+    /// <summary>Nimmt den Raum auf bzw. aktualisiert seinen Namen. Der offene Bereich braucht keinen Eintrag.</summary>
     public void Remember(SavedRoom room)
     {
+        if (room.IsLobby) return;
         var index = Rooms.FindIndex(r => r.SameAs(room.ServerUrl, room.Code));
         if (index >= 0) Rooms[index] = room;
         else Rooms.Add(room);
     }
 
-    /// <summary>Vergisst den Raum. War es der aktuelle, ist danach keiner mehr gewählt.</summary>
+    /// <summary>Vergisst den Raum. War es der aktuelle, ist man danach im offenen Bereich desselben Servers.</summary>
     public void Forget(SavedRoom room)
     {
         Rooms.RemoveAll(r => r.SameAs(room.ServerUrl, room.Code));
@@ -116,7 +128,7 @@ public sealed class AppSettings
         if (settings.LegacyTeamKey is { Length: > 0 } legacy)
             settings.RoomCode = legacy;
         settings.LegacyTeamKey = null;
-        if (settings.IsConfigured && !settings.Rooms.Any(r => r.SameAs(settings.ServerUrl, settings.RoomCode)))
+        if (settings.IsConfigured && !settings.IsLobby && !settings.Rooms.Any(r => r.SameAs(settings.ServerUrl, settings.RoomCode)))
             settings.Rooms.Add(settings.CurrentRoom);
         return settings;
     }

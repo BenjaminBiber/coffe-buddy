@@ -25,12 +25,15 @@ public sealed class RoomsController(AppSettings settings, CommandLine cli, RoomA
         _window.Activate();
     }
 
-    /// <summary>Erster Start (oder nach „Verlassen“ des letzten Raums): fragt modal nach Server und Raum.</summary>
+    /// <summary>Erster Start: fragt modal nur nach dem Server; danach ist man im offenen Bereich „Alle“.</summary>
     /// <returns>Der gewählte Raum, schon in <paramref name="settings"/> eingetragen; null = abgebrochen.</returns>
     public static SavedRoom? RunSetup(AppSettings settings, CommandLine cli, RoomApi api)
     {
         var window = Create(settings, cli, api, isSetup: true);
-        return window.ShowDialog() == true ? window.Room : null;
+        if (window.ShowDialog() != true || window.Room is not { } room) return null;
+        // Sicherstellen, dass der gewählte Raum auch der aktuelle ist (sonst startet die App ohne Server-Adresse).
+        settings.UseRoom(room);
+        return room;
     }
 
     private static RoomsWindow Create(AppSettings settings, CommandLine cli, RoomApi api, bool isSetup)

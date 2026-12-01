@@ -39,7 +39,8 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         _hub = new HubConnectionBuilder()
             .WithUrl(settings.ServerUrl.TrimEnd('/') + HubRoutes.Buddy, o =>
             {
-                o.Headers[HubRoutes.RoomCodeHeader] = settings.RoomCode;
+                // Ohne Code landet man im offenen Bereich „Alle“.
+                if (!settings.IsLobby) o.Headers[HubRoutes.RoomCodeHeader] = settings.RoomCode;
                 configureHttp?.Invoke(o);
             })
             .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))

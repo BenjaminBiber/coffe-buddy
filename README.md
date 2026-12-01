@@ -35,7 +35,7 @@ Wer gerade im Meeting ist, wird nicht gestört.
 ## Funktionen
 
 - ☕ **Anfragen mit einem Klick** – Kaffee, Wasser, Zigarette, Mittagessen; an alle oder an einzelne Personen.
-- 🏠 **Eigener Server, eigene Räume** – Server-Adresse beim ersten Start angeben, einem Raum per Code beitreten oder selbst einen erstellen; Räume verwalten und wechseln im Fenster „Räume“.
+- 🏠 **Eigener Server, eigene Räume** – beim ersten Start nur die Server-Adresse angeben und alle dort sehen; später eigene Räume erstellen oder per Code beitreten und im Fenster „Räume“ wechseln.
 - 🧍 **Animierter Overlay-Avatar** – läuft herein, stiehlt nie den Fokus, verschwindet nach 30 Sekunden (die Anfrage bleibt im Tray offen).
 - ✅ **Annehmen, Ablehnen, Später** – „Später“ in 5, 10 oder 15 Minuten, mit Erinnerung für beide.
 - 🎨 **Avatar-Editor** – Frisuren, Bärte, Brillen, Hüte, Kleidung und Accessoires in beliebigen Farben.
@@ -68,8 +68,8 @@ Wer gerade im Meeting ist, wird nicht gestört.
 ## Installation
 
 1. Unter [Releases](https://github.com/BenjaminBiber/coffe-buddy/releases/latest) `CoffeeBuddy-win-Setup.exe` herunterladen und starten.
-2. Beim ersten Start die **Server-Adresse** eingeben und einem **Raum beitreten** (Code bekommst du vom Team)
-   oder einen **neuen Raum erstellen** – dann den angezeigten Code ans Team weitergeben. Danach deinen Avatar bauen.
+2. Beim ersten Start die **Server-Adresse** eingeben – du siehst dann alle, die mit dem Server verbunden sind.
+   Danach deinen Avatar bauen. Eigene **Räume** erstellen oder per Code beitreten geht jederzeit im Tray-Menü unter „Räume …“.
 3. Fertig: Coffee Buddy startet ab jetzt automatisch mit Windows und aktualisiert sich selbst.
 
 > Coffee Buddy ist ein internes Team-Projekt. Ohne Server (Betrieb: [deploy/README.md](deploy/README.md)) ist der Client nicht nutzbar;

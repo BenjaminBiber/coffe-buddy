@@ -77,11 +77,16 @@ public static class RoomRoutes
 {
     /// <summary>POST <see cref="CreateRoomRequest"/> → <see cref="CreatedRoom"/>.</summary>
     public const string Rooms = "/rooms";
-    /// <summary>GET mit Header <see cref="HubRoutes.RoomCodeHeader"/> → <see cref="RoomInfo"/> oder 401.</summary>
+    /// <summary>GET mit Header <see cref="HubRoutes.RoomCodeHeader"/> → <see cref="RoomInfo"/> oder 401.
+    /// Ohne Code: der offene Bereich (<see cref="LobbyName"/>), sofern der Server einen hat.</summary>
     public const string Current = "/rooms/current";
     /// <summary>Nur nötig, wenn der Server das Erstellen von Räumen mit einem Schlüssel schützt.</summary>
     public const string CreateKeyHeader = "X-CoffeeBuddy-Create-Key";
     public const int MaxNameLength = 40;
+    /// <summary>Id des offenen Bereichs ohne Code.</summary>
+    public const string LobbyId = "lobby";
+    /// <summary>Name des offenen Bereichs ohne Code: alle auf dem Server, die keinen eigenen Raum gewählt haben.</summary>
+    public const string LobbyName = "Alle";
 }
 
 public record CreateRoomRequest(string Name);

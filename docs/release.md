@@ -14,9 +14,9 @@ zur Erstinstallation, danach aktualisiert sich der Client selbst aus den GitHub 
 3. **Erstinstallation:** Wer will, lädt `CoffeeBuddy-win-Setup.exe` aus dem Release und startet es.
    Die Installation landet unter `%LOCALAPPDATA%\CoffeeBuddy`, Autostart (`HKCU\…\Run\CoffeeBuddy`)
    wird gesetzt und bei Deinstallation wieder entfernt.
-4. **Server und Raum:** Beim ersten Start fragt der Client nach der Server-Adresse und danach, ob
-   man einem Raum beitritt (Raum-Code) oder einen neuen erstellt. Beides landet in den lokalen
-   Einstellungen; verwaltet und gewechselt wird später im Fenster „Räume“ (Tray-Menü → „Räume …“).
+4. **Server und Raum:** Beim ersten Start fragt der Client nur nach der Server-Adresse und landet im
+   offenen Bereich (ohne Code; nur wenn der Server keinen hat, zusätzlich nach einem Raum-Code). Eigene
+   Räume erstellen, beitreten und wechseln geht danach im Fenster „Räume“ (Tray-Menü → „Räume …“).
 5. **Updates:** Der Client prüft beim Start und alle 6 Stunden, lädt neue Versionen im Hintergrund
    und installiert sie beim nächsten Neustart – oder sofort über den Tray-Eintrag
    „Update bereit – Neustart“. Fehler (z. B. offline) werden nur geloggt.

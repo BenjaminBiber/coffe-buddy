@@ -6,12 +6,31 @@ using CoffeeBuddy.Shared;
 namespace CoffeeBuddy.Client;
 
 /// <summary>Fehler beim Beitreten oder Erstellen, mit einer Meldung für den Nutzer.</summary>
-public sealed class RoomApiException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class RoomApiException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>Der Server hat keinen offenen Bereich: man kommt nur mit einem Raum-Code hinein.</summary>
+    public bool CodeRequired { get; init; }
+}
 
-/// <summary>HTTP-Aufrufe für Räume: Code prüfen (beitreten) und neuen Raum erstellen.</summary>
+/// <summary>HTTP-Aufrufe für Räume: Server prüfen, Code prüfen (beitreten) und neuen Raum erstellen.</summary>
 public sealed class RoomApi(HttpMessageHandler? handler = null)
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+
+    /// <summary>Erster Start: prüft den Server und liefert seinen offenen Bereich „Alle“ (ohne Code).</summary>
+    public async Task<SavedRoom> ConnectAsync(string serverUrl, CancellationToken ct = default)
+    {
+        var url = CheckUrl(serverUrl);
+        using var client = CreateClient(url);
+        using var request = new HttpRequestMessage(HttpMethod.Get, RoomRoutes.Current);
+        using var response = await SendAsync(client, request, url, ct);
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            throw new RoomApiException("Dieser Server lässt nur mit Raum-Code hinein. Bitte den Code eingeben.") { CodeRequired = true };
+        await EnsureOk(response, ct);
+        var room = await response.Content.ReadFromJsonAsync<RoomInfo>(CoffeeBuddyJson.Options, ct)
+                   ?? throw new RoomApiException("Unerwartete Antwort vom Server.");
+        return new SavedRoom(url, "", room.Name);
+    }
 
     /// <summary>Prüft den Code und liefert den Raum dazu.</summary>
     public async Task<SavedRoom> JoinAsync(string serverUrl, string code, CancellationToken ct = default)

@@ -15,16 +15,19 @@ docker compose up -d
 
 ## Räume
 
-Der Server kennt beliebig viele Räume (Gruppen). Wer den Client installiert, gibt beim ersten Start die
-Server-Adresse an und tritt einem Raum per Code bei oder erstellt einen neuen; der Code wird dabei einmal
-angezeigt und ist danach im Fenster „Räume“ (Tray-Menü → „Räume …“) jederzeit wieder zu kopieren. Der Server speichert nur einen
-Hash des Codes. Räume sind voneinander getrennt: Buddies, Anfragen, Nachrichten, Avatare und
-Stummschaltungen gelten nur im eigenen Raum.
+Wer den Client installiert, gibt beim ersten Start nur die Server-Adresse an und landet im **offenen
+Bereich** (ohne Code): dort sehen sich alle, die keinen eigenen Raum gewählt haben. Eigene Räume (Gruppen)
+erstellt man danach im Fenster „Räume“ (Tray-Menü → „Räume …“) oder tritt ihnen per Code bei; der Code ist
+dort jederzeit wieder zu kopieren. Der Server speichert nur einen Hash des Codes. Räume sind voneinander
+getrennt: Buddies, Anfragen, Nachrichten, Avatare und Stummschaltungen gelten nur im eigenen Raum.
 
+- `CB_OPEN_LOBBY=false` → kein offener Bereich: hinein kommt man nur mit einem Raum-Code (der Client fragt
+  dann beim ersten Start danach). Standard: offen.
 - `CB_CREATE_ROOM_KEY` gesetzt → Räume erstellen nur mit diesem Schlüssel (Feld „Ersteller-Schlüssel“ im
   Client). Leer → jeder, der den Server erreicht (höchstens `CoffeeBuddy__RoomsPerMinute`, Standard 10/min).
-- `CB_TEAM_KEY` gesetzt → zusätzlich ein fester Raum „Team“ mit diesem Schlüssel als Code. Bestehende
-  Installationen mit Team-Schlüssel landen dort; die Datenbank wird beim Update automatisch umgestellt.
+- `CB_TEAM_KEY` gesetzt → fester Raum „Team“ mit diesem Schlüssel als Code. Er ist zugleich der offene
+  Bereich: neue Installationen ohne Code und bestehende mit Team-Schlüssel landen zusammen dort. Die
+  Datenbank wird beim Update automatisch umgestellt.
 
 Der Container veröffentlicht keinen Port. Den Reverse-Proxy (TLS) auf `coffee-buddy:8080` zeigen lassen und WebSockets durchreichen (nginx: `Upgrade`/`Connection`-Header).
 
