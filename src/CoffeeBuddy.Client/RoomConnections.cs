@@ -25,6 +25,7 @@ namespace CoffeeBuddy.Client;
 public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDisposable
 {
     private static readonly TimeSpan KeepRouting = TimeSpan.FromHours(2);
+    private static readonly TimeSpan KeepSeenMessages = TimeSpan.FromMinutes(10);
 
     private readonly AppSettings _settings;
     private readonly CommandLine _cli;
@@ -41,6 +42,11 @@ public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDi
     private readonly Dictionary<Guid, Outgoing> _outgoing = new();
     /// <summary>Server-Id eines weiteren Teils → Id nach außen.</summary>
     private readonly Dictionary<Guid, Guid> _alias = new();
+    /// <summary>
+    /// Schon weitergereichte Nachrichten. Zwei aktive Räume können auf dem Server derselbe sein (z. B. „Alle“ und der Raum
+    /// aus dem alten Team-Schlüssel) – dann kommt jede Nachricht über beide Verbindungen.
+    /// </summary>
+    private readonly Dictionary<Guid, DateTimeOffset> _seenMessages = new();
     private volatile Profile _me;
     private PresenceState? _presence;
     private ConnectionStatus _status = ConnectionStatus.Disconnected;
@@ -189,8 +195,20 @@ public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDi
         connection.ResponseReceived += (id, r) => Route(m, id, x => ResponseReceived?.Invoke(x, r));
         connection.LaterConfirmed += (id, at, with) => Route(m, id, x => LaterConfirmed?.Invoke(x, at, with));
         connection.Reminder += (id, with, type) => Route(m, id, x => Reminder?.Invoke(x, with, type));
-        connection.MessageReceived += msg => { if (IsMember(m)) MessageReceived?.Invoke(msg); };
+        connection.MessageReceived += msg => { if (IsMember(m) && FirstTime(msg)) MessageReceived?.Invoke(msg); };
         return m;
+    }
+
+    /// <summary>Jede Nachricht nur einmal weiterreichen (siehe <see cref="_seenMessages"/>).</summary>
+    private bool FirstTime(BuddyMessage message)
+    {
+        var now = DateTimeOffset.UtcNow;
+        lock (_lock)
+        {
+            foreach (var id in _seenMessages.Where(e => e.Value < now - KeepSeenMessages).Select(e => e.Key).ToList())
+                _seenMessages.Remove(id);
+            return _seenMessages.TryAdd(message.Id, now);
+        }
     }
 
     private bool IsMember(Member m)
