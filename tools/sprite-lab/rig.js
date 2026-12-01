@@ -105,6 +105,8 @@
   const SHOE_HEEL = ["......GFFFG.", ".GGGGFFFFFG.", "GFFFFFFFFFG.", "GFFFFFFFFFFG", ".GGFFFFFFFFG", "...GGGGGGGGG"];   // Spitze angehoben
   const SHOE_TOE = [".......GFFG.", "....GGGFFFFG", "..GGFFFFFFFG", ".GFFFFFFFFFG", "GFFFFFFFFGG.", "GGGGGGGGG..."];    // Ferse angehoben
   const SHOE_POSES = [REF_SHOE, SHOE_HEEL, SHOE_TOE];
+  // Schuhstellungen 3–6: der flache Schuh um den Knöchel gedreht, für Füße in der Luft – 3/4 = Spitze 45°/90° angehoben, 5/6 = gesenkt (Wert: Achteldrehung)
+  const SHOE_TURN = [0, 0, 0, 1, 2, 7, 6];
   const REF_MUG = ["...yyyyyyy.", "..yxvuuuuxy", "..yxkkkkkxy", ".yyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", "yuyuuuuuuxy", ".yyuuuuuuxy", "..yuuuuuuxy", "..yxuuuuvxy", "...yyyyyyy."];
   function stamp(T, rows, x0, y0, o) {
     o = o || {};
@@ -556,7 +558,7 @@
       grid: ["ooooo", "ohsso", "oshso", "ossso", "ossso", "ossso", "ooboo", ".ooo."] },
     book: { label: "Buch", hold: [-6, -8], mouth: [-7, -8], key: key({ o: "frame", d: "wine2", r: "red", g: "gold", p: "cord" }),
       grid: ["ooooooo.", "odrrrrro", "odrgggro", "odrrrrro", "odrrrrro", "odrrrrro", "oopppppo", ".ooooooo"] },
-    // Werkzeuge: werden entlang einer Richtung (dir) gezeichnet statt gestempelt und haben eine eigene Benutzen-Animation (TOOL_USE)
+    // Werkzeuge: werden entlang einer Richtung (dir) gezeichnet statt gestempelt und haben eine eigene Benutzen-Animation (ITEM_ANIMS)
     saber: { label: "Lichtschwert", hold: [0, 0], mouth: [0, 0], tool: true, dir: [0, -1], key: {}, grid: [] },
     rod: { label: "Angel", hold: [0, 0], mouth: [0, 0], tool: true, dir: [-0.6, -0.8], key: {}, grid: [] },
   };
@@ -638,41 +640,6 @@
     if (P.zzz) { stamp(T, Z_SMALL, 57 + ox, 18 + oy, { key: { o: fx("blue") } }); if (P.zzz > 1) stamp(T, Z_BIG, 61 + ox, 11 + oy, { key: { o: fx("blue") } }); }   // döst
     if (P.alert) stamp(T, BANG, 47 + ox, 5 + oy, { key: { o: fx("red") } });   // Biss!
   }
-  // Benutzen-Animation der Werkzeuge; mit Lichtschwert oder Angel gibt es nur diese (poseOf verteilt jede Animation auf die 10 Frames)
-  const STANCE = [[-16, 12], [18, 12]], LUNGE = [[20, 10], [-15, 5]], CROUCH = [[15.6, 41.6], [15.6, 41.6]], TUCK = [[40, 60], [30, 50]];
-  const READY_F = [-43, 113, 0.9], READY_N = [42, 22, 1.2], CHEER = [-140, -25, 1], HIP = [-60, 63, 0.7], GRAB = [25, 115, 0.9];
-  const pose = (b, o) => { Object.assign(b, o); if (o.legs) { b.legF = o.legs[0]; b.legN = o.legs[1]; } };
-  const TOOL_USE = {
-    saber(i, b) {   // Kampfhaltung (Griff auf Bauchhöhe), ausholen, Hieb mit Funken, Hocke, Drehsprung, Hieb in der Luft, Stich, Siegersprung
-      pose(b, [
-        { far: READY_F, near: READY_N, twoHand: true, tool: [-0.6, -0.8], legs: STANCE, head: [-1, 0], brows: "angry" },
-        { far: [142, 26, 0.9], near: [-40, 20, 1], tool: [0, -1], legs: STANCE, head: [1, -1], jump: -1, brows: "angry" },
-        { far: [95, 15, 1], near: [-40, 20, 1], tool: [-0.8, 0.6], trail: [0, -1], legs: LUNGE, head: [-1, 0], mouth: "big", brows: "angry" },
-        { far: [55, 25, 1], near: [-40, 20, 1], tool: [-0.6, 0.8], trail: [-0.8, 0.6], afterglow: 1, sparks: 1, legs: LUNGE, eyes: "closed", mouth: "big", brows: "angry" },
-        { far: [-60, 50, 0.7], near: [22, 18, 1], twoHand: true, tool: [-0.6, -0.8], legs: CROUCH, head: [0, 1], brows: "angry" },
-        { far: [150, 10, 1], near: [-150, -10, 1], tool: [0, -1], flip: true, jump: -6, legs: TUCK, eyes: "happy", mouth: "o" },
-        { far: [100, 10, 1], near: [-60, 10, 1], tool: [-1, 0], trail: [0, -1], jump: -3, legs: [[20, 40], [10, 30]], mouth: "big", brows: "angry" },
-        { far: [85, 5, 0.9], near: [-40, 20, 1], tool: [-0.8, -0.6], legs: LUNGE, mouth: "big", brows: "angry", sparkle: 1 },
-        { far: [150, 15, 1], near: CHEER, tool: [-0.6, -0.8], jump: -4, legs: [[10, 20], [-5, 15]], eyes: "happy", mouth: "big", sparkle: 2 },
-        { far: [150, 15, 1], near: CHEER, tool: [-0.6, -0.8], legs: [[6, 10], [6, 10]], bob: 1, eyes: "happy", mouth: "big", sparkle: 1 },
-      ][i]);
-      b.hum = i % 2;   // die Klinge summt
-    },
-    rod(i, b) {   // pfeifend warten, ausholen, auswerfen, dösen (Zzz, ein Fisch springt), Biss (!), gegen die gebogene Rute ziehen, Freudensprung, Fisch stolz zeigen
-      pose(b, [
-        { far: HOLD, near: HIP, tool: [-0.6, -0.8], cast: 0, mouth: "o" },
-        { far: [120, 30, 1], near: [-40, 20, 1], tool: [0, -1], cast: 0, legs: STANCE, head: [1, 0], brows: "angry" },
-        { far: [80, 30, 1], near: [-30, 10, 1], tool: [-0.8, -0.6], cast: 1, legs: LUNGE, head: [-1, 0], mouth: "o", eyes: "happy" },
-        { far: [55, 45, 1], near: HIP, tool: [-0.8, -0.6], cast: 2, ripple: 2, eyes: "closed", bob: 1, zzz: 1 },
-        { far: [50, 50, 1], near: HIP, tool: [-0.8, -0.6], cast: 2, ripple: 3, eyes: "closed", bob: 2, head: [0, 1], mouth: "o", zzz: 2, leap: 1 },
-        { far: [60, 40, 1], near: GRAB, tool: [-0.8, -0.6], bend: [-0.6, 0.8], cast: 3, jump: -2, alert: 1, mouth: "o", head: [0, -1] },
-        { far: [110, 30, 1], near: GRAB, tool: [0, -1], bend: [-0.8, -0.6], cast: 4, legs: STANCE, head: [1, 0], brows: "angry", mouth: "big" },
-        { far: [95, 45, 1], near: CHEER, tool: [-0.6, -0.8], cast: 5, jump: -4, legs: [[10, 20], [-5, 15]], eyes: "happy", mouth: "big", sparkle: 1 },
-        { far: [10, 40, 0.8], near: [-95, 10, 1], tool: [-0.6, -0.8], cast: 6, head: [1, 0], eyes: "happy", mouth: "big", sparkle: 1 },
-        { far: [10, 40, 0.8], near: [-95, 10, 1], tool: [-0.6, -0.8], cast: 6, wiggle: 1, bob: 1, head: [1, 0], eyes: "happy", mouth: "big", sparkle: 2 },
-      ][i]);
-    },
-  };
 
 
 
@@ -688,121 +655,332 @@
   // Getränke: eigene Kategorie im Konfigurator; das gewählte ist das Lieblingsgetränk (recipe.drink), das statt Wasser kommt
   const DRINKS = ["water", "beer", "monster", "cola", "mate", "tea", "cocktail", "wine", "champagne", "milkshake", "bubbletea", "juice"];
 
-  // ---------- Animationen: Gelenkwinkel pro Frame ([Schulter, Ellbogen, Unterarm-Verkürzung]) ----------
+  // ---------- Animationen ----------
+  // Animationen und Gesichtsformen werden nur hier gepflegt; `node export-anims.js` rechnet sie für den C#-Port fertig aus (RigAnims.json).
+  //
+  // Pose eines Frames. Arme: [Schulter, Ellbogen, Unterarm-Verkürzung]; Beine: [Hüfte, Knie, Schuhstellung, Länge].
+  // Ein neues Feld braucht einen Standardwert hier, das gleichnamige Feld in Pose (RigAnims.cs) und Zeichencode in beiden Renderern.
   const HOLD = [8, 82, 0.75], HANG_F = [4, 6, 1], HANG_N = [-8, 5, 1], MOUTH = [95, 115, 1], MID = [50, 100, 0.8];
+  const POSE0 = { far: HANG_F, near: HANG_N, legF: [0, 0], legN: [0, 0], bob: 0, jump: 0, dx: 0, lean: 0, rot: 0, flip: false, tornado: 0, swirl: 0, head: [0, 0],
+    eyes: "open", mouth: "flat", brows: "n", itemT: 0, puff: 0, lowArm: false, tool: null, trail: null, cast: 0, twoHand: false, bend: null,
+    sparkle: 0, wiggle: false, hum: false, afterglow: false, sparks: false, ripple: 0, leap: false, zzz: 0, alert: false };
+
+  // Posen-Bibliothek: benannte Arm- und Beinstellungen zum Wiederverwenden (F = ferner, N = naher Arm; Beine als [fern, nah])
+  const ARM = { hold: HOLD, hangF: HANG_F, hangN: HANG_N, mouth: MOUTH, mid: MID, readyF: [-43, 113, 0.9], readyN: [42, 22, 1.2], cheerF: [125, 35, 1], cheerN: [-140, -25, 1],
+    hip: [-60, 63, 0.7], guardF: [45, 105, 0.9], guardN: [25, 115, 0.9], back: [-40, 20, 1], upF: [165, 5, 1], upN: [170, 5, 1], sideF: [90, 0, 1], sideN: [-90, 0, 1] };
+  const LEGS = { stand: [[0, 0], [0, 0]], stance: [[-16, 12], [18, 12]], lunge: [[20, 10], [-15, 5]], crouch: [[15.6, 41.6], [15.6, 41.6]], tuck: [[55, 100], [45, 95]], kick: [[-8, 6], [86, 0, 1, 1.9]] };
+
   const holdOf = r => (ITEMS[r.item] && ITEMS[r.item].pose) || HOLD;
   const lerp = (a, b, t) => a.map((v, i) => v + ((b[i] ?? 1) - v) * t);
-  const ANIMS = {
-    idle: { label: "Stehen", fps: 5, n: 6, pose(i, b) { b.bob = i >= 3 ? 1 : 0; } },
-    walk: { label: "Laufen", fps: 10, n: 8, pose(i, b, r) {
-      // [Hüfte, Knie, Schuhstellung]: vorderes Bein setzt mit der Ferse auf, hinteres stößt mit den Zehen ab
-      const front = [[32, 0, 1], [20, 24, 0], [2, 0, 0], [-16, 4, 0]], back = [[-30, 6, 2], [-26, 52, 2], [10, 78, 2], [34, 38, 1]];
-      const k = i % 4, farLeads = i < 4;
-      b.legF = farLeads ? front[k] : back[k]; b.legN = farLeads ? back[k] : front[k];
-      const swing = a => [-a * 0.55 - 4, 8 + Math.max(0, -a * 0.55) * 0.9, 1];   // Arm schwingt gegen das Bein derselben Seite
-      b.near = swing(b.legN[0]);
-      b.far = r.item !== "none" ? [holdOf(r)[0] + (k === 1 ? 2 : 0), 82, holdOf(r)[2]] : swing(b.legF[0]);
-      b.head = [-1, 0];
-    } },
-    use: { label: "Benutzen", fps: 7, n: 10, pose(i, b, r) {
-      if (r.item === "none") { b.bob = i % 4 >= 2 ? 1 : 0; return; }
-      const seq = [0, .5, 1, 1, 1, 1, .5, 0, 0, 0][i];
-      b.far = seq === 1 ? MOUTH : seq === .5 ? MID : holdOf(r); b.itemT = seq;
-      if (seq === 1) { b.eyes = "closed"; b.mouth = "none"; if (i === 3 || i === 4) b.head = [1, -1]; }
-      if (ITEMS[r.item].food) { if (i >= 5) { b.eyes = "happy"; b.mouth = i % 2 ? "o" : "flat"; } }
-      else if (r.item === "cigarette") { if (i === 6 || i === 7) { b.mouth = "o"; b.puff = i - 5; } }
-      else if (r.item === "syringe") { if (seq === 1) b.mouth = "sad"; if (i >= 6) { b.eyes = "happy"; b.mouth = "big"; } }
-      else if (i >= 6) { b.eyes = "happy"; b.mouth = i === 7 || i === 8 ? "big" : "flat"; }
-    } },
-    wave: { label: "Winken", fps: 8, n: 8, pose(i, b) { b.near = [-115, -50 + (i % 4 < 2 ? -18 : 16), 1]; b.eyes = "happy"; b.mouth = "big"; b.bob = i % 4 === 1 ? 1 : 0; } },
-    happy: { label: "Freuen", fps: 10, n: 8, pose(i, b, r) {
-      b.jump = [0, 0, -3, -5, -5, -3, 0, 0][i];
-      const cr = [12, 26, 0, 0, 0, 0, 26, 12][i]; b.legF = [cr * 0.6, cr * 1.6]; b.legN = [cr * 0.6, cr * 1.6];
-      const up = [0, 0, .6, 1, 1, .6, 0, 0][i];
-      b.far = lerp(r.item !== "none" ? holdOf(r) : HANG_F, [125, 35, 1], up); b.itemT = up ? 0.001 : 0; b.near = lerp(HANG_N, [-140, -25, 1], up);
-      b.eyes = "happy"; b.mouth = "big";
-    } },
-    sad: { label: "Enttäuscht", fps: 4, n: 6, pose(i, b, r) {
-      b.head = [-1, 2]; b.bob = i === 2 || i === 3 ? 2 : 1; b.eyes = i === 3 ? "closed" : "sad"; b.brows = "sad"; b.mouth = "sad";
-      if (r.item !== "none") { b.far = [5, 50, 0.6]; b.lowArm = true; }
-    } },
-    backflip: { label: "Salto", fps: 12, n: 12, pose(i, b) {
-      // Hocke, Absprung, sieben Achteldrehungen in der Luft (rot), Landung und „Ta-da!“
-      b.rot = [0, 0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0][i];
-      b.jump = [0, -4, -14, -18, -20, -21, -21, -20, -18, -6, 0, 0][i];
-      const tuck = b.rot !== 0, cr = i === 0 || i === 10 ? 26 : i === 9 ? 6 : 0;
-      b.legF = tuck ? [95, 110] : [cr * 0.6, cr * 1.6]; b.legN = tuck ? [100, 110] : [cr * 0.6, cr * 1.6];
-      b.far = i === 0 ? [-40, 20, 1] : tuck ? [70, 70, 1] : i === 10 ? [70, 20, 1] : i === 11 ? [125, 35, 1] : [165, 5, 1];
-      b.near = i === 0 ? [-40, 20, 1] : tuck ? [75, 70, 1] : i === 10 ? [70, 20, 1] : i === 11 ? [-140, -25, 1] : [170, 5, 1];
-      b.itemT = 0.001;
-      b.eyes = tuck ? "closed" : "happy"; b.mouth = tuck ? "o" : "big";
-    } },
-    karate: { label: "Karate", fps: 8, n: 12, pose(i, b) {
-      // breiter Stand mit Deckung; Fauststoß mit dem fernen, dann dem nahen Arm, danach Vorwärtstritt mit dem nahen Bein
-      b.legF = [-16, 12]; b.legN = [18, 12]; b.head = [-1, 0]; b.brows = "angry";
-      b.far = i === 2 || i === 3 ? [90, 0, 1] : i === 5 || i === 6 ? [-35, 40, 1] : [45, 105, 0.9];
-      b.near = i === 5 || i === 6 ? [88, 0, 1.9] : [25, 115, 0.9];   // der nahe Arm muss am Rumpf vorbei
-      if (i === 8 || i === 11) b.legN = [85, 110];
-      if (i === 9 || i === 10) { b.legN = [86, 0, 1, 1.9]; b.legF = [-8, 6]; }   // gestreckt, damit der Fuß vor dem Rumpf erscheint
-      b.mouth = i === 2 || i === 5 || i === 9 ? "big" : i === 3 || i === 6 || i === 10 ? "o" : "flat";
-      b.itemT = 0.001;
-    } },
-    dance: { label: "Tanzen", fps: 8, n: 8, pose(i, b) {
-      // Disco: abwechselnd mit einem Arm nach oben zeigen, Hüfte wiegt hin und her, im Takt in die Knie
-      const first = i < 4;
-      b.dx = [0, -1, -2, -1, 0, 1, 2, 1][i]; b.bob = i % 2; b.head = [first ? -1 : 1, 0];
-      b.near = first ? [-150, -10, 1] : [30, -95, 0.8];
-      b.far = first ? [-25, 95, 0.8] : [155, 10, 1];
-      b.legF = i % 2 && !first ? [14, 32] : [4, 2]; b.legN = i % 2 && first ? [14, 32] : [-4, 2];
-      b.itemT = 0.001;
-      b.eyes = i % 4 === 3 ? "closed" : "happy"; b.mouth = "big";
-    } },
-    spin: { label: "Wirbelsturm", fps: 12, n: 16, pose(i, b) {
-      // Easter Egg: hochspringen, nach hinten ausholen, treten, herumdrehen, dann im Wirbelsturm kreiseln
-      b.brows = "angry";
-      if (i === 0) { b.legF = [15.6, 41.6]; b.legN = [15.6, 41.6]; b.far = [-40, 20, 1]; b.near = [-40, 20, 1]; return; }
-      if (i === 1) { b.jump = -8; b.far = [165, 5, 1]; b.near = [170, 5, 1]; b.mouth = "o"; return; }
-      if (i === 2) { b.jump = -10; b.far = [-60, 10, 1]; b.near = [-60, 10, 1]; b.head = [1, 0]; return; }
-      if (i === 3) { b.jump = -8; b.legN = [86, 0, 1, 1.9]; b.legF = [-8, 6]; b.far = [45, 105, 0.9]; b.near = [25, 115, 0.9]; b.mouth = "big"; return; }
-      if (i === 15) { b.legF = [-16, 12]; b.legN = [18, 12]; b.far = [45, 105, 0.9]; b.near = [25, 115, 0.9]; b.mouth = "big"; b.tornado = 12; b.swirl = 4; return; }
-      // 4–14: Arme ausgebreitet, jedes zweite Frame gespiegelt (= halbe Drehung); der Wirbel schließt sich um die Figur und öffnet sich wieder
-      b.flip = i % 2 === 0; b.jump = i === 4 ? -8 : -6 - (i % 2); b.far = [90, 0, 1]; b.near = [-90, 0, 1];
-      b.tornado = i - 3; b.swirl = i === 4 ? 8 : i === 5 ? 16 : i === 14 ? 12 : 24;
-      b.eyes = "closed"; b.itemT = 0.001;
-    } },
+  // Keyframe (Teil-Pose) auf die Pose legen; legs: [fern, nah] setzt beide Beine
+  const put = (b, o) => { if (!o) return; const { legs, ...rest } = o; Object.assign(b, rest); if (legs) { b.legF = legs[0]; b.legN = legs[1]; } };
+  // Spur: ein Wert je Frame – als Array oder als Text, in dem name*anzahl wiederholt ("flat*2 big o")
+  const track = t => Array.isArray(t) ? t : t.trim().split(/\s+/).flatMap(s => { const [v, c] = s.split("*"); return Array(c ? +c : 1).fill(v); });
+
+  // Zeitleiste: Schlüsselposen mit Dauer – die Zwischenbilder rechnet timeline() aus, das Ergebnis ist eine frames-Liste.
+  // Je Schlüsselpose zusätzlich zu den Pose-Feldern:
+  //   t:    Frames bis die Pose erreicht ist (Standard 1 = ohne Zwischenbild); bei der ersten Pose der Rückweg vom Ende der Schleife
+  //   ease: Verlauf dorthin – "io" weich (Standard), "in" beschleunigt (ausholen), "out" bremst ab (Schlag), "lin" gleichmäßig
+  //   hold: Frames, die die Pose danach stehen bleibt
+  //   on:   Felder nur für die Zwischenbilder dorthin (z. B. Mund auf)
+  // base (2. Argument) gilt für alle Schlüsselposen; { feet: false } (3. Argument) lässt die Schuhstellungen, wie sie angegeben sind.
+  // Gelenke, Werkzeugrichtung, Kopf, Sprung, Wippen, Versatz und Neigung laufen weich; alles andere (Gesicht, Effekte) wechselt erst mit der Ankunft.
+  const EASE = { lin: u => u, in: u => u * u, out: u => 1 - (1 - u) * (1 - u), io: u => u * u * (3 - 2 * u) };
+  const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
+  const mixNum = (a, b, u) => r3(a + (b - a) * u), mixInt = (a, b, u) => Math.round(a + (b - a) * u);
+  const mixArm = (a, b, u) => [0, 1, 2].map(i => { const x = a[i] ?? 1, y = b[i] ?? 1; return i < 2 ? r1(x + (y - x) * u) : r3(x + (y - x) * u); });
+  const mixLeg = (a, b, u) => {   // die Schuhstellung (Index 2) ist eine Stufe und springt in der Mitte
+    const o = [r1(a[0] + (b[0] - a[0]) * u), r1(a[1] + (b[1] - a[1]) * u), (u < 0.5 ? a[2] : b[2]) ?? 0], la = a[3] ?? 1, lb = b[3] ?? 1;
+    if (la !== 1 || lb !== 1) o.push(r3(la + (lb - la) * u));
+    return o;
   };
-  function poseOf(recipe, anim, i) {
-    const A = ANIMS[anim], b = { far: recipe.item !== "none" ? holdOf(recipe) : HANG_F, near: HANG_N, legF: [0, 0], legN: [0, 0], bob: 0, jump: 0, dx: 0, rot: 0, flip: false, tornado: 0, swirl: 0, head: [0, 0], eyes: "open", mouth: "flat", brows: "n", itemT: 0, puff: 0, tool: null, trail: null, cast: 0, twoHand: false, bend: null, sparkle: 0, wiggle: 0, hum: 0, afterglow: 0, sparks: 0, ripple: 0, leap: 0, zzz: 0, alert: 0 };
-    const k = ((i % A.n) + A.n) % A.n, tool = TOOL_USE[recipe.item];
-    // Mit Lichtschwert oder Angel gibt es nur deren Animation; jede andere wird auf ihre 10 Frames verteilt
-    if (tool) tool(Math.floor(k * 10 / A.n), b); else A.pose(k, b, recipe);
-    return b;
+  const mixDir = (a, b, u) => {   // Richtung dreht auf dem kürzeren Weg
+    if (!a || !b) return u < 0.5 ? a : b;
+    const A = Math.atan2(a[1], a[0]), B = Math.atan2(b[1], b[0]), d = Math.atan2(Math.sin(B - A), Math.cos(B - A)), w = A + d * u;
+    return [r3(Math.cos(w)), r3(Math.sin(w))];
+  };
+  const TWEEN = { far: mixArm, near: mixArm, legF: mixLeg, legN: mixLeg, tool: mixDir, bend: mixDir, head: (a, b, u) => [mixInt(a[0], b[0], u), mixInt(a[1], b[1], u)],
+    jump: mixInt, bob: mixInt, dx: mixInt, lean: mixInt, itemT: mixNum };
+  function timeline(keys, base, o = {}) {
+    const used = new Set(Object.keys(base || {}));   // Felder, die keine Schlüsselpose nennt, bleiben den anderen Schichten überlassen (z. B. der Arm mit dem Gegenstand)
+    const K = keys.map(({ t = 1, hold = 0, ease = "io", on, legs, ...p }) => {
+      const full = { ...POSE0, ...base, ...p };
+      if (legs) { full.legF = legs[0]; full.legN = legs[1]; p.legF = p.legN = 1; }
+      for (const k of [...Object.keys(p), ...Object.keys(on || {})]) used.add(k);
+      return { t, hold, ease, on, p: full };
+    });
+    const out = [];
+    const move = (a, b) => { for (let j = 1; j < b.t; j++) { const u = EASE[b.ease](j / b.t), fr = { ...a.p }; for (const k in TWEEN) fr[k] = TWEEN[k](a.p[k], b.p[k], u); out.push({ ...fr, ...b.on }); } };
+    K.forEach((k, i) => { if (i) move(K[i - 1], k); for (let h = 0; h <= k.hold; h++) out.push(k.p); });
+    move(K[K.length - 1], K[0]);   // zurück zum Anfang
+    const only = p => Object.fromEntries(Object.entries(p).filter(([k]) => used.has(k)));
+    return out.map(p => only(o.feet === false || !used.has("legF") ? p : feet(p)));
+  }
+  // Füße: der tiefere steht flach; einer, der in der Luft ist (angehoben oder im Sprung), folgt dem Unterschenkel in 45°-Schritten (Schuhstellung 3–6)
+  function feet(p) {
+    const ankle = a => limb([0, 0], a[0], -a[1], TH * (a[3] ?? 1), SN * (a[3] ?? 1))[1][1];
+    const yF = HIP_F[1] + ankle(p.legF), yN = HIP_N[1] + ankle(p.legN) - 2, ground = Math.max(yF, yN);
+    const turn = (a, y) => {
+      if (p.jump >= 0 && ground - y < 2.5) return a;
+      const q = Math.max(-2, Math.min(2, Math.round((a[0] - a[1]) / 45))), o = [a[0], a[1], [6, 5, a[2] ?? 0, 3, 4][q + 2]];
+      if (a[3] != null) o.push(a[3]);
+      return o;
+    };
+    return { ...p, legF: turn(p.legF, yF), legN: turn(p.legN, yN) };
   }
 
+  // Eine Animation setzt sich aus bis zu vier Schichten zusammen, die in dieser Reihenfolge auf die Grundpose gelegt werden:
+  //   all:    Keyframe für jeden Frame                       all: { eyes: "happy", mouth: "big" }
+  //   tracks: je Pose-Feld (oder legs) ein Wert pro Frame    tracks: { mouth: "flat*2 big o", jump: [0, -3, -5, -3] }
+  //   frames: Keyframes – Liste (ergibt die Länge) oder { Frame: Keyframe } für einzelne Frames; für fließende Bewegung frames: timeline([...])
+  //   pose(i, b, recipe): rechnet, was sich nicht als Tabelle schreiben lässt; sieht die Werte der Schichten davor
+  // Die Länge n ergibt sich aus frames bzw. den Spuren; nur rein berechnete Animationen geben sie an.
+  function defineAnims(anims) {
+    for (const [id, a] of Object.entries(anims)) {
+      a.tracks = Object.fromEntries(Object.entries(a.tracks || {}).map(([k, t]) => [k, track(t)]));
+      const lens = [a.n, Array.isArray(a.frames) ? a.frames.length : null, ...Object.values(a.tracks).map(t => t.length)].filter(l => l != null);
+      if (!lens.length || lens.some(l => l !== lens[0])) throw new Error(`Animation „${id}“: Länge fehlt oder Frames und Spuren sind unterschiedlich lang (${lens.join(", ")})`);
+      a.n = lens[0];
+    }
+    return anims;
+  }
+  function play(a, k, b, recipe) {
+    put(b, a.all);
+    for (const f in a.tracks) put(b, { [f]: a.tracks[f][k] });
+    if (a.frames) put(b, a.frames[k]);
+    if (a.pose) a.pose(k, b, recipe);
+  }
+
+  // Benutzen und Freuen hängen an der Haltepose des Gegenstands: je Haltepose eine eigene Zeitleiste
+  const perHold = build => { const cache = new Map(); return r => { const hold = r.item !== "none" ? holdOf(r) : HANG_F, k = JSON.stringify(hold); if (!cache.has(k)) cache.set(k, build(hold)); return cache.get(k); }; };
+  // Benutzen: zum Mund führen (Frames 2–4), dort halten mit kurzem Kopfneigen (5–10), absetzen (11–13), genießen (14–19)
+  const useFrames = perHold(hold => {
+    const sip = { far: MOUTH, itemT: 1, eyes: "closed", mouth: "none" };
+    return timeline([
+      { far: hold, t: 2, hold: 1 },
+      { ...sip, t: 4 },
+      { ...sip, head: [1, -1], hold: 3 },
+      { ...sip },
+      { far: hold, t: 4, hold: 4, on: { eyes: "open", mouth: "flat" } },
+    ]);
+  });
+  // Freuen: in die Knie, abspringen, oben kurz stehen, fallen, in den Knien abfedern
+  const happyFrames = perHold(hold => {
+    const down = { far: hold, near: HANG_N, legs: LEGS.crouch }, up = { far: ARM.cheerF, near: ARM.cheerN, itemT: 0.001 };
+    return timeline([
+      { far: hold, near: HANG_N, t: 2 },
+      { ...down, near: [-25, 10, 1], t: 2, ease: "out" },
+      { ...up, jump: -4, legs: [[10, 25], [10, 25]] },
+      { ...up, jump: -6, legs: [[22, 50], [22, 50]], t: 2, ease: "out", hold: 1 },
+      { ...up, jump: -3, legs: [[10, 25], [10, 25]], t: 2, ease: "in" },
+      { ...down },
+    ], { eyes: "happy", mouth: "big" });
+  });
+
+  const ANIMS = defineAnims({
+    idle: { label: "Stehen", fps: 5, tracks: { bob: [0, 0, 0, 1, 1, 1] } },
+    walk: { label: "Laufen", fps: 20,
+      // Laufzyklus aus acht Schrittphasen mit je einem Zwischenbild: das vordere Bein setzt mit der Ferse auf, das hintere stößt mit den Zehen ab
+      frames: (() => {
+        const front = [[32, 0, 1], [20, 24, 0], [2, 0, 0], [-16, 4, 0]], back = [[-30, 6, 2], [-26, 52, 2], [10, 78, 2], [34, 38, 1]];   // [Hüfte, Knie, Schuhstellung]
+        return timeline([...Array(8)].map((_, i) => ({ legs: i < 4 ? [front[i], back[i]] : [back[i - 4], front[i - 4]], t: 2, ease: "lin" })), { head: [-1, 0] }, { feet: false });
+      })(),
+      pose(i, b, r) {
+        const swing = a => [-a * 0.55 - 4, 8 + Math.max(0, -a * 0.55) * 0.9, 1];   // Arm schwingt gegen das Bein derselben Seite
+        b.near = swing(b.legN[0]);
+        b.far = r.item !== "none" ? [holdOf(r)[0] + ((i >> 1) % 4 === 1 ? 2 : 0), 82, holdOf(r)[2]] : swing(b.legF[0]);
+      } },
+    use: { label: "Benutzen", fps: 12, n: 20, pose(i, b, r) {
+      if (r.item === "none") { b.bob = (i >> 2) % 2; return; }
+      put(b, useFrames(r)[i]);
+      const after = i >= 11, item = ITEMS[r.item] || {};
+      if (item.food) { if (after) { b.eyes = "happy"; b.mouth = ((i - 11) >> 1) % 2 ? "flat" : "o"; } }   // kauen
+      else if (r.item === "cigarette") { if (i >= 11 && i <= 14) b.mouth = "o"; if (i === 11) b.puff = 1; if (i === 13) b.puff = 2; }
+      else if (r.item === "syringe") { if (i >= 5 && i <= 10) b.mouth = "sad"; if (i >= 12) { b.eyes = "happy"; b.mouth = "big"; } }
+      else if (i >= 12) { b.eyes = "happy"; b.mouth = i >= 14 && i <= 17 ? "big" : "flat"; }
+    } },
+    wave: { label: "Winken", fps: 12, all: { eyes: "happy", mouth: "big" },
+      frames: timeline([
+        { near: [-115, -68, 1], bob: 0, t: 3 }, { near: [-115, -34, 1], bob: 0, t: 3 },
+        { near: [-115, -68, 1], bob: 0, t: 3 }, { near: [-115, -34, 1], bob: 1, t: 3 },
+      ]) },
+    happy: { label: "Freuen", fps: 12, n: 11, pose(i, b, r) { put(b, happyFrames(r)[i]); } },
+    sad: { label: "Enttäuscht", fps: 8,
+      // hängender Kopf, dann ein Seufzer: der Oberkörper sinkt tiefer, die Augen gehen zu
+      frames: timeline([
+        { head: [-1, 2], bob: 1, lean: 1, t: 4, hold: 2 },
+        { head: [-1, 3], bob: 2, lean: 2, eyes: "closed", t: 3, hold: 2 },
+      ], { eyes: "sad", brows: "sad", mouth: "sad" }),
+      pose(i, b, r) { if (r.item !== "none") { b.far = [5, 50, 0.6]; b.lowArm = true; } } },
+    backflip: { label: "Salto", fps: 12,
+      // in die Hocke, Absprung, sieben Achteldrehungen in der Luft (rot), Landung in den Knien und „Ta-da!“
+      frames: (() => {
+        const tuck = { legs: [[95, 110], [100, 110]], far: [70, 70, 1], near: [75, 70, 1], eyes: "closed", mouth: "o" };
+        return timeline([
+          { legs: LEGS.crouch, far: ARM.back, near: ARM.back, lean: 1, t: 3, hold: 1 },
+          { jump: -4, far: ARM.upF, near: ARM.upN, lean: -1 },
+          ...[-14, -18, -20, -21, -21, -20, -18].map((jump, k) => ({ ...tuck, rot: k + 1, jump })),
+          { jump: -6, far: ARM.upF, near: ARM.upN, legs: [[3.6, 9.6], [3.6, 9.6]] },
+          { legs: LEGS.crouch, far: [70, 20, 1], near: [70, 20, 1], hold: 1 },
+          { far: ARM.cheerF, near: ARM.cheerN, t: 2, ease: "out", hold: 3 },
+        ], { itemT: 0.001, eyes: "happy", mouth: "big" });
+      })() },
+    karate: { label: "Karate", fps: 12,
+      // Deckung im breiten Stand – Fauststoß mit dem fernen Arm – Fauststoß mit dem nahen (die andere Faust zieht zur Hüfte) – Knie anziehen, Tritt, absetzen.
+      // Vor jedem Schlag eine kleine Gegenbewegung, der Schlag selbst ohne Zwischenbild, danach kurz stehen und weich zurück in die Deckung.
+      frames: (() => {
+        const guard = { far: ARM.guardF, near: ARM.guardN, legs: LEGS.stance }, drive = [[-24, 4], [26, 24]];   // drive: hinteres Bein streckt, vorderes Knie beugt
+        const chamber = [[-6, 12], [80, 105]], kick = [[-4, 16], [98, 16, 0, 1.9]];   // Standbein leicht gebeugt; das Trittbein bleibt im Knie etwas angewinkelt
+        return timeline([
+          { ...guard, t: 3, hold: 1 },
+          { ...guard, bob: 1, t: 2 },
+          { ...guard, far: [5, 130, 0.9], lean: -1, t: 2, ease: "in" },   // Faust zurück
+          { ...guard, far: ARM.sideF, legs: drive, lean: 2, head: [-2, 0], mouth: "big", hold: 2 },
+          { ...guard, t: 3, ease: "out", on: { mouth: "o" } },
+          { ...guard, near: [0, 125, 0.9], lean: -1, t: 2, ease: "in" },
+          { ...guard, near: [88, 0, 1.9], far: [-35, 40, 1], legs: drive, lean: 2, head: [-2, 0], mouth: "big", hold: 2 },   // der nahe Arm muss am Rumpf vorbei
+          { ...guard, t: 3, ease: "out", on: { mouth: "o" } },
+          { ...guard, legs: chamber, lean: -1, t: 2, ease: "in", hold: 1 },   // Knie anziehen
+          { far: [30, 95, 0.9], near: [-25, 70, 1], legs: kick, lean: -3, mouth: "big", hold: 2 },
+          { ...guard, legs: chamber, lean: -1, t: 2, on: { mouth: "o" } },
+        ], { head: [-1, 0], brows: "angry", itemT: 0.001 });
+      })() },
+    dance: { label: "Tanzen", fps: 12,
+      // Disco: zwei Takte mit dem nahen Arm nach oben zeigen, zwei mit dem fernen; die Hüfte wiegt mit, im Takt geht es in die Knie
+      frames: (() => {
+        const a = { near: [-150, -10, 1], far: [-25, 95, 0.8], head: [-1, 0] }, b = { near: [30, -95, 0.8], far: [155, 10, 1], head: [1, 0] };
+        const up = [[4, 2], [-4, 2]], dipN = [[4, 2], [14, 32]], dipF = [[14, 32], [-4, 2]];
+        return timeline([
+          { ...a, dx: -1, legs: up, t: 3 }, { ...a, dx: -2, bob: 1, legs: dipN, t: 2, hold: 1 },
+          { ...a, dx: -1, legs: up, t: 2 }, { ...a, dx: -2, bob: 1, legs: dipN, eyes: "closed", t: 2, hold: 1 },
+          { ...b, dx: 1, legs: up, t: 3 }, { ...b, dx: 2, bob: 1, legs: dipF, t: 2, hold: 1 },
+          { ...b, dx: 1, legs: up, t: 2 }, { ...b, dx: 2, bob: 1, legs: dipF, eyes: "closed", t: 2, hold: 1 },
+        ], { eyes: "happy", mouth: "big", itemT: 0.001 });
+      })() },
+    spin: { label: "Wirbelsturm", fps: 12,
+      // Easter Egg: aus der Hocke hochspringen, nach hinten ausholen, treten – dann im Wirbelsturm kreiseln und im breiten Stand landen
+      frames: (() => {
+        const base = { brows: "angry" };
+        const intro = timeline([
+          { legs: LEGS.crouch, far: ARM.back, near: ARM.back, hold: 1 },
+          { jump: -8, far: ARM.upF, near: ARM.upN, mouth: "o", t: 2, ease: "out" },
+          { jump: -10, far: [-60, 10, 1], near: [-60, 10, 1], head: [1, 0], t: 2 },
+          { jump: -8, legs: LEGS.kick, far: ARM.guardF, near: ARM.guardN, mouth: "big", hold: 1 },
+        ], base);
+        // Arme ausgebreitet, jedes zweite Frame gespiegelt (= halbe Drehung); der Wirbel schließt sich um die Figur und öffnet sich wieder
+        const whirl = [...Array(11)].map((_, k) => ({ ...base, flip: k % 2 === 0, jump: k === 0 ? -8 : -6 - (k % 2), far: ARM.sideF, near: ARM.sideN,
+          tornado: k + 1, swirl: k === 0 ? 8 : k === 1 ? 16 : k === 10 ? 12 : 24, eyes: "closed", itemT: 0.001 }));
+        const land = { ...base, legF: LEGS.stance[0], legN: LEGS.stance[1], far: ARM.guardF, near: ARM.guardN, mouth: "big" };
+        return [...intro, ...whirl, { ...land, tornado: 12, swirl: 4 }, land];
+      })() },
+  });
+
+  // Gegenstände mit eigener Animation (Werkzeuge): mit ihnen gibt es nur diese, in eigener Länge und eigenem Tempo (fps) – siehe animInfo
+  const ITEM_ANIMS = defineAnims({
+    // Kampfhaltung (Griff auf Bauchhöhe) – ausholen, Hieb mit Funken, ausschwingen – Hocke, Drehsprung, Hieb in der Luft – Landung im Stich – Siegerpose.
+    // Ausholen langsam, der Hieb ohne Zwischenbild; der Körper lehnt sich jeweils mit.
+    saber: { fps: 12, pose(i, b) { b.hum = (i >> 1) % 2; },   // die Klinge summt
+      frames: (() => {
+        const ready = { far: ARM.readyF, near: ARM.readyN, twoHand: true, tool: [-0.6, -0.8], legs: LEGS.stance, head: [-1, 0], brows: "angry" };
+        const up = { far: [150, 10, 1], near: [-150, -10, 1], tool: [0, -1], legs: LEGS.tuck, eyes: "happy", mouth: "o" };
+        const win = { far: [150, 15, 1], near: ARM.cheerN, tool: [-0.6, -0.8], eyes: "happy", mouth: "big" };
+        return timeline([
+          { ...ready, t: 4, hold: 2 },
+          { ...ready, bob: 1, t: 2, hold: 1 },
+          { far: [142, 26, 0.9], near: ARM.back, tool: [0.2, -0.98], legs: LEGS.stance, head: [1, -1], lean: -2, brows: "angry", t: 3, ease: "out", hold: 1 },   // ausholen
+          { far: [95, 15, 1], near: ARM.back, tool: [-0.8, 0.6], trail: [0, -1], legs: LEGS.lunge, head: [-1, 0], lean: 2, dx: -1, mouth: "big", brows: "angry" },   // Hieb
+          { far: [55, 25, 1], near: ARM.back, tool: [-0.6, 0.8], trail: [-0.8, 0.6], afterglow: 1, sparks: 1, legs: LEGS.lunge, lean: 3, dx: -1, eyes: "closed", mouth: "big", brows: "angry", hold: 1 },
+          { far: [-60, 50, 0.7], near: [22, 18, 1], twoHand: true, tool: [-0.6, -0.8], legs: LEGS.crouch, head: [0, 1], lean: 1, brows: "angry", t: 3, hold: 1 },   // Hocke
+          { ...up, jump: -7, t: 2, ease: "out" },
+          { ...up, jump: -8, flip: true, hold: 1 },   // Drehung in der Luft
+          { far: [100, 10, 1], near: [-60, 10, 1], tool: [-1, 0], trail: [0, -1], jump: -4, legs: [[20, 40], [10, 30]], lean: 1, mouth: "big", brows: "angry" },
+          { far: [85, 5, 0.9], near: ARM.back, tool: [-0.8, -0.6], legs: LEGS.lunge, lean: 2, dx: -1, mouth: "big", brows: "angry", sparkle: 1, hold: 2 },   // Landung im Stich
+          { ...win, jump: -4, legs: [[10, 20], [-5, 15]], sparkle: 2, t: 3, ease: "out" },
+          { ...win, legs: [[6, 10], [6, 10]], bob: 1, sparkle: 1, t: 2, hold: 2 },
+        ], { far: HOLD });
+      })() },
+    // pfeifend warten – ausholen, auswerfen – dösen (Zzz, ein Fisch springt) – Biss (!), gegen die gebogene Rute stemmen, herausziehen – Freudensprung, Fisch stolz zeigen
+    rod: { fps: 10,
+      frames: (() => {
+        const wait = { far: ARM.hold, near: ARM.hip, tool: [-0.6, -0.8], mouth: "o" };
+        const doze = { far: [55, 45, 1], near: ARM.hip, tool: [-0.8, -0.6], cast: 2, eyes: "closed" };
+        const fight = { near: ARM.guardN, cast: 3, legs: LEGS.stance, brows: "angry", mouth: "big" };
+        const show = { far: [10, 40, 0.8], near: [-95, 10, 1], tool: [-0.6, -0.8], cast: 6, head: [1, 0], eyes: "happy", mouth: "big" };
+        return timeline([
+          { ...wait, t: 4, hold: 2 },
+          { ...wait, bob: 1, t: 2, hold: 1 },
+          { far: [120, 30, 1], near: ARM.back, tool: [0.3, -0.954], legs: LEGS.stance, head: [1, 0], lean: -2, brows: "angry", t: 3, ease: "out", hold: 1 },   // ausholen
+          { far: [80, 30, 1], near: [-30, 10, 1], tool: [-0.8, -0.6], cast: 1, legs: LEGS.lunge, head: [-1, 0], lean: 2, mouth: "o", eyes: "happy", hold: 1 },   // auswerfen
+          { ...doze, eyes: "open", ripple: 2, t: 3, hold: 1 },
+          { ...doze, bob: 1, ripple: 2, zzz: 1, t: 3, hold: 2 },
+          { ...doze, bob: 2, head: [0, 1], ripple: 3, zzz: 2, mouth: "o", leap: 1, t: 3, hold: 2 },
+          { ...doze, bob: 1, ripple: 2, zzz: 1, t: 3, hold: 1 },
+          { far: [60, 40, 1], near: ARM.guardN, tool: [-0.8, -0.6], bend: [-0.6, 0.8], cast: 3, jump: -2, alert: 1, mouth: "o", head: [0, -1] },   // Biss!
+          { far: [60, 40, 1], near: ARM.guardN, tool: [-0.8, -0.6], bend: [-0.6, 0.8], cast: 3, alert: 1, mouth: "o", hold: 1 },
+          { ...fight, far: [88, 35, 1], tool: [-0.5, -0.866], bend: [-0.8, 0.6], lean: -2, t: 2, hold: 1 },   // dagegen stemmen
+          { ...fight, far: [66, 40, 1], tool: [-0.75, -0.661], bend: [-0.6, 0.8], lean: 1, t: 2 },   // der Fisch zieht zurück
+          { ...fight, far: [110, 30, 1], tool: [0, -1], bend: [-0.8, -0.6], cast: 4, head: [1, 0], lean: -3, t: 2, ease: "in", hold: 1 },   // herausziehen
+          { far: [95, 45, 1], near: ARM.cheerN, tool: [-0.6, -0.8], cast: 5, jump: -4, legs: [[10, 20], [-5, 15]], eyes: "happy", mouth: "big", sparkle: 1, t: 2, hold: 1 },
+          { ...show, sparkle: 1, t: 3, hold: 1 },
+          { ...show, wiggle: 1, bob: 1, sparkle: 2, hold: 1 },
+          { ...show, sparkle: 1, hold: 1 },
+          { ...show, wiggle: 1, bob: 1, sparkle: 2, hold: 1 },
+        ], { far: HOLD });
+      })() },
+  });
+
+  function poseOf(recipe, anim, i) {
+    const A = ANIMS[anim], b = { ...POSE0, far: recipe.item !== "none" ? holdOf(recipe) : HANG_F };
+    const k = ((i % A.n) + A.n) % A.n, own = ITEM_ANIMS[recipe.item];
+    if (own) play(own, ((i % own.n) + own.n) % own.n, b, recipe); else play(A, k, b, recipe);
+    return b;
+  }
+  // Länge und Tempo einer Animation für ein Rezept: Gegenstände mit eigener Animation bringen beides selbst mit
+  const animInfo = (recipe, anim) => { const A = ANIMS[anim], own = ITEM_ANIMS[recipe.item]; return own ? { label: A.label, fps: own.fps, n: own.n } : { label: A.label, fps: A.fps, n: A.n }; };
+
   // ---------- Gesichtsausdruck (ändert nur Augen, Brauen, Mund des Referenz-Gesichts) ----------
+  // Formen als Pixelraster, das an jeder Stelle aus `at` über das Referenz-Gesicht gelegt wird (Koordinaten relativ zum Kopf).
+  // . = unverändert, s = Haut, d = Hautschatten, m = Mund, t = Zunge, e = Auge, b = Braue (Zeichen: FACE_KEY, im C#-Port RigRenderer.FaceKey).
+  // Neue Mundform: eine Zeile in shapes, dann in einer Animation verwenden (mouth: "name").
+  const FACE = {
+    eyes: { at: [[31, 30], [38, 30]], shapes: { open: [], closed: [".ss.", ".ss.", "eeee"], happy: [".ss.", ".ee.", "esse"], sad: [".ss.", ".ee.", ".ee."] } },
+    brows: { at: [[30, 27]], shapes: { n: [], sad: ["dssb.....bss.", "sbbs.....sbb.", "b...........b"], angry: ["bsss.....sssb", "sbbs.....sbb.", "...b.....b..."] } },   // angry: entschlossen, zur Mitte hin gesenkt
+    mouth: { at: [[35, 35]], shapes: { flat: [], none: [".....", ".sss."], big: ["mmmmm", ".mtm."], o: [".mm..", ".mms."], sad: [".....", ".mmm.", "m...m"] } },
+  };
+  const FACE_KEY = { s: code(SKIN, 1), d: code(SKIN, 4), m: fx("mouth"), t: fx("tongue"), e: fx("eye"), b: code(HAIR, 4) };
+  function face(T, hx, hy, part, id) {
+    const rows = FACE[part].shapes[id];
+    if (!rows) throw new Error(`Unbekannte Form „${id}“ für ${part}`);
+    for (const [x0, y0] of FACE[part].at) rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ".") px(T, x0 + c + hx, y0 + r + hy, FACE_KEY[row[c]]); });
+  }
   function expression(T, hx, hy, P, recipe) {
-    const E = fx("eye"), M = fx("mouth"), S = code(SKIN, 1), B = code(HAIR, 4), p = (x, y, c) => px(T, x + hx, y + hy, c);
-    const eyes = recipe.blink && P.eyes === "open" ? "closed" : P.eyes;
-    if (eyes !== "open") for (const ex of [32, 39]) {
-      for (let y = 30; y <= 32; y++) { p(ex, y, S); p(ex + 1, y, S); }
-      if (eyes === "closed") for (let x = ex - 1; x <= ex + 2; x++) p(x, 32, E);
-      else if (eyes === "happy") { p(ex - 1, 32, E); p(ex, 31, E); p(ex + 1, 31, E); p(ex + 2, 32, E); }
-      else if (eyes === "sad") { p(ex, 31, E); p(ex + 1, 31, E); p(ex, 32, E); p(ex + 1, 32, E); }
+    face(T, hx, hy, "eyes", recipe.blink && P.eyes === "open" ? "closed" : P.eyes);
+    face(T, hx, hy, "brows", P.brows);
+    face(T, hx, hy, "mouth", P.mouth);
+  }
+
+  // Alle Posen fertig ausgerechnet für den C#-Port: je Gegenstand und Animation die Frames als Index in eine Liste ohne Doppelte,
+  // jede Pose nur mit den Feldern, die von der Grundpose (base) abweichen. „*“ steht für Gegenstände, die das Rig nicht kennt.
+  function bakeAnims() {
+    const poses = [], index = new Map(), items = {};
+    const bake = b => {
+      const o = {};
+      for (const [k, v] of Object.entries(b)) {
+        if (!(k in POSE0)) throw new Error(`Unbekanntes Pose-Feld „${k}“`);
+        const w = typeof POSE0[k] === "boolean" ? !!v : v;
+        if (JSON.stringify(w) !== JSON.stringify(POSE0[k])) o[k] = w;
+      }
+      for (const part of Object.keys(FACE)) if (!FACE[part].shapes[b[part]]) throw new Error(`Unbekannte Form „${b[part]}“ für ${part}`);
+      const s = JSON.stringify(o);
+      if (!index.has(s)) { index.set(s, poses.length); poses.push(o); }
+      return index.get(s);
+    };
+    for (const item of [...Object.keys(ITEMS), "*"]) {
+      items[item] = {};
+      for (const id of Object.keys(ANIMS)) items[item][id] = [...Array(animInfo({ item }, id).n)].map((_, i) => bake(poseOf({ item }, id, i)));
     }
-    if (P.brows === "sad") {
-      for (let x = 30; x <= 33; x++) { p(x, 27, x >= 31 ? S : code(SKIN, 4)); p(x, 28, S); } for (let x = 39; x <= 41; x++) { p(x, 27, S); p(x, 28, S); }
-      p(30, 29, B); p(31, 28, B); p(32, 28, B); p(33, 27, B); p(39, 27, B); p(40, 28, B); p(41, 28, B); p(42, 29, B);
-    }
-    if (P.brows === "angry") {   // entschlossen: Brauen zur Mitte hin gesenkt
-      for (let x = 30; x <= 33; x++) { p(x, 27, x >= 31 ? S : code(SKIN, 4)); p(x, 28, S); } for (let x = 39; x <= 41; x++) { p(x, 27, S); p(x, 28, S); }
-      p(30, 27, B); p(31, 28, B); p(32, 28, B); p(33, 29, B); p(39, 29, B); p(40, 28, B); p(41, 28, B); p(42, 27, B);
-    }
-    const m = P.mouth;
-    if (m !== "flat") { for (let x = 36; x <= 38; x++) p(x, 36, S);
-      if (m === "big") { for (let x = 35; x <= 39; x++) p(x, 35, M); p(36, 36, M); p(37, 36, fx("tongue")); p(38, 36, M); }
-      else if (m === "sad") { p(35, 37, M); p(36, 36, M); p(37, 36, M); p(38, 36, M); p(39, 37, M); }
-      else if (m === "o") { p(36, 35, M); p(37, 35, M); p(36, 36, M); p(37, 36, M); }
-    }
+    const fps = Object.fromEntries(Object.entries(ITEM_ANIMS).map(([item, a]) => [item, a.fps]));   // Tempo der Gegenstände mit eigener Animation
+    return { fps, anims: Object.entries(ANIMS).map(([id, a]) => ({ id, label: a.label, fps: a.fps, n: a.n })), face: FACE, base: POSE0, poses, items };
   }
 
   // cos/sin der Achteldrehungen als Literale, damit der C#-Port Bit für Bit dasselbe rechnet
@@ -810,7 +988,7 @@
 
   // ---------- Ein Frame ----------
   function drawFrame(recipe, anim, i, info) {
-    const T = new Uint16Array(W * W), P = poseOf(recipe, anim, i);
+    let T = new Uint16Array(W * W); const P = poseOf(recipe, anim, i);
     const legLen = a => a[3] ?? 1, lf0 = limb(HIP_F, P.legF[0], -P.legF[1], TH * legLen(P.legF), SN * legLen(P.legF)), ln0 = limb(HIP_N, P.legN[0], -P.legN[1], TH * legLen(P.legN), SN * legLen(P.legN));   // [Hüfte, Knie, Schuh, Länge]
     const lift = recipe.legs === "rollerskates" ? 4 : 0;   // Rollschuhe heben die ganze Figur an
     const by = Math.round(68 - Math.max(lf0[1][1], ln0[1][1] - 2)) + P.jump - lift, uy = by + P.bob;   // der tiefere Fuß steht, daraus entsteht das Wippen
@@ -874,12 +1052,21 @@
       if (near && !noLegs) rect(m, 35, 57 + by, 49, 61 + by);
       const shoeX = Math.round(ank[0]) - 7, shoeY = Math.min(Math.round(ank[1]), (near ? 70 : 68) + P.jump - lift) + 1;
       const shoe = () => {
-        const g = SHOE_POSES[ang[2] | 0];
+        const sp = ang[2] | 0, turn = SHOE_TURN[sp] || 0, g = SHOE_POSES[sp] || REF_SHOE, T0 = T;
+        if (turn) T = new Uint16Array(W * W);   // gedrehter Schuh: erst für sich zeichnen
         stamp(T, g, shoeX, shoeY, costume ? { key: costume === "cow" ? key({ F: "spot", G: "frame" }) : { F: code(TOP, 1), G: code(TOP, 4) } } : undefined);   // Pfoten bzw. Hufe
         if (SHOE_STYLES.includes(legs)) g.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] !== ".") px(T, shoeX + c, shoeY + r, shoeStyle(legs, row[c], r, c)); });
         if (legs === "slippers") {   // Hasenohren an der Spitze, Auge und Näschen
           stamp(T, ["o.o.", "aoao", "oooo"], shoeX, shoeY - 2, { key: BUNNY_KEY });
           px(T, shoeX + 3, shoeY + 2, fx("eye")); px(T, shoeX + 1, shoeY + 3, fx("ham"));
+        }
+        if (turn) {   // um den Knöchel drehen (wie rot in der Transformation) und auf die Figur legen
+          const D = T, [c, s] = ROT8[turn], cx = Math.round(ank[0]), cy = shoeY + 1;
+          T = T0;
+          for (let y = cy - 14; y <= cy + 14; y++) for (let x = cx - 14; x <= cx + 14; x++) {
+            const u = x - cx, v = y - cy, sx = Math.round(cx + c * u + s * v), sy = Math.round(cy - s * u + c * v);
+            if (inb(x, y) && inb(sx, sy) && D[sy * W + sx]) T[y * W + x] = D[sy * W + sx];
+          }
         }
       };
       if (overShoe) shoe();   // weite Hosenbeine fallen über den Schuh
@@ -1497,16 +1684,19 @@
     arm(SH_N, P.near, false);
     arm(SH_F, P.far, true);
     if (info) { info.mouth = [36 + hx, 36 + hy]; info.puff = P.puff; }
-    if (P.dx || P.rot || P.flip) {   // ganze Figur versetzen (dx), in Achteldrehungen um die Körpermitte drehen (rot, im Uhrzeigersinn), spiegeln (flip)
-      const src = T.slice(), [c, s] = ROT8[P.rot & 7], cx = 41.5, cy = 50.5 + by;
+    if (P.dx || P.rot || P.flip || P.lean) {   // ganze Figur versetzen (dx), in Achteldrehungen um die Körpermitte drehen (rot, im Uhrzeigersinn), spiegeln (flip), Rumpf neigen (lean)
+      // lean: Oberkörper ab der Hüfte zeilenweise scheren – so viele Pixel nach vorn (links), wie der Kopf 24 Zeilen über der Hüfte wandert
+      const src = T.slice(), [c, s] = ROT8[P.rot & 7], cx = 41.5, cy = 50.5 + by, hip = 58 + by, shear = y => y < hip ? Math.round(P.lean * (hip - y) / 24) : 0;
       T.fill(0);
       for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
         const u = (P.flip ? 83 - x : x) - P.dx - cx, v = y - cy, sx = Math.round(cx + c * u + s * v), sy = Math.round(cy - s * u + c * v);
-        if (inb(sx, sy)) T[y * W + x] = src[sy * W + sx];
+        const lx = sx + shear(sy);
+        if (inb(lx, sy)) T[y * W + x] = src[sy * W + lx];
       }
       if (info) {
+        info.mouth[0] -= shear(info.mouth[1]);
         info.mouth = [P.flip ? 83 - P.dx - info.mouth[0] : info.mouth[0] + P.dx, info.mouth[1]];
-        if (info.item) { if (P.rot || P.flip) info.item = null; else info.item.x += P.dx; }
+        if (info.item) { if (P.rot || P.flip) info.item = null; else info.item.x += P.dx - shear(info.item.y); }
       }
     }
     if (P.tornado) tornado(T, P.tornado, P.swirl);
@@ -1568,6 +1758,6 @@
     shoes: ["#335a86", "#7a4a34", "#2e2a33", "#ece8e4", "#c8504a", "#4c9a5c", "#e2a83a"],
     accent: ["#e9b949", "#c8504a", "#ece6dc", "#3c3844", "#4c9a5c", "#e07a9a", "#3c74a4", "#8662b8", "#e8823c"],
   };
-  const api = { SIZE, GROUND, MATS, ANIMS, HAIRSTYLES, HATS, NECK, EXTRAS, BEARDS, GLASSES, TOPS, PANTS_STYLES, LEGWEAR, ITEMS, DRINKS, SWATCHES, DEFAULT, renderFrame, ramp };
+  const api = { SIZE, GROUND, MATS, ANIMS, FACE, bakeAnims, animInfo, HAIRSTYLES, HATS, NECK, EXTRAS, BEARDS, GLASSES, TOPS, PANTS_STYLES, LEGWEAR, ITEMS, DRINKS, SWATCHES, DEFAULT, renderFrame, ramp };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Rig = api;
 })(this);

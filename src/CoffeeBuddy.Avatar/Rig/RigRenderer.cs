@@ -189,7 +189,11 @@ public static partial class RigRenderer
             void Shoe()   // Pfoten bzw. Hufe beim Kostüm
             {
                 var pose = ang.Length > 2 ? (int)ang[2] : 0;   // ang[2] | 0
-                var g = ShoePoses[pose];
+                // Schuhstellungen 3–6: der flache Schuh um den Knöchel gedreht (SHOE_TURN in rig.js), für Füße in der Luft
+                var turn = pose < ShoeTurn.Length ? ShoeTurn[pose] : 0;
+                var g = pose < ShoePoses.Length ? ShoePoses[pose] : ShoePoses[0];
+                var t0 = t;
+                if (turn != 0) t = new int[W * W];   // gedrehter Schuh: erst für sich zeichnen
                 Stamp(t, g, shoeX, shoeY, costume == "cow" ? HoofKey : costume != null ? PawKey : null);
                 if (legs is "sneakers" or "flipflops" or "sandals" or "slippers")
                     for (var r = 0; r < g.Length; r++)
@@ -200,6 +204,18 @@ public static partial class RigRenderer
                     Stamp(t, ["o.o.", "aoao", "oooo"], shoeX, shoeY - 2, BunnyKey);
                     Px(t, shoeX + 3, shoeY + 2, Fx("eye")); Px(t, shoeX + 1, shoeY + 3, Fx("ham"));
                 }
+                if (turn == 0) return;
+                // um den Knöchel drehen (wie Rot in Transform) und auf die Figur legen
+                var d = t;
+                t = t0;
+                var (rc, rs) = Rot8[turn];
+                int cx = Round(ank[0]), cy = shoeY + 1;
+                for (var y = cy - 14; y <= cy + 14; y++)
+                    for (var x = cx - 14; x <= cx + 14; x++)
+                    {
+                        int u = x - cx, v = y - cy, sx = Round(cx + rc * u + rs * v), sy = Round(cy - rs * u + rc * v);
+                        if (Inb(x, y) && Inb(sx, sy) && d[sy * W + sx] != 0) t[y * W + x] = d[sy * W + sx];
+                    }
             }
             if (overShoe) Shoe();   // weite Hosenbeine fallen über den Schuh
             Paint(t, m, pm);
@@ -727,13 +743,14 @@ public static partial class RigRenderer
         Arm(ShN, P.Near, false);
         Arm(ShF, P.Far, true);
         if (info != null) { info.Mouth = (36 + hx, 36 + hy); info.Puff = P.Puff; }
-        if (P.Dx != 0 || P.Rot != 0 || P.Flip) Transform(t, P, by, info);
+        if (P.Dx != 0 || P.Rot != 0 || P.Flip || P.Lean != 0) Transform(t, P, by, info);
         if (P.Tornado != 0) Tornado(t, P.Tornado, P.Swirl);
         return t;
     }
 
     // cos/sin der Achteldrehungen als Literale wie in rig.js, damit beide Bit für Bit gleich rechnen
     private const double R2 = 0.7071067811865476;
+    private static readonly int[] ShoeTurn = [0, 0, 0, 1, 2, 7, 6];
     private static readonly (double C, double S)[] Rot8 = [(1, 0), (R2, R2), (0, 1), (-R2, R2), (-1, 0), (-R2, -R2), (0, -1), (R2, -R2)];
 
     private static readonly int[] Wob = [0, 1, 1, 1, 0, -1, -1, -1];
@@ -772,17 +789,22 @@ public static partial class RigRenderer
         var src = (int[])t.Clone();
         var (c, s) = Rot8[P.Rot & 7];
         double cx = 41.5, cy = 50.5 + by;
+        // lean: Oberkörper ab der Hüfte zeilenweise scheren – so viele Pixel nach vorn (links), wie der Kopf 24 Zeilen über der Hüfte wandert
+        var hip = 58 + by;
+        int Shear(int y) => y < hip ? Round(P.Lean * (hip - y) / 24.0) : 0;
         Array.Clear(t);
         for (var y = 0; y < W; y++)
             for (var x = 0; x < W; x++)
             {
                 double u = (P.Flip ? 83 - x : x) - P.Dx - cx, v = y - cy;
                 int sx = Round(cx + c * u + s * v), sy = Round(cy - s * u + c * v);
-                if (Inb(sx, sy)) t[y * W + x] = src[sy * W + sx];
+                var lx = sx + Shear(sy);
+                if (Inb(lx, sy)) t[y * W + x] = src[sy * W + lx];
             }
         if (info == null) return;
-        info.Mouth = (P.Flip ? 83 - P.Dx - info.Mouth.X : info.Mouth.X + P.Dx, info.Mouth.Y);
-        if (info.Item is { } it) info.Item = P.Rot != 0 || P.Flip ? null : it with { X = it.X + P.Dx };
+        var mx = info.Mouth.X - Shear(info.Mouth.Y);
+        info.Mouth = (P.Flip ? 83 - P.Dx - mx : mx + P.Dx, info.Mouth.Y);
+        if (info.Item is { } it) info.Item = P.Rot != 0 || P.Flip ? null : it with { X = it.X + P.Dx - Shear(it.Y) };
     }
 
     private static readonly int[] Pond = [10, 74];   // Mitte des Teichs vor den Füßen
@@ -911,40 +933,27 @@ public static partial class RigRenderer
         return i < row.Length ? i : -1;   // row.search(/[^.]/)
     }
 
-    // Gesichtsausdruck: ändert nur Augen, Brauen, Mund des Referenz-Gesichts (rig.js Z. 283–302)
+    // Gesichtsausdruck: legt die Formen aus RigAnims.Face über Augen, Brauen und Mund des Referenz-Gesichts (expression und FACE_KEY in rig.js)
+    private static readonly Dictionary<char, int> FaceKey = new()
+    {
+        ['s'] = Code(Skin, 1), ['d'] = Code(Skin, 4), ['m'] = Fx("mouth"), ['t'] = Fx("tongue"), ['e'] = Fx("eye"), ['b'] = Code(Hair, 4),
+    };
+
     private static void Expression(int[] t, int hx, int hy, Pose P, bool blink)
     {
-        int e = Fx("eye"), mo = Fx("mouth"), s = Code(Skin, 1), b = Code(Hair, 4);
-        void Pp(int x, int y, int c) => Px(t, x + hx, y + hy, c);
-        var eyes = blink && P.Eyes == "open" ? "closed" : P.Eyes;
-        if (eyes != "open")
-            foreach (var ex in new[] { 32, 39 })
-            {
-                for (var y = 30; y <= 32; y++) { Pp(ex, y, s); Pp(ex + 1, y, s); }
-                if (eyes == "closed") for (var x = ex - 1; x <= ex + 2; x++) Pp(x, 32, e);
-                else if (eyes == "happy") { Pp(ex - 1, 32, e); Pp(ex, 31, e); Pp(ex + 1, 31, e); Pp(ex + 2, 32, e); }
-                else if (eyes == "sad") { Pp(ex, 31, e); Pp(ex + 1, 31, e); Pp(ex, 32, e); Pp(ex + 1, 32, e); }
-            }
-        if (P.Brows == "sad")
-        {
-            for (var x = 30; x <= 33; x++) { Pp(x, 27, x >= 31 ? s : Code(Skin, 4)); Pp(x, 28, s); }
-            for (var x = 39; x <= 41; x++) { Pp(x, 27, s); Pp(x, 28, s); }
-            Pp(30, 29, b); Pp(31, 28, b); Pp(32, 28, b); Pp(33, 27, b); Pp(39, 27, b); Pp(40, 28, b); Pp(41, 28, b); Pp(42, 29, b);
-        }
-        if (P.Brows == "angry")   // entschlossen: Brauen zur Mitte hin gesenkt
-        {
-            for (var x = 30; x <= 33; x++) { Pp(x, 27, x >= 31 ? s : Code(Skin, 4)); Pp(x, 28, s); }
-            for (var x = 39; x <= 41; x++) { Pp(x, 27, s); Pp(x, 28, s); }
-            Pp(30, 27, b); Pp(31, 28, b); Pp(32, 28, b); Pp(33, 29, b); Pp(39, 29, b); Pp(40, 28, b); Pp(41, 28, b); Pp(42, 27, b);
-        }
-        var m = P.Mouth;
-        if (m != "flat")
-        {
-            for (var x = 36; x <= 38; x++) Pp(x, 36, s);
-            if (m == "big") { for (var x = 35; x <= 39; x++) Pp(x, 35, mo); Pp(36, 36, mo); Pp(37, 36, Fx("tongue")); Pp(38, 36, mo); }
-            else if (m == "sad") { Pp(35, 37, mo); Pp(36, 36, mo); Pp(37, 36, mo); Pp(38, 36, mo); Pp(39, 37, mo); }
-            else if (m == "o") { Pp(36, 35, mo); Pp(37, 35, mo); Pp(36, 36, mo); Pp(37, 36, mo); }
-        }
+        FaceShape(t, hx, hy, "eyes", blink && P.Eyes == "open" ? "closed" : P.Eyes);
+        FaceShape(t, hx, hy, "brows", P.Brows);
+        FaceShape(t, hx, hy, "mouth", P.Mouth);
+    }
+
+    private static void FaceShape(int[] t, int hx, int hy, string part, string id)
+    {
+        var f = RigAnims.Face[part];
+        if (!f.Shapes.TryGetValue(id, out var rows)) throw new InvalidOperationException($"Unbekannte Form „{id}“ für {part}.");
+        foreach (var at in f.At)
+            for (var r = 0; r < rows.Length; r++)
+                for (var c = 0; c < rows[r].Length; c++)
+                    if (rows[r][c] != '.') Px(t, at[0] + c + hx, at[1] + r + hy, FaceKey[rows[r][c]]);
     }
 
     // Details der Oberteile auf dem Referenz-Rumpf

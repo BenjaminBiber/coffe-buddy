@@ -146,7 +146,7 @@ function refresh() {
   document.querySelectorAll("#anims button").forEach(b => b.classList.toggle("on", b.dataset.a === anim));
   document.querySelectorAll("#items button").forEach(b => b.classList.toggle("on", b.dataset.i === rc.item));
   $("name").value = rc.name || "";
-  const n = R.ANIMS[anim].n, sh = $("sheet"), sc = 2; sh.width = n * N * sc; sh.height = N * sc;
+  const n = R.animInfo(rc, anim).n, sh = $("sheet"), sc = 2; sh.width = n * N * sc; sh.height = N * sc;
   const ctx = sh.getContext("2d"); ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < n; i++) ctx.drawImage(frameCanvas(rc, anim, i, { sticker: $("sticker").checked }), i * N * sc, 0, N * sc, N * sc);
 }
@@ -167,8 +167,8 @@ $("random").onclick = () => {
 };
 $("copy").onclick = async () => { const t = JSON.stringify(rc, null, 2); try { await navigator.clipboard.writeText(t); toast("Rezept kopiert"); } catch { prompt("Rezept:", t); } };
 $("png").onclick = () => {
-  const names = Object.keys(R.ANIMS), cols = Math.max(...names.map(a => R.ANIMS[a].n)), c = document.createElement("canvas"); c.width = cols * N; c.height = names.length * N;
-  const ctx = c.getContext("2d"); names.forEach((a, r) => { for (let i = 0; i < R.ANIMS[a].n; i++) ctx.drawImage(frameCanvas(rc, a, i), i * N, r * N); });
+  const names = Object.keys(R.ANIMS), cols = Math.max(...names.map(a => R.animInfo(rc, a).n)), c = document.createElement("canvas"); c.width = cols * N; c.height = names.length * N;
+  const ctx = c.getContext("2d"); names.forEach((a, r) => { for (let i = 0; i < R.animInfo(rc, a).n; i++) ctx.drawImage(frameCanvas(rc, a, i), i * N, r * N); });
   const l = document.createElement("a"); l.download = (rc.name || "buddy") + "-spritesheet.png"; l.href = c.toDataURL("image/png"); l.click();
 };
 
@@ -177,7 +177,7 @@ const live = $("live"), lctx = live.getContext("2d"), SC = 2;
 function tick(now) {
   const st = $("stage"), w = st.clientWidth, h = st.clientHeight;
   if (live.width !== w || live.height !== h) { live.width = w; live.height = h; }
-  const A = R.ANIMS[anim];
+  const A = R.animInfo(rc, anim);
   if (now - last > 1000 / A.fps) { frame = (frame + 1) % A.n; last = now; }
   if (now > blinkUntil + 2600 && Math.random() < 0.012) blinkUntil = now + 150;
   lctx.clearRect(0, 0, w, h); lctx.imageSmoothingEnabled = false;

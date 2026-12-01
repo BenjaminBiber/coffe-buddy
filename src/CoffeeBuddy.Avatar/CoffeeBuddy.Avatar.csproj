@@ -9,4 +9,9 @@
     <ProjectReference Include="..\CoffeeBuddy.Shared\CoffeeBuddy.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Animationen und Gesichtsformen aus tools/sprite-lab (node export-anims.js) -->
+    <EmbeddedResource Include="Rig/RigAnims.json" LogicalName="CoffeeBuddy.Avatar.Rig.RigAnims.json" />
+  </ItemGroup>
+
 </Project>

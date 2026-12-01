@@ -91,7 +91,8 @@ public class RigRendererSnapshotTests
     public void RenderFrame_NegativeFrameWrapsAround()
     {
         var recipe = new AvatarRecipe();
-        Assert.Equal(RigRenderer.RenderFrame(recipe, "walk", 7), RigRenderer.RenderFrame(recipe, "walk", -1));
+        var last = RigCatalog.Anims.First(a => a.Id == "walk").FrameCount - 1;
+        Assert.Equal(RigRenderer.RenderFrame(recipe, "walk", last), RigRenderer.RenderFrame(recipe, "walk", -1));
     }
 
     [Fact]
@@ -133,5 +134,14 @@ public class RigRendererSnapshotTests
         using var stream = File.Create(path);
         encoder.Save(stream);
         return path;
+    }
+
+    [Fact]
+    public void Unbekannter_Gegenstand_bekommt_die_allgemeinen_Posen()
+    {
+        // z. B. ein Gegenstand aus einer neueren Version: RigAnims.json führt dafür den Eintrag „*“
+        foreach (var anim in RigCatalog.Anims)
+            for (var i = 0; i < anim.FrameCount; i++)
+                Assert.Equal(RigCatalog.Size * RigCatalog.Size * 4, RigRenderer.RenderFrame(new AvatarRecipe { Item = "gibt-es-nicht" }, anim.Id, i).Length);
     }
 }

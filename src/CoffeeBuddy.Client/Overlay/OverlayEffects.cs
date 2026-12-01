@@ -53,9 +53,6 @@ public sealed class OverlayEffects
         ".###########.",
     ];
 
-    /// <summary>Sprungweite der Happy-Animation je Frame (b.Jump in RigAnims).</summary>
-    private static readonly int[] HappyJump = [0, 0, -3, -6, -6, -3, 0, 0];
-
     private readonly TimeProvider _time;
     private readonly Random _random;
     private readonly List<Particle> _particles = [];
@@ -107,7 +104,7 @@ public sealed class OverlayEffects
         Squash = now < _squashUntil;
         Bounce = input.Moving ? WalkBounce(now - _walkStart) : 0;
 
-        int jump = input.Animation == "happy" ? -HappyJump[Math.Clamp(input.Frame, 0, HappyJump.Length - 1)] : 0;
+        int jump = input.Animation == "happy" ? RigCatalog.JumpOf(input.Animation, input.Item, input.Frame) : 0;   // Sprunghöhe kommt aus dem Rig
         ShadowRadius = 15 - jump - Bounce;
 
         if (input.Animation != _lastAnim)

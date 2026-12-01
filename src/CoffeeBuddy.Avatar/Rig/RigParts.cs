@@ -5,8 +5,8 @@ using static CoffeeBuddy.Avatar.Rig.RigMasks;
 namespace CoffeeBuddy.Avatar.Rig;
 
 /// <summary>Gegenstand in der Hand (rig.js Z. 227–236).</summary>
-/// <remarks>Food: wird beim Benutzen gegessen statt getrunken. Tool: wird entlang Dir gezeichnet statt gestempelt (RigRenderer.DrawTool).</remarks>
-internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, double[]? Pose = null, bool HideHand = false, bool Food = false,
+/// <remarks>Haltepose und Benutzen-Animation eines Gegenstands stehen in rig.js (ITEMS, ANIMS) und kommen über RigAnims.json. Tool: wird entlang Dir gezeichnet statt gestempelt (RigRenderer.DrawTool).</remarks>
+internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, bool HideHand = false,
     bool Tool = false, double[]? Dir = null);
 
 /// <summary>Haarmasken einer Frisur (rig.js Z. 213).</summary>
@@ -451,7 +451,7 @@ internal static class RigParts
 
     public static readonly IReadOnlyDictionary<string, RigItem> Items = new Dictionary<string, RigItem>
     {
-        ["coffee"] = new("coffee", [-8, -11], [-5, -6], RefMug, Ch, Pose: [8, 82, 0.3], HideHand: true),
+        ["coffee"] = new("coffee", [-8, -11], [-5, -6], RefMug, Ch, HideHand: true),
         ["water"] = new("water", [-4, -9], [-3, -6],
             ["ooooooo", "oaaaaao", "oaaaaao", "oabbbco", "oabbbco", "oabbbco", "oabbbco", "obbbcco", ".ooooo."],
             Key(('o', "glO"), ('a', "gl1"), ('b', "gl2"), ('c', "gl3"))),
@@ -460,7 +460,7 @@ internal static class RigParts
             Key(('e', "ember"), ('a', "cig1"), ('b', "cig2"), ('f', "cigF"), ('o', "mugO"))),
         ["lunch"] = new("lunch", [-7, -7], [-5, -5],
             ["...oooooo.", "..oaaaaaao", ".oaaaaaabo", "ollllllllo", "ohhhhhhhho", "oabbbbbbbo", ".oooooooo."],
-            Key(('o', "brO"), ('a', "br1"), ('b', "br2"), ('l', "lettuce"), ('h', "ham")), Food: true),
+            Key(('o', "brO"), ('a', "br1"), ('b', "br2"), ('l', "lettuce"), ('h', "ham"))),
         // Getränke: eins davon ist das Lieblingsgetränk (AvatarRecipe.Drink), das statt Wasser kommt
         ["beer"] = new("beer", [-4, -9], [-3, -6],
             [".ff.ff.", "offfffo", "oaaaaco", "obaaaco", "oaabaco", "oaaaaco", "obaaaco", "oaaaaco", ".ooooo."],
@@ -496,19 +496,19 @@ internal static class RigParts
         // Essen: wird beim Benutzen wie das Mittagessen gegessen
         ["donut"] = new("donut", [-6, -7], [-5, -5],
             ["..ooooo..", ".oihiyio.", "oiriooibo", "oiio..oio", "odiiooido", ".odddddo.", "..ooooo.."],
-            Key(('o', "doughO"), ('d', "dough1"), ('i', "icing"), ('h', "icingHi"), ('r', "red"), ('b', "blue"), ('y', "gold")), Food: true),
+            Key(('o', "doughO"), ('d', "dough1"), ('i', "icing"), ('h', "icingHi"), ('r', "red"), ('b', "blue"), ('y', "gold"))),
         ["icecream"] = new("icecream", [-4, -11], [-3, -8],
             ["..ooo..", ".oppwo.", "opppppo", "occccco", "onzyzno", ".nyzyn.", ".nzyzn.", "..nyn..", "..nzn..", "...n..."],
-            Key(('o', "scoopO"), ('p', "scoop1"), ('w', "white"), ('c', "scoop2"), ('n', "brO"), ('z', "cone1"), ('y', "cone2")), Food: true),
+            Key(('o', "scoopO"), ('p', "scoop1"), ('w', "white"), ('c', "scoop2"), ('n', "brO"), ('z', "cone1"), ('y', "cone2"))),
         ["pizza"] = new("pizza", [-6, -7], [-5, -5],
             ["oooooooo", "orrrrrro", "ochcppco", ".occcpo.", ".opcco..", "..oco...", "..oo...."],
-            Key(('o', "brO"), ('r', "crust"), ('c', "cheese"), ('h', "cheeseHi"), ('p', "sauce")), Food: true),
+            Key(('o', "brO"), ('r', "crust"), ('c', "cheese"), ('h', "cheeseHi"), ('p', "sauce"))),
         ["croissant"] = new("croissant", [-6, -6], [-5, -5],
             ["...ooo...", ".ooahboo.", "oaabahbao", "obao.obao", ".oo...oo."],
-            Key(('o', "brO"), ('a', "crois1"), ('b', "crois2"), ('h', "br1")), Food: true),
+            Key(('o', "brO"), ('a', "crois1"), ('b', "crois2"), ('h', "br1"))),
         ["banana"] = new("banana", [-5, -9], [-4, -6],
             [".......t", "......oo", ".....oao", ".....oab", "....oaab", "o..oaabo", "ooaaabo.", ".obbbo..", "..ooo..."],
-            Key(('o', "banO"), ('a', "ban1"), ('b', "ban2"), ('t', "brO")), Food: true),
+            Key(('o', "banO"), ('a', "ban1"), ('b', "ban2"), ('t', "brO"))),
         // Sonstiges: die Spritze piekst beim Benutzen in die Wange
         ["syringe"] = new("syringe", [-10, -2], [-8, -1],
             ["...oooooooo.o.", "nnnolllllaaoso", "...olllllaaoso", "...oooooooo.o."],
