@@ -6,6 +6,7 @@ using CoffeeBuddy.Shared;
 namespace CoffeeBuddy.Client.Tests;
 
 /// <summary>Echtes Overlay-Fenster auf dem Desktop (STA, echte Zeit): Fensterstile, Fokus, Ablauf bis zum Schließen.</summary>
+[Collection(DesktopWindowCollection.Name)]
 public sealed class OverlayWindowTests
 {
     private static void RunSta(Action action)
