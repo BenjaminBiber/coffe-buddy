@@ -17,6 +17,13 @@ public class CoffeeBuddyOptions
     public string TeamName { get; set; } = "Team";
 
     /// <summary>
+    /// Offener Bereich ohne Code (<see cref="RoomRoutes.LobbyName"/>): wer nur die Server-Adresse kennt, sieht dort alle anderen.
+    /// Ist ein <see cref="TeamKey"/> gesetzt, ist dessen Raum der offene Bereich (alte und neue Clients landen zusammen).
+    /// false = hinein kommt man nur mit einem Raum-Code.
+    /// </summary>
+    public bool OpenLobby { get; set; } = true;
+
+    /// <summary>
     /// Optional: nur wer diesen Schlüssel kennt, darf neue Räume anlegen (Header <see cref="RoomRoutes.CreateKeyHeader"/>).
     /// Leer = jeder, der den Server erreicht, darf Räume erstellen.
     /// </summary>

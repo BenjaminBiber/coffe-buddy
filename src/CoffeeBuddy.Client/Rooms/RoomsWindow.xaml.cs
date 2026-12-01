@@ -14,7 +14,7 @@ public partial class RoomsWindow : Window
             Room = room;
             DialogResult = true;
         };
-        Loaded += (_, _) => (string.IsNullOrEmpty(viewModel.ServerUrl) ? ServerBox : CodeBox).Focus();
+        Loaded += (_, _) => (viewModel.IsSetup ? SetupServerBox : CodeBox).Focus();
     }
 
     /// <summary>Beim ersten Start: der gewählte Raum (nur bei <c>DialogResult == true</c>).</summary>

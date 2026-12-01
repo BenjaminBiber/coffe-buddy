@@ -14,8 +14,8 @@ builder.Services.AddSingleton(_ => new SqliteDatabase(
     builder.Configuration.GetConnectionString("Db") ?? SqliteDatabase.DefaultConnectionString));
 builder.Services.AddSingleton(sp =>
 {
-    var store = new RoomStore(sp.GetRequiredService<SqliteDatabase>(), sp.GetRequiredService<TimeProvider>());
     var o = sp.GetRequiredService<IOptions<CoffeeBuddyOptions>>().Value;
+    var store = new RoomStore(sp.GetRequiredService<SqliteDatabase>(), sp.GetRequiredService<TimeProvider>(), o.OpenLobby);
     if (!string.IsNullOrWhiteSpace(o.TeamKey))
         store.EnsureLegacy(o.TeamKey, o.TeamName);
     return store;

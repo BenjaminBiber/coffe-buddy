@@ -71,7 +71,6 @@ public class BuddyHubTests(HubFactory factory) : IClassFixture<HubFactory>
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("wrong-key")]
     public async Task Connect_WithoutValidKey_IsRejectedWith401(string? key)
     {

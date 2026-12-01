@@ -26,7 +26,7 @@ public class RoomTests : IAsyncDisposable
     {
         using var client = _factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, RoomRoutes.Current);
-        request.Headers.Add(HubRoutes.RoomCodeHeader, code);
+        if (code.Length > 0) request.Headers.Add(HubRoutes.RoomCodeHeader, code);
         return await client.SendAsync(request);
     }
 
@@ -73,6 +73,48 @@ public class RoomTests : IAsyncDisposable
     public async Task UnknownCode_IsRejected()
     {
         Assert.Equal(HttpStatusCode.Unauthorized, (await GetCurrent("AAAA-BBBB-CCCC")).StatusCode);
+    }
+
+    [Fact]
+    public async Task WithoutCode_EveryoneMeetsInTheTeamRoom_SeparateFromOtherRooms()
+    {
+        // HubFactory setzt einen TeamKey: dessen Raum ist der offene Bereich.
+        var response = await GetCurrent("");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(new RoomInfo(RoomStore.LegacyRoomId, "Team"), await response.Content.ReadFromJsonAsync<RoomInfo>(CoffeeBuddyJson.Options));
+
+        var room = await Create("Privat");
+        var (alice, _) = await Join("", "alice");
+        var (bob, inLobby) = await Join(HubFactory.Key, "bob"); // alter Client mit Team-Schlüssel
+        var (carol, inRoom) = await Join(room.Code, "carol");
+        await using var _1 = alice;
+        await using var _2 = bob;
+        await using var _3 = carol;
+
+        Assert.Equal(["alice", "bob"], inLobby.Select(x => x.UserId).Order());
+        Assert.Equal(["carol"], inRoom.Select(x => x.UserId));
+    }
+
+    [Fact]
+    public async Task WithoutTeamKey_LobbyIsCalledAlle()
+    {
+        await using var plain = new HubFactory();
+        var factory = plain.WithWebHostBuilder(b => b.UseSetting("CoffeeBuddy:TeamKey", ""));
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(RoomRoutes.Current);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(new RoomInfo(RoomRoutes.LobbyId, RoomRoutes.LobbyName), await response.Content.ReadFromJsonAsync<RoomInfo>(CoffeeBuddyJson.Options));
+    }
+
+    [Fact]
+    public async Task ClosedLobby_RequiresCode()
+    {
+        await using var closed = new HubFactory();
+        var factory = closed.WithWebHostBuilder(b => b.UseSetting("CoffeeBuddy:OpenLobby", "false"));
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(RoomRoutes.Current)).StatusCode);
     }
 
     [Fact]

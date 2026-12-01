@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using CoffeeBuddy.Client.Requests;
+using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client.Rooms;
 
@@ -14,13 +15,18 @@ public sealed class RoomItem(SavedRoom room, bool isCurrent)
     public string ServerUrl => Room.ServerUrl;
     public string Code => Room.Code;
     public bool IsCurrent { get; } = isCurrent;
+    /// <summary>Offener Bereich „Alle“: kein Code zum Kopieren, nicht verlassbar.</summary>
+    public bool IsLobby => Room.IsLobby;
     public bool CanSwitch => !IsCurrent;
+    public bool CanCopy => !IsLobby;
+    public bool CanLeave => !IsLobby;
     public string LeaveLabel => IsCurrent ? "Verlassen" : "Entfernen";
 }
 
 /// <summary>
-/// Raum-Verwaltung: gemerkte Räume (wechseln, Code kopieren, verlassen) und ein Formular zum Beitreten oder Erstellen.
-/// Beim ersten Start (<see cref="IsSetup"/>) gibt es noch keinen Raum; dann endet das Fenster mit dem ersten Raum.
+/// Raum-Verwaltung: der offene Bereich „Alle“ und gemerkte Räume (wechseln, Code kopieren, verlassen) sowie ein Formular
+/// zum Beitreten oder Erstellen. Beim ersten Start (<see cref="IsSetup"/>) fragt das Fenster nur nach dem Server
+/// (<see cref="ConnectAsync"/>) und endet mit dem offenen Bereich.
 /// Ohne WPF-Abhängigkeiten außer <see cref="ICommand"/>; Rückfragen, Zwischenablage und Neustart kommen von außen.
 /// </summary>
 public sealed class RoomsViewModel : INotifyPropertyChanged
@@ -30,8 +36,8 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
     private readonly RoomApi _api;
     private string _serverUrl;
     private bool _creating;
-    private string _code = "", _name = "", _createKey = "", _error = "";
-    private bool _busy;
+    private string _code = "", _name = "", _createKey = "", _error = "", _setupCode = "";
+    private bool _busy, _needsCode;
     private SavedRoom? _added;
     private bool _addedCreated;
 
@@ -47,6 +53,7 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
         CopyCodeCommand = new RelayCommand(p => { if (p is RoomItem item) CopyCode(item.Room); });
         LeaveCommand = new RelayCommand(p => { if (p is RoomItem item) Leave(item); });
         SubmitCommand = new RelayCommand(_ => _ = SubmitAsync());
+        ConnectCommand = new RelayCommand(_ => _ = ConnectAsync());
         CopyAddedCodeCommand = new RelayCommand(_ => { if (_added is { } room) CopyCode(room); });
         UseAddedCommand = new RelayCommand(_ => { if (_added is { } room) SwitchTo(room); });
         Reload();
@@ -70,6 +77,10 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
     public event Action<SavedRoom>? Finished;
 
     public string ServerUrl { get => _serverUrl; set => Set(ref _serverUrl, value); }
+    /// <summary>Erster Start: Raum-Code, nur nötig, wenn der Server keinen offenen Bereich hat (<see cref="NeedsCode"/>).</summary>
+    public string SetupCode { get => _setupCode; set => Set(ref _setupCode, value); }
+    /// <summary>Erster Start: der Server lässt ohne Code niemanden hinein, also das Code-Feld zeigen.</summary>
+    public bool NeedsCode { get => _needsCode; private set => Set(ref _needsCode, value); }
     public string Code { get => _code; set => Set(ref _code, value); }
     public string Name { get => _name; set => Set(ref _name, value); }
     public string CreateKey { get => _createKey; set => Set(ref _createKey, value); }
@@ -127,6 +138,33 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
     public ICommand SubmitCommand { get; }
     public ICommand CopyAddedCodeCommand { get; }
     public ICommand UseAddedCommand { get; }
+    public ICommand ConnectCommand { get; }
+
+    /// <summary>Erster Start: Server prüfen und in den offenen Bereich „Alle“ gehen (oder mit Code in einen Raum).</summary>
+    public async Task ConnectAsync()
+    {
+        if (IsBusy) return;
+        Error = "";
+        IsBusy = true;
+        try
+        {
+            var room = NeedsCode && SetupCode.Trim().Length > 0
+                ? await _api.JoinAsync(ServerUrl, SetupCode)
+                : await _api.ConnectAsync(ServerUrl);
+            _settings.UseRoom(room);
+            Save();
+            Finished?.Invoke(room);
+        }
+        catch (RoomApiException ex)
+        {
+            if (ex.CodeRequired) NeedsCode = true;
+            Error = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 
     /// <summary>Beitreten bzw. Erstellen. Im Setup endet das Fenster beim Beitreten sofort, beim Erstellen nach „Los geht's“.</summary>
     public async Task SubmitAsync()
@@ -171,8 +209,9 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
 
     private void Leave(RoomItem item)
     {
+        if (item.IsLobby) return;
         var question = item.IsCurrent
-            ? $"Raum „{item.Name}“ verlassen?\n\nCoffee Buddy startet danach neu. Mit dem Code kannst du später wieder beitreten."
+            ? $"Raum „{item.Name}“ verlassen?\n\nCoffee Buddy startet danach neu, du bist dann wieder bei „{RoomRoutes.LobbyName}“. Mit dem Code kannst du später wieder beitreten."
             : $"Raum „{item.Name}“ aus der Liste entfernen?\n\nMit dem Code kannst du später wieder beitreten.";
         if (!Confirm(question)) return;
 
@@ -180,7 +219,7 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
         if (_added?.SameAs(item.ServerUrl, item.Code) == true) Added = null;
         if (item.IsCurrent)
         {
-            if (_settings.Rooms.FirstOrDefault() is { } next) _settings.UseRoom(next);
+            // Forget hat den Raum-Code geleert: weiter geht's im offenen Bereich desselben Servers.
             Save();
             Restart();
             return;
@@ -210,6 +249,8 @@ public sealed class RoomsViewModel : INotifyPropertyChanged
     {
         Rooms.Clear();
         var hasCurrent = !IsSetup && _settings.IsConfigured;
+        if (hasCurrent)
+            Rooms.Add(new RoomItem(SavedRoom.Lobby(_settings.ServerUrl), _settings.IsLobby));
         foreach (var room in _settings.Rooms)
             Rooms.Add(new RoomItem(room, hasCurrent && room.SameAs(_settings.ServerUrl, _settings.RoomCode)));
         OnPropertyChanged(nameof(HasRooms));

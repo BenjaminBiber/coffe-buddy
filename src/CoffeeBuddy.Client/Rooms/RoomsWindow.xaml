@@ -134,10 +134,39 @@
                 <TextBlock Text="Räume" FontSize="12" Foreground="#B9A9C4" Margin="12,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
 
-            <!-- Begrüßung beim ersten Start -->
+            <!-- Erster Start: nur der Server -->
             <ContentControl Style="{StaticResource Card}" Visibility="{Binding IsSetup, Converter={StaticResource BoolToVisibility}}">
-                <TextBlock TextWrapping="Wrap" FontWeight="Bold"
-                           Text="Willkommen! Coffee Buddy braucht einen Server. Alle in einem Raum sehen sich gegenseitig und können sich auf einen Kaffee einladen. Tritt einem Raum bei oder erstelle einen neuen." />
+                <StackPanel IsEnabled="{Binding IsIdle}">
+                    <TextBlock Text="WILLKOMMEN!" Style="{StaticResource Heading}" />
+                    <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                               Text="Gib die Adresse deines Coffee-Buddy-Servers ein. Danach siehst du alle, die dort online sind. Eigene Räume kannst du später im Tray-Menü unter „Räume …“ erstellen oder ihnen beitreten." />
+
+                    <TextBlock Text="Server-Adresse" Style="{StaticResource FieldLabel}" />
+                    <TextBox x:Name="SetupServerBox" Style="{StaticResource PixelTextBox}" Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" />
+
+                    <StackPanel Visibility="{Binding NeedsCode, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="Raum-Code" Style="{StaticResource FieldLabel}" />
+                        <TextBox Style="{StaticResource PixelTextBox}"
+                                 Text="{Binding SetupCode, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding Error}" Foreground="#C8504A" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,0,8">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <WrapPanel>
+                        <Button Content="Verbinden" Style="{StaticResource PrimaryButton}" Command="{Binding ConnectCommand}" IsDefault="True" />
+                        <Button Content="Beenden" Style="{StaticResource PixelButton}" Click="OnCancelClick" />
+                    </WrapPanel>
+                </StackPanel>
             </ContentControl>
 
             <!-- Gerade hinzugefügt / erstellt -->
@@ -180,9 +209,11 @@
                                                     Command="{Binding DataContext.SwitchCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                     Visibility="{Binding CanSwitch, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Content="Code kopieren" Style="{StaticResource PixelButton}"
-                                                    Command="{Binding DataContext.CopyCodeCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                    Command="{Binding DataContext.CopyCodeCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanCopy, Converter={StaticResource BoolToVisibility}}" />
                                             <Button Content="{Binding LeaveLabel}" Style="{StaticResource PixelButton}"
-                                                    Command="{Binding DataContext.LeaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
+                                                    Command="{Binding DataContext.LeaveCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanLeave, Converter={StaticResource BoolToVisibility}}" />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -199,8 +230,8 @@
                 </StackPanel>
             </ContentControl>
 
-            <!-- Beitreten / erstellen -->
-            <ContentControl Style="{StaticResource Card}">
+            <!-- Beitreten / erstellen (erst nach der Einrichtung) -->
+            <ContentControl Style="{StaticResource Card}" Visibility="{Binding IsManage, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel IsEnabled="{Binding IsIdle}">
                     <TextBlock Text="RAUM HINZUFÜGEN" Style="{StaticResource Heading}" />
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
@@ -213,7 +244,7 @@
 
                     <StackPanel Visibility="{Binding IsJoining, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="Raum-Code" Style="{StaticResource FieldLabel}" />
-                        <TextBox x:Name="CodeBox" Style="{StaticResource PixelTextBox}" CharacterCasing="Upper"
+                        <TextBox x:Name="CodeBox" Style="{StaticResource PixelTextBox}"
                                  Text="{Binding Code, UpdateSourceTrigger=PropertyChanged}" />
                     </StackPanel>
 
@@ -237,9 +268,8 @@
                     </TextBlock>
 
                     <WrapPanel>
-                        <Button Content="{Binding SubmitLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding SubmitCommand}" IsDefault="True" />
-                        <Button Content="Beenden" Style="{StaticResource PixelButton}" Click="OnCancelClick"
-                                Visibility="{Binding IsSetup, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Content="{Binding SubmitLabel}" Style="{StaticResource PrimaryButton}" Command="{Binding SubmitCommand}"
+                                IsDefault="{Binding IsManage}" />
                     </WrapPanel>
                 </StackPanel>
             </ContentControl>

@@ -24,10 +24,21 @@ public class RoomStore
     private readonly Lock _lock = new();
     private readonly Dictionary<string, RoomRecord> _byHash = new(StringComparer.Ordinal);
 
-    public RoomStore(SqliteDatabase db, TimeProvider time)
+    private readonly bool _openLobby;
+
+    /// <summary>
+    /// Offener Bereich ohne Code; null, wenn man nur mit Raum-Code hineinkommt. Gibt es einen alten Team-Raum
+    /// (<see cref="EnsureLegacy"/>), ist er der offene Bereich – so landen neue und alte Clients beieinander.
+    /// </summary>
+    public RoomRecord? Lobby { get; private set; }
+
+    /// <param name="openLobby">Verbindungen ohne Code landen im offenen Bereich (<see cref="RoomRoutes.LobbyName"/>).</param>
+    public RoomStore(SqliteDatabase db, TimeProvider time, bool openLobby = true)
     {
         _db = db;
         _time = time;
+        _openLobby = openLobby;
+        Lobby = openLobby ? new RoomRecord(RoomRoutes.LobbyId, RoomRoutes.LobbyName) : null;
 
         using var connection = _db.Open();
         using var cmd = connection.CreateCommand();
@@ -68,7 +79,11 @@ public class RoomStore
         cmd.Parameters.AddWithValue("$now", _time.GetUtcNow().ToString("O"));
         cmd.ExecuteNonQuery();
         lock (_lock)
-            _byHash[hash] = new RoomRecord(LegacyRoomId, CleanName(name));
+        {
+            var legacy = new RoomRecord(LegacyRoomId, CleanName(name));
+            _byHash[hash] = legacy;
+            if (_openLobby) Lobby = legacy;
+        }
     }
 
     /// <summary>Raum zum Code oder null. Groß-/Kleinschreibung, Leerzeichen und Bindestriche zählen nicht.</summary>
@@ -81,13 +96,13 @@ public class RoomStore
             return _byHash.GetValueOrDefault(hash);
     }
 
-    /// <summary>Code aus Header <see cref="HubRoutes.RoomCodeHeader"/> oder Query <c>key</c>.</summary>
+    /// <summary>Code aus Header <see cref="HubRoutes.RoomCodeHeader"/> oder Query <c>key</c>; ohne Code der offene Bereich (<see cref="Lobby"/>).</summary>
     public RoomRecord? Find(HttpRequest request)
     {
         string? code = request.Headers[HubRoutes.RoomCodeHeader];
-        if (string.IsNullOrEmpty(code))
+        if (string.IsNullOrWhiteSpace(code))
             code = request.Query["key"];
-        return Find(code);
+        return string.IsNullOrWhiteSpace(code) ? Lobby : Find(code);
     }
 
     public static string CleanName(string? name)
