@@ -6,6 +6,11 @@
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <StartupObject>CoffeeBuddy.Client.ClientEntryPoint</StartupObject>
+    <!-- Exe-, Taskleisten- und Startmenü-Icon (erzeugt von tools/sprite-lab/branding.js). -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Product>Coffee Buddy</Product>
+    <Company>Benjamin Biber</Company>
+    <Copyright>© 2026 Benjamin Biber. Alle Rechte vorbehalten.</Copyright>
   </PropertyGroup>
 
   <!-- Eigener Einstiegspunkt in Program.cs (Velopack vor WPF), daher App.xaml ohne generiertes Main. -->

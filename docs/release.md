@@ -25,7 +25,7 @@ zur Erstinstallation, danach aktualisiert sich der Client selbst aus den GitHub 
 ```powershell
 dotnet tool install -g vpk
 dotnet publish src/CoffeeBuddy.Client -p:PublishProfile=win-x64 -p:Version=0.0.1 -p:DefaultServerUrl=https://coffee.example.org -o $env:TEMP\cb-publish
-vpk pack -u CoffeeBuddy -v 0.0.1 -p $env:TEMP\cb-publish -e CoffeeBuddy.Client.exe -o $env:TEMP\cb-releases
+vpk pack -u CoffeeBuddy -v 0.0.1 -p $env:TEMP\cb-publish -e CoffeeBuddy.Client.exe --packTitle "Coffee Buddy" --icon src/CoffeeBuddy.Client/Assets/app.ico --splashImage art/branding/splash.png -o $env:TEMP\cb-releases
 ```
 
 In `cb-releases` liegen danach `CoffeeBuddy-win-Setup.exe`, das Full-Paket (`.nupkg`) und
