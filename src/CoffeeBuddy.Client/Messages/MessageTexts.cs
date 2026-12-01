@@ -29,6 +29,9 @@ public static class MessageTexts
     /// <summary>Was der Avatar beim Empfänger spielt.</summary>
     public static Emotion EffectiveEmotion(BuddyMessage message) => IsSpinPhrase(message.Text) ? Emotion.Spin : message.Emotion;
 
+    /// <summary>Vorbelegte Emotion einer Antwort: dieselbe wie die der Nachricht, außer sie steht nicht im Dialog (Easter Egg).</summary>
+    public static Emotion ReplyEmotion(Emotion received) => All.Contains(received) ? received : Emotion.Happy;
+
     /// <summary>Blase ohne eigenen Text: „Bob freut sich!“</summary>
     public static string Default(string name, Emotion emotion) => emotion switch
     {

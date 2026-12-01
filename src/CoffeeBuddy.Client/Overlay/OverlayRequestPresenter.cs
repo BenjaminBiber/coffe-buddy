@@ -21,6 +21,7 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
     private readonly OverlayQueue _queue;
     private readonly SoundService? _sound;
     private readonly Tray.ITrayNotifier _notifier;
+    private readonly Messages.MessageComposer? _composer;
     private OverlayWindow? _window;
 
     public OverlayRequestPresenter(
@@ -32,9 +33,11 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
         TimeProvider time,
         ILogger<OverlayRequestPresenter> logger,
         Tray.ITrayNotifier notifier,
-        SoundService? sound = null)
+        SoundService? sound = null,
+        Messages.MessageComposer? composer = null)
     {
         _notifier = notifier;
+        _composer = composer;
         _sound = sound;
         _incoming = incoming;
         _types = types;
@@ -80,6 +83,7 @@ public sealed class OverlayRequestPresenter : IIncomingRequestPresenter
             var window = new OverlayWindow(item, request.FromAvatar?.Sanitize() ?? new AvatarRecipe(),
                 item.Text ?? TrayNotificationPresenter.Text(request, _types), _time, _sound);
             window.Responded += (kind, minutes) => OnResponded(item, kind, minutes);
+            window.ReplyRequested += () => _composer?.Reply(item.Request.FromUserId, item.Emotion ?? Emotion.Happy, item.Text);
             window.Closed += (_, _) =>
             {
                 _window = null;

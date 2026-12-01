@@ -61,6 +61,9 @@ public partial class OverlayWindow : Window
     /// <summary>Klick auf eine Antwort (UI-Thread). Bei „Später“ mit Minuten.</summary>
     public event Action<ResponseKind, int?>? Responded;
 
+    /// <summary>Klick auf „Antworten“ bei einer Nachricht (UI-Thread).</summary>
+    public event Action? ReplyRequested;
+
     public OverlayItem Item => _item;
 
     /// <summary>Aktuelle Phase (Tests).</summary>
@@ -174,6 +177,7 @@ public partial class OverlayWindow : Window
         AnswerButtons.Visibility = _item.Mode == OverlayMode.Request ? Visibility.Visible : Visibility.Collapsed;
         LaterButtons.Visibility = Visibility.Collapsed;
         ReminderButtons.Visibility = _item.Mode is OverlayMode.Reminder or OverlayMode.Message ? Visibility.Visible : Visibility.Collapsed;
+        ReplyButton.Visibility = _item.Mode == OverlayMode.Message && !_item.IsLocal ? Visibility.Visible : Visibility.Collapsed;
         Bubble.Visibility = Visibility.Visible;
         var pop = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320))
         {
@@ -210,6 +214,16 @@ public partial class OverlayWindow : Window
     private void OnDeclineClick(object sender, RoutedEventArgs e) => Answer(ResponseKind.Decline, null);
 
     private void OnOkClick(object sender, RoutedEventArgs e) => _choreographer?.Dismiss();
+
+    /// <summary>Nachricht beantworten: Avatar geht, der Dialog öffnet sich mit dem Absender als Empfänger.</summary>
+    private void OnReplyClick(object sender, RoutedEventArgs e) => Reply();
+
+    internal void Reply()
+    {
+        if (_item.Mode != OverlayMode.Message) return;
+        _choreographer?.Dismiss();
+        ReplyRequested?.Invoke();
+    }
 
     private void OnLaterClick(object sender, RoutedEventArgs e)
     {
