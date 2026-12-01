@@ -1,0 +1,172 @@
+<!--
+    Pixel-Optik von Avatar-Editor und Räume-Fenster als gemeinsames Wörterbuch für Fenster, die im Code gebaut werden
+    (Nachricht schicken). Implizite Stile für Button, TextBox, CheckBox, RadioButton und Expander; benannte für den Rest.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Style x:Key="Card" TargetType="ContentControl">
+        <Setter Property="Margin" Value="0,0,0,12" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid>
+                        <Border Background="#59000000" Margin="3,3,0,0" />
+                        <Border Background="#F6ECD9" BorderBrush="#3A2A2E" BorderThickness="3" Margin="0,0,3,3">
+                            <Border BorderBrush="#EAD9BD" BorderThickness="0,0,3,3" Padding="12">
+                                <ContentPresenter />
+                            </Border>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="Heading" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#C8504A" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <Style x:Key="Hint" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="#8A7468" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
+    <Style x:Key="PixelButton" TargetType="Button">
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#3A2A2E" />
+        <Setter Property="Background" Value="#FFF7E6" />
+        <Setter Property="BorderBrush" Value="#3A2A2E" />
+        <Setter Property="BorderThickness" Value="3" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid>
+                        <Border x:Name="Shadow" Background="#4D000000" Margin="2,2,0,0" />
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}" Margin="0,0,2,2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#FFE9B8" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Shadow" Property="Visibility" Value="Hidden" />
+                            <Setter TargetName="Bd" Property="Margin" Value="2,2,0,0" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="Button" BasedOn="{StaticResource PixelButton}" />
+
+    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource PixelButton}">
+        <Setter Property="Background" Value="#C8504A" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+
+    <!-- Auswahl-Kachel (Empfänger, Gefühl, GIF-Klappe): gewählt = rot -->
+    <Style x:Key="Chip" TargetType="ToggleButton">
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="#3A2A2E" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+        <Setter Property="Focusable" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Grid>
+                        <Border Background="#4D000000" Margin="2,2,0,0" />
+                        <Border x:Name="Bd" Background="#FFF7E6" BorderBrush="#3A2A2E" BorderThickness="3" Padding="8,4" Margin="0,0,2,2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#FFE9B8" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#C8504A" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="#C8504A" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#3A2A2E" />
+                            <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style TargetType="CheckBox" BasedOn="{StaticResource Chip}" />
+    <Style TargetType="RadioButton" BasedOn="{StaticResource Chip}" />
+
+    <Style TargetType="TextBox">
+        <Setter Property="Foreground" Value="#3A2A2E" />
+        <Setter Property="BorderBrush" Value="#3A2A2E" />
+        <Setter Property="BorderThickness" Value="3" />
+        <Setter Property="Padding" Value="5,4" />
+        <Setter Property="Background" Value="White" />
+        <Setter Property="CaretBrush" Value="#3A2A2E" />
+        <Setter Property="SelectionBrush" Value="#C8504A" />
+        <!-- Eigene Vorlage: sonst färbt Windows den Rahmen bei Fokus/Hover blau -->
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" Padding="{TemplateBinding Padding}"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="#C8504A" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Aufklappbereich: Kopf als Kachel mit Pfeil, Inhalt darunter -->
+    <Style TargetType="Expander">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <StackPanel>
+                        <ToggleButton Style="{StaticResource Chip}" HorizontalAlignment="Left" Margin="0"
+                                      IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="Arrow" Text="▸ " />
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ContentPresenter x:Name="Body" Visibility="Collapsed" Margin="0,8,0,0" />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsExpanded" Value="True">
+                            <Setter TargetName="Body" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Arrow" Property="Text" Value="▾ " />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

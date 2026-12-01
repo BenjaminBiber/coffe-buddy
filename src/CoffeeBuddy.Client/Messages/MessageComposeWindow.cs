@@ -1,29 +1,42 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CoffeeBuddy.Client.Requests;
 using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client.Messages;
 
-/// <summary>Nachricht verfassen: Empfänger ankreuzen, Emotion wählen, optional kurzer Text.</summary>
+/// <summary>
+/// Nachricht verfassen: Empfänger und Gefühl als Kacheln wählen, optional kurzer Text und GIF.
+/// Pixel-Optik wie Avatar-Editor und Räume-Fenster (<c>Theme/PixelTheme.xaml</c>).
+/// </summary>
 public sealed class MessageComposeWindow : Window
 {
+    private const double ContentWidth = 320;
+
+    private static readonly Uri Theme = new("/CoffeeBuddy.Client;component/Theme/PixelTheme.xaml", UriKind.Relative);
+    private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0xC8, 0x50, 0x4A));
+
     private readonly MessageSender _sender;
     private readonly Dictionary<string, CheckBox> _recipients = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Emotion, RadioButton> _emotions = [];
     private readonly TextBox _text = new()
     {
-        MaxLength = BuddyMessage.MaxTextLength, Width = 300, Height = 60, Margin = new Thickness(0, 4, 0, 2),
+        MaxLength = BuddyMessage.MaxTextLength, Height = 64, Margin = new Thickness(0, 0, 0, 2),
         TextWrapping = TextWrapping.Wrap, AcceptsReturn = false, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
     };
-    private readonly TextBlock _counter = new() { HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0.6 };
-    private readonly TextBlock _error = new() { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 };
-    private readonly Button _send = new() { Content = "Senden", IsDefault = true, MinWidth = 80, Margin = new Thickness(0, 0, 8, 0) };
-
-    private readonly TextBlock _replyTo = new()
+    private readonly TextBlock _counter = new() { HorizontalAlignment = HorizontalAlignment.Right };
+    private readonly TextBlock _error = new()
     {
-        FontStyle = FontStyles.Italic, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 300,
-        Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed,
+        Foreground = Accent, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0),
+        Visibility = Visibility.Collapsed,
+    };
+    private readonly Button _send = new() { Content = "Senden", IsDefault = true, MinWidth = 90 };
+    private readonly TextBlock _replyTo = new() { FontStyle = FontStyles.Italic, Margin = new Thickness(0, 0, 0, 10), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _subtitle = new()
+    {
+        Text = "Nachricht", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xB9, 0xA9, 0xC4)),
+        Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
     };
 
     private readonly GifPicker _gif;
@@ -32,54 +45,79 @@ public sealed class MessageComposeWindow : Window
         Func<string, Task<IReadOnlyList<GifInfo>>> searchGifs)
     {
         _sender = sender;
+        Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(Theme));
         _gif = new GifPicker(searchGifs);
-        Title = "Nachricht schicken";
+
+        Title = "Coffee Buddy – Nachricht";
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Topmost = true;
+        Background = new SolidColorBrush(Color.FromRgb(0x2B, 0x24, 0x33));
+        FontFamily = new FontFamily("Cascadia Mono, Consolas, Courier New");
+        FontSize = 13;
+        Foreground = new SolidColorBrush(Color.FromRgb(0x3A, 0x2A, 0x2E));
+        UseLayoutRounding = true;
+        SnapsToDevicePixels = true;
 
-        var panel = new StackPanel { Margin = new Thickness(16) };
-        panel.Children.Add(_replyTo);
+        var card = new StackPanel { Width = ContentWidth };
+        Styled("Hint", _replyTo);
+        card.Children.Add(_replyTo);
 
-        panel.Children.Add(new TextBlock { Text = "An:", FontWeight = FontWeights.Bold });
-        var people = new WrapPanel { MaxWidth = 300, Margin = new Thickness(0, 4, 0, 10) };
-        if (buddies.Count == 0) people.Children.Add(new TextBlock { Text = "Niemand sonst online", Opacity = 0.6 });
+        card.Children.Add(Heading("AN"));
+        var people = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        if (buddies.Count == 0) people.Children.Add(Styled("Hint", new TextBlock { Text = "Niemand sonst online", Margin = new Thickness(0, 0, 0, 6) }));
         foreach (var buddy in buddies)
         {
-            var box = new CheckBox { Content = buddy.DisplayName, ToolTip = buddy.UserId, Margin = new Thickness(0, 0, 12, 4) };
+            var box = new CheckBox { Content = buddy.DisplayName, ToolTip = buddy.UserId };
             box.Checked += (_, _) => Validate();
             box.Unchecked += (_, _) => Validate();
             _recipients[buddy.UserId] = box;
             people.Children.Add(box);
         }
-        panel.Children.Add(people);
+        card.Children.Add(people);
 
-        panel.Children.Add(new TextBlock { Text = "Gefühl:", FontWeight = FontWeights.Bold });
-        var feelings = new WrapPanel { MaxWidth = 300, Margin = new Thickness(0, 4, 0, 10) };
+        card.Children.Add(Heading("GEFÜHL"));
+        var feelings = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
         foreach (var e in MessageTexts.All)
         {
-            var radio = new RadioButton { Content = MessageTexts.Label(e), GroupName = "emotion", Margin = new Thickness(0, 0, 12, 4) };
+            var radio = new RadioButton { Content = MessageTexts.Label(e), GroupName = "emotion" };
             _emotions[e] = radio;
             feelings.Children.Add(radio);
         }
-        panel.Children.Add(feelings);
+        card.Children.Add(feelings);
 
-        panel.Children.Add(new TextBlock { Text = "Text (optional):", FontWeight = FontWeights.Bold });
+        var textHeader = new DockPanel { Margin = new Thickness(0, 0, 0, 0) };
+        DockPanel.SetDock(_counter, Dock.Right);
+        textHeader.Children.Add(Styled("Hint", _counter));
+        textHeader.Children.Add(Heading("TEXT (OPTIONAL)"));
+        card.Children.Add(textHeader);
         _text.TextChanged += (_, _) => UpdateCounter();
-        panel.Children.Add(_text);
-        panel.Children.Add(_counter);
-        panel.Children.Add(_gif);
-        panel.Children.Add(_error);
+        card.Children.Add(_text);
+        card.Children.Add(_gif);
+        card.Children.Add(_error);
 
-        var cancel = new Button { Content = "Abbrechen", IsCancel = true, MinWidth = 80 };
+        Styled("PrimaryButton", _send);
+        var cancel = new Button { Content = "Abbrechen", IsCancel = true, MinWidth = 90 };
         _send.Click += async (_, _) => await SendAsync();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, -6) };
         buttons.Children.Add(_send);
         buttons.Children.Add(cancel);
-        panel.Children.Add(buttons);
+        card.Children.Add(buttons);
 
-        Content = panel;
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        head.Children.Add(new TextBlock
+        {
+            Text = "☕ COFFEE BUDDY", FontSize = 18, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = new SolidColorBrush(Color.FromRgb(0xF6, 0xEC, 0xD9)),
+        });
+        head.Children.Add(_subtitle);
+
+        var root = new StackPanel { Margin = new Thickness(18, 12, 18, 6) };
+        root.Children.Add(head);
+        root.Children.Add(Styled("Card", new ContentControl { Content = card }));
+        Content = root;
+
         Preset(preselected, emotion);
         UpdateCounter();
         Loaded += (_, _) => _text.Focus();
@@ -97,7 +135,8 @@ public sealed class MessageComposeWindow : Window
     /// <summary>Zeigt, worauf geantwortet wird („Antwort auf: Bob: Kaffee?“).</summary>
     public void SetReplyTo(string quote)
     {
-        Title = "Antworten";
+        Title = "Coffee Buddy – Antworten";
+        _subtitle.Text = "Antworten";
         _replyTo.Text = $"Antwort auf: {quote}";
         _replyTo.Visibility = Visibility.Visible;
     }
@@ -110,11 +149,19 @@ public sealed class MessageComposeWindow : Window
 
     private void UpdateCounter() => _counter.Text = $"{_text.Text.Length}/{BuddyMessage.MaxTextLength}";
 
+    private T Styled<T>(string key, T element) where T : FrameworkElement
+    {
+        element.Style = (Style)Resources[key];
+        return element;
+    }
+
+    private TextBlock Heading(string text) => Styled("Heading", new TextBlock { Text = text });
+
     private async Task SendAsync()
     {
         if (Selected.Count == 0) return;
         _send.IsEnabled = false;
-        _error.Text = "";
+        ShowError("");
         try
         {
             await _sender.SendAsync(Selected, SelectedEmotion, _text.Text, _gif.SelectedId);
@@ -122,8 +169,14 @@ public sealed class MessageComposeWindow : Window
         }
         catch (Exception ex)
         {
-            _error.Text = RequestTexts.Error(ex);
+            ShowError(RequestTexts.Error(ex));
             Validate();
         }
+    }
+
+    private void ShowError(string text)
+    {
+        _error.Text = text;
+        _error.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 }
