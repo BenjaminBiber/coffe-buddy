@@ -16,6 +16,8 @@ public sealed record AvatarRecipe
     public string Pants { get; init; } = "long";
     public string Legs { get; init; } = "none";
     public string Item { get; init; } = "coffee";
+    /// <summary>Lieblingsgetränk: kommt statt Wasser, wenn man den Getränke-Typ (<see cref="RequestType.DrinkId"/>) schickt.</summary>
+    public string Drink { get; init; } = RequestType.DrinkId;
     public AvatarColors Colors { get; init; } = new();
 
     /// <summary>Ersetzt unbekannte IDs und ungültige Farben durch die Defaults.</summary>
@@ -36,6 +38,7 @@ public sealed record AvatarRecipe
             Pants = Pick(AvatarCatalog.PantsStyles, Pants, d.Pants),
             Legs = Pick(AvatarCatalog.Legwear, Legs, d.Legs),
             Item = Pick(AvatarCatalog.Items, Item, d.Item),
+            Drink = Pick(AvatarCatalog.Drinks, Drink, d.Drink),
             Colors = new AvatarColors
             {
                 Skin = Color(c.Skin, d.Colors.Skin),

@@ -21,8 +21,8 @@ public sealed class RequestTypeCatalog
 
     public RequestType? Find(string typeId) => Types.FirstOrDefault(t => t.Id == typeId);
 
-    /// <summary>Bezeichnung („Kaffee“), bei unbekanntem Typ die Id.</summary>
-    public string LabelOf(string typeId) => Find(typeId)?.Label ?? typeId;
+    /// <summary>Bezeichnung („Kaffee“, beim Getränk das Lieblingsgetränk des Absenders), bei unbekanntem Typ die Id.</summary>
+    public string LabelOf(string typeId, AvatarRecipe? sender = null) => Find(typeId)?.For(sender).Label ?? typeId;
 
     public async Task LoadAsync()
     {

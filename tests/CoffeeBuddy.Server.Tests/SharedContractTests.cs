@@ -8,7 +8,7 @@ public class SharedContractTests
 {
     // DEFAULT aus tools/sprite-lab/rig.js, wie „Rezept kopieren“ es liefert (JSON.stringify)
     private const string DefaultRecipeJson =
-        """{"name":"Ben","hair":"messy","beard":"none","glasses":"none","hat":"none","neck":"none","extra":"none","top":"sweater","pants":"long","legs":"none","item":"coffee","colors":{"skin":"#fccc8c","hair":"#663d31","top":"#3c74a4","pants":"#62a6ba","shoes":"#335a86","accent":"#e9b949"}}""";
+        """{"name":"Ben","hair":"messy","beard":"none","glasses":"none","hat":"none","neck":"none","extra":"none","top":"sweater","pants":"long","legs":"none","item":"coffee","drink":"water","colors":{"skin":"#fccc8c","hair":"#663d31","top":"#3c74a4","pants":"#62a6ba","shoes":"#335a86","accent":"#e9b949"}}""";
 
     [Fact]
     public void Recipe_RoundTripsConfiguratorJson()
@@ -23,7 +23,7 @@ public class SharedContractTests
     public void Recipe_RoundTripsNonDefaultValues()
     {
         const string json =
-            """{"name":"Alice","hair":"afro","beard":"full","glasses":"sun","hat":"crown","neck":"tie","extra":"blush","top":"hoodie","pants":"shorts","legs":"thighhighs","item":"lunch","colors":{"skin":"#5e3a2a","hair":"#8a5ac8","top":"#2f4a78","pants":"#b8b2ac","shoes":"#e2a83a","accent":"#e8823c"}}""";
+            """{"name":"Alice","hair":"afro","beard":"full","glasses":"sun","hat":"crown","neck":"tie","extra":"blush","top":"hoodie","pants":"shorts","legs":"thighhighs","item":"lunch","drink":"beer","colors":{"skin":"#5e3a2a","hair":"#8a5ac8","top":"#2f4a78","pants":"#b8b2ac","shoes":"#e2a83a","accent":"#e8823c"}}""";
         var recipe = JsonSerializer.Deserialize<AvatarRecipe>(json, CoffeeBuddyJson.Options)!;
         Assert.Equal(json, JsonSerializer.Serialize(recipe, CoffeeBuddyJson.Options));
         Assert.Equal(recipe, recipe.Sanitize());
@@ -37,7 +37,8 @@ public class SharedContractTests
             Name = "",
             Hair = "mohawk",
             Hat = "cowboy",
-            Item = "beer",
+            Item = "pizza",
+            Drink = "lunch",
             Colors = new AvatarColors { Skin = "red", Hair = "#ABCDEF", Accent = "#12345" },
         };
 
@@ -47,6 +48,7 @@ public class SharedContractTests
         Assert.Equal("messy", s.Hair);
         Assert.Equal("cowboy", s.Hat);
         Assert.Equal("coffee", s.Item);
+        Assert.Equal("water", s.Drink);
         Assert.Equal("#fccc8c", s.Colors.Skin);
         Assert.Equal("#abcdef", s.Colors.Hair);
         Assert.Equal("#e9b949", s.Colors.Accent);
@@ -92,6 +94,39 @@ public class SharedContractTests
     {
         foreach (var t in RequestType.Defaults)
             Assert.Contains(AvatarCatalog.Items, o => o.Id == t.Id && o.Label == t.Label);
+    }
+
+    [Fact]
+    public void Drinks_AreRigItems()
+    {
+        Assert.Contains(AvatarCatalog.Drinks, d => d.Id == RequestType.DrinkId);
+        foreach (var d in AvatarCatalog.Drinks) Assert.Contains(d, AvatarCatalog.Items);
+    }
+
+    [Theory]
+    [InlineData("beer", "Bier", "will Bier!", "beer")]
+    [InlineData("monster", "Monster Ultra White", "will Monster Ultra White!", "monster")]
+    [InlineData("water", "Wasser", "will Wasser!", "water")]
+    [InlineData("coffee", "Wasser", "will Wasser!", "water")]   // kein Getränk: bleibt Wasser
+    public void DrinkType_UsesSendersFavourite(string drink, string label, string verb, string item)
+    {
+        var water = RequestType.Defaults.Single(t => t.Id == RequestType.DrinkId);
+        var sender = new AvatarRecipe { Drink = drink };
+
+        Assert.Equal(label, water.For(sender).Label);
+        Assert.Equal(verb, water.For(sender).Verb);
+        Assert.Equal(item, RequestType.ItemOf(water.Id, sender));
+    }
+
+    [Fact]
+    public void OtherTypes_IgnoreFavouriteDrink()
+    {
+        var coffee = RequestType.Defaults.Single(t => t.Id == "coffee");
+        var sender = new AvatarRecipe { Drink = "beer" };
+
+        Assert.Equal(coffee, coffee.For(sender));
+        Assert.Equal("coffee", RequestType.ItemOf("coffee", sender));
+        Assert.Equal("water", RequestType.ItemOf("water", null));
     }
 
     private static string RigObject(string name)

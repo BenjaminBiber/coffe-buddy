@@ -398,10 +398,17 @@ public sealed class OverlayWiringTests
     [Theory]
     [InlineData("coffee", "coffee")]
     [InlineData("lunch", "lunch")]
-    [InlineData("tea", null)]
+    [InlineData("water", "water")]
+    [InlineData("pizza", null)]
     [InlineData("none", null)]
     public void ItemInHand_IsTheRequestType_WhenTheRigKnowsIt(string typeId, string? expected) =>
         Assert.Equal(expected, OverlayWindow.ItemOf(typeId));
+
+    [Theory]
+    [InlineData("water", "beer")]
+    [InlineData("coffee", "coffee")]
+    public void ItemInHand_IsTheFavouriteDrink_ForTheDrinkType(string typeId, string expected) =>
+        Assert.Equal(expected, OverlayWindow.ItemOf(typeId, new AvatarRecipe { Drink = "beer" }));
 }
 
 public sealed class OverlayQueueTests

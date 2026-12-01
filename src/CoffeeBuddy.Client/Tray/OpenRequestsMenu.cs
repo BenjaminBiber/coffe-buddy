@@ -26,7 +26,7 @@ public sealed class OpenRequestsMenu(
             new($"Offene Anfragen ({open.Count})")
             {
                 Children = open.Select(request => new MenuNode(
-                    $"{request.FromDisplayName} {types.Find(request.TypeId)?.Verb ?? request.TypeId} (noch {RequestTexts.Remaining(request.ExpiresAt - now)})")
+                    $"{request.FromDisplayName} {types.Find(request.TypeId)?.For(request.FromAvatar).Verb ?? request.TypeId} (noch {RequestTexts.Remaining(request.ExpiresAt - now)})")
                 {
                     Children =
                     [

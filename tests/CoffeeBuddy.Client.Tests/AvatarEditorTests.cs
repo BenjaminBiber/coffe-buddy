@@ -187,7 +187,7 @@ public class AvatarEditorViewModelTests
         var json = vm.CopyRecipe();
 
         using var doc = JsonDocument.Parse(json);
-        Assert.Equal(["name", "hair", "beard", "glasses", "hat", "neck", "extra", "top", "pants", "legs", "item", "colors"],
+        Assert.Equal(["name", "hair", "beard", "glasses", "hat", "neck", "extra", "top", "pants", "legs", "item", "drink", "colors"],
             doc.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["skin", "hair", "top", "pants", "shoes", "accent"],
             doc.RootElement.GetProperty("colors").EnumerateObject().Select(p => p.Name));
@@ -284,6 +284,22 @@ public class AvatarEditorViewModelTests
     }
 
     [Fact]
+    public void FavouriteDrink_IsSelectable_AndShownInHand_AndSurvivesReset()
+    {
+        var vm = Create();
+
+        vm.SelectDrinkCommand.Execute(vm.Drinks.Single(d => d.Id == "monster"));
+
+        Assert.Equal("monster", vm.Recipe.Drink);
+        Assert.Equal("monster", vm.Recipe.Item);
+        Assert.Single(vm.Drinks, d => d.IsSelected);
+        Assert.Equal("Alice will Monster Ultra White!", vm.Bubble);
+
+        vm.Reset();
+        Assert.Equal("monster", vm.Recipe.Drink);
+    }
+
+    [Fact]
     public void Bubble_UsesBuddyForEmptyName()
     {
         var vm = Create();
@@ -361,7 +377,7 @@ public class AvatarEditorWindowTests
             Assert.Equal(options, buttons.Count(b => b.DataContext is OptionTile));
             Assert.Equal(options, Descendants(root).OfType<RigThumbnail>().Count());
             Assert.Equal(vm.Sections.SelectMany(s => s.ColorRows).Sum(r => r.Swatches.Count), buttons.Count(b => b.DataContext is ColorSwatch));
-            Assert.Equal(vm.Animations.Count + vm.Items.Count + vm.Backgrounds.Count, buttons.Count(b => b.DataContext is EditorChoice));
+            Assert.Equal(vm.Animations.Count + vm.Items.Count + vm.Drinks.Count + vm.Backgrounds.Count, buttons.Count(b => b.DataContext is EditorChoice));
             Assert.Contains(Descendants(root).OfType<System.Windows.Controls.TextBlock>(), t => t.Text == AvatarOnboarding.Greeting);
             window.Close();
         });

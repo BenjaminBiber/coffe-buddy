@@ -76,7 +76,8 @@ const clone = o => JSON.parse(JSON.stringify(o));
 let rc = Object.assign(clone(R.DEFAULT), JSON.parse(localStorage.getItem(KEY) || "{}"));
 rc.colors = Object.assign(clone(R.DEFAULT.colors), rc.colors || {});
 let anim = "idle", frame = 0, last = 0, blinkUntil = 0, parts = [];
-const ITEM_VERB = { coffee: "will Kaffee!", water: "will Wasser!", cigarette: "will eine rauchen!", lunch: "will Mittagessen!", none: "sagt Hallo!" };
+const ITEM_VERB = { coffee: "will Kaffee!", water: "will Wasser!", cigarette: "will eine rauchen!", lunch: "will Mittagessen!",
+  beer: "will Bier!", monster: "will Monster Ultra White!", cola: "will Cola!", mate: "will Mate!", tea: "will Tee!", none: "sagt Hallo!" };
 
 function frameCanvas(recipe, a, i, opts) {
   const c = document.createElement("canvas"); c.width = c.height = N;

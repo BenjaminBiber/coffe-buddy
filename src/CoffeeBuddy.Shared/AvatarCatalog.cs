@@ -42,7 +42,12 @@ public static class AvatarCatalog
         ("none", "Nichts"), ("kneesocks", "Kniestrümpfe"), ("thighhighs", "Overknees"), ("furboots", "Fellstiefel"));
 
     public static IReadOnlyList<AvatarOption> Items { get; } = L(
-        ("none", "Nichts"), ("coffee", "Kaffee"), ("water", "Wasser"), ("cigarette", "Zigarette"), ("lunch", "Mittagessen"));
+        ("none", "Nichts"), ("coffee", "Kaffee"), ("water", "Wasser"), ("cigarette", "Zigarette"), ("lunch", "Mittagessen"),
+        ("beer", "Bier"), ("monster", "Monster Ultra White"), ("cola", "Cola"), ("mate", "Mate"), ("tea", "Tee"));
+
+    /// <summary>Getränke zur Wahl als Lieblingsgetränk (<see cref="AvatarRecipe.Drink"/>); alle auch Gegenstände.</summary>
+    public static IReadOnlyList<AvatarOption> Drinks { get; } =
+        Items.Where(i => i.Id is "water" or "beer" or "monster" or "cola" or "mate" or "tea").ToArray();
 
     public static class Swatches
     {

@@ -40,7 +40,7 @@ public class RigRendererSnapshotTests
         var all = Manifest.Value.Values.ToList();
         Assert.True(all.Count >= 300, $"nur {all.Count} Fixtures");
         foreach (var a in RigCatalog.Anims)
-            Assert.Equal(5 * a.FrameCount, all.Count(f => f.File.StartsWith("default-") && f.Anim == a.Id));
+            Assert.Equal(AvatarCatalog.Items.Count * a.FrameCount,all.Count(f => f.File.StartsWith("default-") && f.Anim == a.Id));
         Assert.Contains(all, f => f.Opts.Blink);
         Assert.Contains(all, f => !f.Opts.Sticker);
         foreach (var h in AvatarCatalog.Hats) Assert.Contains(all, f => f.Recipe.Hat == h.Id);

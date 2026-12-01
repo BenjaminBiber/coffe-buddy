@@ -31,12 +31,13 @@ public sealed class OnlineBuddiesMenu(
             .OrderBy(b => b.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
+        var me = directory.MyAvatar;
         var nodes = new List<MenuNode> { MenuNode.Info(online.Count == 0 ? "Niemand sonst online" : $"Online ({online.Count})") };
         foreach (var buddy in online)
         {
             var muted = mutes.IsMuted(buddy.UserId);
             var children = types.Types
-                .Select(type => new MenuNode(type.Label)
+                .Select(type => new MenuNode(type.For(me).Label)
                 {
                     Click = () => _ = actions.RunAsync("Anfrage nicht verschickt",
                         () => outgoing.SendAsync(type.Id, [buddy.UserId])),

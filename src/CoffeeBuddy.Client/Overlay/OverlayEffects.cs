@@ -205,7 +205,7 @@ public sealed class OverlayEffects
     private void SpawnSteam(EffectInput input, DateTimeOffset now)
     {
         if (input.Info is not { } info) return;
-        bool steam = input.Item == "coffee" && info.Item is { AtMouth: false };
+        bool steam = input.Item is "coffee" or "tea" && info.Item is { AtMouth: false };
         bool smoke = input.Item == "cigarette" && info.Item is not null;
         if ((steam || smoke) && _particles.Count(p => p.Kind == ParticleKind.Steam) < MaxSteam && _random.NextDouble() < 0.12)
         {

@@ -24,7 +24,8 @@ public sealed class SendRequestMenu(
 
         var anyone = directory.Buddies.Any(b =>
             b.Online && !string.Equals(b.UserId, connection.Me.UserId, StringComparison.OrdinalIgnoreCase));
-        return types.Types.Select(type => new MenuNode($"{type.Label} an alle")
+        var me = directory.MyAvatar;
+        return types.Types.Select(type => new MenuNode($"{type.For(me).Label} an alle")
         {
             IsEnabled = anyone,
             Click = () => _ = actions.RunAsync("Anfrage nicht verschickt", () => outgoing.SendAsync(type.Id, null)),
