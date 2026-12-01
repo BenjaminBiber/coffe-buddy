@@ -105,13 +105,7 @@ public partial class App : Application
     /// <summary>Schreibt den Fehler nach <c>&lt;data&gt;/logs/crash.log</c> und zeigt ihn an.</summary>
     private void ReportCrash(Exception? ex)
     {
-        var path = Path.Combine(_dataDir, "logs", "crash.log");
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {ex}{Environment.NewLine}{Environment.NewLine}");
-        }
-        catch (Exception) { }
+        var path = WriteCrashLog(ex);
         try
         {
             MessageBox.Show($"Coffee Buddy ist auf einen Fehler gestoßen und wird beendet.\n\n{ex?.Message}\n\nDetails: {path}",
@@ -120,17 +114,38 @@ public partial class App : Application
         catch (Exception) { }
     }
 
+    /// <summary>Hängt den Fehler an <c>&lt;data&gt;/logs/crash.log</c> an; liefert den Pfad.</summary>
+    private string WriteCrashLog(Exception? ex)
+    {
+        var path = Path.Combine(_dataDir, "logs", "crash.log");
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.AppendAllText(path, $"{DateTimeOffset.Now:O} {ex}{Environment.NewLine}{Environment.NewLine}");
+        }
+        catch (Exception) { }
+        return path;
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         if (_host is not null)
         {
             _host.Services.GetRequiredService<TrayIconService>().Close();
             var host = _host;
-            Task.Run(async () =>
+            try
             {
-                await host.StopAsync(TimeSpan.FromSeconds(5));
-                host.Dispose();
-            }).Wait(TimeSpan.FromSeconds(6));
+                Task.Run(async () =>
+                {
+                    await host.StopAsync(TimeSpan.FromSeconds(5));
+                    host.Dispose();
+                }).Wait(TimeSpan.FromSeconds(6));
+            }
+            catch (Exception ex)
+            {
+                // Beim Beenden nur protokollieren: kein Fehlerfenster, und der Mutex muss trotzdem frei werden (Neustart wartet darauf).
+                WriteCrashLog(ex);
+            }
         }
         _singleInstance?.ReleaseMutex();
         _singleInstance?.Dispose();

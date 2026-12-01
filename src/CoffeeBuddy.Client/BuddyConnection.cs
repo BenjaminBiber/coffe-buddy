@@ -199,8 +199,12 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         StatusChanged?.Invoke(status);
     }
 
+    private int _disposed;
+
+    /// <summary>Mehrfach aufrufbar: der DI-Container kennt die Instanz unter drei Registrierungen und entsorgt sie entsprechend oft.</summary>
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         _stop.Cancel();
         await _hub.DisposeAsync();
         _stop.Dispose();
