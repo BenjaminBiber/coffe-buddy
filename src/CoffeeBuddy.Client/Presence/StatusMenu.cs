@@ -39,6 +39,7 @@ public sealed class StatusMenu(PresenceMonitor monitor, TimeProvider time) : ITr
         PresenceKind.Busy => "beschäftigt",
         PresenceKind.DoNotDisturb when state.Until is { } until => $"Nicht stören bis {Local(until)}",
         PresenceKind.DoNotDisturb => "Nicht stören",
+        PresenceKind.Away when automatic => "abwesend (PC gesperrt)",
         PresenceKind.Away => "Heute nicht im Büro",
         _ => "Verfügbar",
     };

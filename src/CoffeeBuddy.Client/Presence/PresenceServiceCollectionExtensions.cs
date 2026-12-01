@@ -15,6 +15,7 @@ public static class PresenceServiceCollectionExtensions
             .AddSingleton<IPresenceSignal, NotificationStateSignal>()
             .AddSingleton<SimulatedSignal>()
             .AddSingleton<IPresenceSignal>(sp => sp.GetRequiredService<SimulatedSignal>())
+            .AddSingleton<ISessionLock, WindowsSessionLock>()
             .AddSingleton<PresenceMonitor>()
             .AddSingleton<ITrayMenuContributor, StatusMenu>();
 #if DEBUG
