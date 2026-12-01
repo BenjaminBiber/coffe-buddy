@@ -16,6 +16,11 @@
     frame: "#2a2028", sun: "#2a2430", sunHi: "#5a5066", cord: "#f4f0ea",
     blush: "#f59a78", gold: "#f2c14e", gemR: "#d8434e", gemB: "#4a8ee0",
     spot: "#3a3436",
+    beer1: "#f6c445", beer2: "#d9922a", beerHi: "#fde9a0", foam: "#fffdf4", beerO: "#7a4c1c",
+    can1: "#f6f8fa", can2: "#cdd4da", canS: "#a7b0b8", canK: "#8c97a2", canO: "#3e4650",
+    cola1: "#8a3e28", cola2: "#3a1c14", colaO: "#24140f", red: "#d8343c",
+    mate1: "#f4c860", mate2: "#d2902e", mateO: "#5a3a14", mateL: "#f6e7a8", blue: "#3c64b4",
+    tea: "#a8642a", teaStr: "#9c8a74",
   };
   const FXN = Object.keys(FX), fx = n => 64 + FXN.indexOf(n);
   const code = (mat, tone) => 1 + mat * 8 + tone;
@@ -245,6 +250,17 @@
       grid: [".oooooooo.", "oeaaaaaffo", ".obbbbbffo", "..ooooooo."] },
     lunch: { label: "Mittagessen", hold: [-7, -7], mouth: [-5, -5], key: key({ o: "brO", a: "br1", b: "br2", l: "lettuce", h: "ham" }),
       grid: ["...oooooo.", "..oaaaaaao", ".oaaaaaabo", "ollllllllo", "ohhhhhhhho", "oabbbbbbbo", ".oooooooo."] },
+    // Getränke: eins davon ist das Lieblingsgetränk (recipe.drink), das statt Wasser kommt
+    beer: { label: "Bier", hold: [-4, -9], mouth: [-3, -6], key: key({ o: "beerO", f: "foam", a: "beer1", b: "beerHi", c: "beer2" }),
+      grid: [".ff.ff.", "offfffo", "oaaaaco", "obaaaco", "oaabaco", "oaaaaco", "obaaaco", "oaaaaco", ".ooooo."] },
+    monster: { label: "Monster Ultra White", hold: [-3, -9], mouth: [-2, -6], key: key({ o: "canO", s: "canS", w: "can1", g: "can2", k: "canK" }),
+      grid: [".ssss.", "osssso", "owwwgo", "okwkgo", "okwkgo", "owkwgo", "owwwgo", "owwwgo", ".ssss."] },
+    cola: { label: "Cola", hold: [-3, -10], mouth: [-2, -7], key: key({ o: "colaO", r: "red", a: "cola1", b: "cola2", l: "red", w: "white" }),
+      grid: [".ooo.", ".oro.", ".oao.", "oabbo", "oabbo", "olllo", "olwlo", "oabbo", "oabbo", ".ooo."] },
+    mate: { label: "Mate", hold: [-3, -10], mouth: [-2, -7], key: key({ o: "mateO", r: "blue", a: "mate1", b: "mate2", l: "mateL", w: "blue" }),
+      grid: [".ooo.", ".oro.", ".oao.", "oabbo", "oabbo", "olllo", "olwlo", "oabbo", "oabbo", ".ooo."] },
+    tea: { label: "Tee", hold: [-4, -8], mouth: [-3, -5], key: key({ o: "mugO", a: "mug1", b: "mug3", d: "tea", s: "teaStr", t: "gold" }),
+      grid: ["oooooo..", "oddsdo..", "oaasaooo", "oattao.o", "oattao.o", "oaaabooo", "obbbbo..", ".oooo..."] },
   };
 
   // ---------- Animationen: Gelenkwinkel pro Frame ([Schulter, Ellbogen, Unterarm-Verkürzung]) ----------
@@ -763,7 +779,7 @@
     return data;
   }
 
-  const DEFAULT = { name: "Ben", hair: "messy", beard: "none", glasses: "none", hat: "none", neck: "none", extra: "none", top: "sweater", pants: "long", legs: "none", item: "coffee",
+  const DEFAULT = { name: "Ben", hair: "messy", beard: "none", glasses: "none", hat: "none", neck: "none", extra: "none", top: "sweater", pants: "long", legs: "none", item: "coffee", drink: "water",
     colors: { skin: "#fccc8c", hair: "#663d31", top: "#3c74a4", pants: "#62a6ba", shoes: "#335a86", accent: "#e9b949" } };
   const SWATCHES = {
     skin: ["#ffe2c6", "#fccc8c", "#eeb07a", "#d4915f", "#b0714a", "#84523a", "#5e3a2a"],

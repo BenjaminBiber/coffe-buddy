@@ -99,7 +99,7 @@ public sealed class ResponsePanelViewModel : INotifyPropertyChanged
             var vm = Requests.FirstOrDefault(r => r.Id == request.Id);
             if (vm is null) Requests.Add(vm = new PanelRequest(request.Id));
 
-            var label = _types.LabelOf(request.TypeId);
+            var label = _types.LabelOf(request.TypeId, _directory.MyAvatar);
             var to = request.Targets is { Length: > 0 } targets ? string.Join(", ", targets.Select(_directory.NameOf)) : "alle";
             var running = now < request.ExpiresAt;
             var rows = request.Recipients

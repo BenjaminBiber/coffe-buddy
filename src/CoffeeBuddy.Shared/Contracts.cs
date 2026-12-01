@@ -12,6 +12,9 @@ public record BuddyInfo(string UserId, string DisplayName, PresenceState Presenc
 /// <summary>Anfragetyp; Ids gleich den ITEMS-Ids in rig.js.</summary>
 public record RequestType(string Id, string Label, string Verb, int ValidityMinutes)
 {
+    /// <summary>Getränke-Typ: statt Wasser kommt das Lieblingsgetränk des Absenders (<see cref="AvatarRecipe.Drink"/>).</summary>
+    public const string DrinkId = "water";
+
     public static IReadOnlyList<RequestType> Defaults { get; } =
     [
         new("coffee", "Kaffee", "will Kaffee!", 5),
@@ -19,6 +22,22 @@ public record RequestType(string Id, string Label, string Verb, int ValidityMinu
         new("cigarette", "Zigarette", "will eine rauchen!", 5),
         new("lunch", "Mittagessen", "will Mittagessen!", 15),
     ];
+
+    /// <summary>
+    /// So, wie ihn der Absender meint: beim Getränke-Typ mit dessen Lieblingsgetränk („Bier“, „will Bier!“).
+    /// Ist das Wasser (oder unbekannt), bleibt der Typ, wie der Server ihn liefert.
+    /// </summary>
+    public RequestType For(AvatarRecipe? sender) =>
+        Id == DrinkId && DrinkOf(sender) is { Id: not DrinkId } drink
+            ? this with { Label = drink.Label, Verb = $"will {drink.Label}!" }
+            : this;
+
+    /// <summary>Gegenstand in der Hand: beim Getränke-Typ das Lieblingsgetränk, sonst die Typ-Id.</summary>
+    public static string ItemOf(string typeId, AvatarRecipe? sender) =>
+        typeId == DrinkId && DrinkOf(sender) is { } drink ? drink.Id : typeId;
+
+    private static AvatarOption? DrinkOf(AvatarRecipe? sender) =>
+        sender?.Drink is { } id ? AvatarCatalog.Drinks.FirstOrDefault(d => d.Id == id) : null;
 }
 
 public record BuddyRequest(

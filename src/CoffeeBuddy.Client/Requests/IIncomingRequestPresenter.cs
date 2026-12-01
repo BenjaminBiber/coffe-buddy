@@ -28,5 +28,5 @@ public sealed class TrayNotificationPresenter(ITrayNotifier notifier, RequestTyp
         notifier.Notify("Coffee Buddy", Text(request, types));
 
     public static string Text(BuddyRequest request, RequestTypeCatalog types) =>
-        $"{request.FromDisplayName} {types.Find(request.TypeId)?.Verb ?? $"will {request.TypeId}!"}";
+        $"{request.FromDisplayName} {types.Find(request.TypeId)?.For(request.FromAvatar).Verb ?? $"will {request.TypeId}!"}";
 }

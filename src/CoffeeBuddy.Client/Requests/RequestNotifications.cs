@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CoffeeBuddy.Client.Tray;
+using CoffeeBuddy.Shared;
 
 namespace CoffeeBuddy.Client.Requests;
 
@@ -49,13 +50,18 @@ public sealed class RequestNotifications
     private void OnLaterConfirmed(Guid requestId, DateTimeOffset at, string withId)
     {
         var typeId = _outgoing.Find(requestId)?.TypeId ?? _incomingTypes.GetValueOrDefault(requestId);
-        var label = typeId is null ? "Treffen" : _types.LabelOf(typeId);
+        var label = typeId is null ? "Treffen" : _types.LabelOf(typeId, SenderAvatar(requestId, withId));
         _notifier.Notify("Verabredet", $"{label} mit {_directory.NameOf(withId)} um {RequestTexts.ClockTime(at, _time)}");
     }
 
     private void OnReminder(Guid requestId, string withId, string typeId)
     {
         _incomingTypes.TryRemove(requestId, out _);
-        _reminders.PresentReminder(requestId, withId, typeId, RequestTexts.Reminder(_types.LabelOf(typeId), _directory.NameOf(withId)));
+        var label = _types.LabelOf(typeId, SenderAvatar(requestId, withId));
+        _reminders.PresentReminder(requestId, withId, typeId, RequestTexts.Reminder(label, _directory.NameOf(withId)));
     }
+
+    /// <summary>Wer die Anfrage geschickt hat (bestimmt das Getränk): ich bei eigenen, sonst die andere Person.</summary>
+    private AvatarRecipe? SenderAvatar(Guid requestId, string withId) =>
+        _outgoing.Find(requestId) is not null ? _directory.MyAvatar : _directory.AvatarOf(withId);
 }

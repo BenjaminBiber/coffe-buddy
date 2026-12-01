@@ -42,9 +42,9 @@ public partial class OverlayWindow : Window
         InitializeComponent();
 
         Avatar.Recipe = recipe;
-        Avatar.ItemOverride = ItemOf(item.Request.TypeId);
+        Avatar.ItemOverride = ItemOf(item.Request.TypeId, recipe);
         BubbleText.Text = text;
-        ItemIcon.Source = ItemIconOf(item.Request.TypeId);
+        ItemIcon.Source = ItemIconOf(Avatar.ItemOverride);
         foreach (var minutes in IncomingRequestStore.LaterChoices)
         {
             var button = new Button { Content = $"{minutes} Min.", Tag = minutes, Style = (Style)FindResource("PixelButton") };
@@ -75,9 +75,9 @@ public partial class OverlayWindow : Window
     /// <summary>Anfrage zurückgezogen oder anderweitig erledigt: ohne Reaktion hinaus.</summary>
     public void Withdraw() => _choreographer?.Withdraw();
 
-    /// <summary>Gegenstand in der Hand = Anfragetyp, sofern das Rig ihn kennt.</summary>
-    public static string? ItemOf(string typeId) =>
-        typeId != "none" && AvatarCatalog.Items.Any(i => i.Id == typeId) ? typeId : null;
+    /// <summary>Gegenstand in der Hand = Anfragetyp (beim Getränk das Lieblingsgetränk des Avatars), sofern das Rig ihn kennt.</summary>
+    public static string? ItemOf(string typeId, AvatarRecipe? avatar = null) =>
+        RequestType.ItemOf(typeId, avatar) is var item && item != "none" && AvatarCatalog.Items.Any(i => i.Id == item) ? item : null;
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
@@ -247,10 +247,10 @@ public partial class OverlayWindow : Window
         _choreographer?.Dispose();
     }
 
-    /// <summary>Kleines Bild des Gegenstands aus dem Rig (Ausschnitt eines Idle-Frames), null bei unbekanntem Typ.</summary>
-    private static BitmapSource? ItemIconOf(string typeId)
+    /// <summary>Kleines Bild des Gegenstands aus dem Rig (Ausschnitt eines Idle-Frames), null ohne Gegenstand.</summary>
+    private static BitmapSource? ItemIconOf(string? item)
     {
-        if (ItemOf(typeId) is not { } item) return null;
+        if (item is null) return null;
         const int scale = 2;
         var recipe = new AvatarRecipe { Item = item };
         var info = new RigRenderInfo();

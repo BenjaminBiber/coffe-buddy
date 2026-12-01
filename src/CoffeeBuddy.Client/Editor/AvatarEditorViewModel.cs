@@ -19,7 +19,8 @@ public sealed class AvatarEditorViewModel : Observable
     private static readonly Dictionary<string, string> ItemVerbs = new()
     {
         ["coffee"] = "will Kaffee!", ["water"] = "will Wasser!", ["cigarette"] = "will eine rauchen!",
-        ["lunch"] = "will Mittagessen!", ["none"] = "sagt Hallo!",
+        ["lunch"] = "will Mittagessen!", ["beer"] = "will Bier!", ["monster"] = "will Monster Ultra White!",
+        ["cola"] = "will Cola!", ["mate"] = "will Mate!", ["tea"] = "will Tee!", ["none"] = "sagt Hallo!",
     };
 
     private static readonly Dictionary<string, IReadOnlyList<string>> SwatchesByMaterial = new()
@@ -49,12 +50,15 @@ public sealed class AvatarEditorViewModel : Observable
         ];
         Animations = RigCatalog.Anims.Select(a => new EditorChoice(a.Id, a.Label)).ToArray();
         Items = AvatarCatalog.Items.Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
+        Drinks = AvatarCatalog.Drinks.Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
         Backgrounds = [new("desktop", "Desktop"), new("light", "Hell"), new("dark", "Dunkel")];
 
         SelectTileCommand = new RelayCommand(p => { if (p is OptionTile t) Select(t.Key, t.Id); });
         SelectSwatchCommand = new RelayCommand(p => { if (p is ColorSwatch s) SetColor(s.Material, s.Hex); });
         SelectAnimationCommand = new RelayCommand(p => { if (p is EditorChoice c) Animation = c.Id; });
         SelectItemCommand = new RelayCommand(p => { if (p is EditorChoice c) Recipe = Recipe with { Item = c.Id }; });
+        // Lieblingsgetränk gleich in die Hand, damit man es in der Vorschau sieht
+        SelectDrinkCommand = new RelayCommand(p => { if (p is EditorChoice c) Recipe = Recipe with { Drink = c.Id, Item = c.Id }; });
         SelectBackgroundCommand = new RelayCommand(p => { if (p is EditorChoice c) Background = c.Id; });
         RandomizeCommand = new RelayCommand(_ => Randomize());
         ResetCommand = new RelayCommand(_ => Reset());
@@ -67,6 +71,8 @@ public sealed class AvatarEditorViewModel : Observable
     public IReadOnlyList<EditorSection> Sections { get; }
     public IReadOnlyList<EditorChoice> Animations { get; }
     public IReadOnlyList<EditorChoice> Items { get; }
+    /// <summary>Lieblingsgetränk (<see cref="AvatarRecipe.Drink"/>): kommt statt Wasser.</summary>
+    public IReadOnlyList<EditorChoice> Drinks { get; }
     public IReadOnlyList<EditorChoice> Backgrounds { get; }
 
     /// <summary>Begrüßung beim ersten Start; sonst null.</summary>
@@ -76,6 +82,7 @@ public sealed class AvatarEditorViewModel : Observable
     public ICommand SelectSwatchCommand { get; }
     public ICommand SelectAnimationCommand { get; }
     public ICommand SelectItemCommand { get; }
+    public ICommand SelectDrinkCommand { get; }
     public ICommand SelectBackgroundCommand { get; }
     public ICommand RandomizeCommand { get; }
     public ICommand ResetCommand { get; }
@@ -142,7 +149,7 @@ public sealed class AvatarEditorViewModel : Observable
         return true;
     }
 
-    /// <summary>Wie „🎲 Zufall“ im Konfigurator; Name und Gegenstand bleiben.</summary>
+    /// <summary>Wie „🎲 Zufall“ im Konfigurator; Name, Gegenstand und Getränk bleiben.</summary>
     public void Randomize()
     {
         string Pick(IReadOnlyList<string> ids) => ids[_random.Next(ids.Count)];
@@ -176,8 +183,8 @@ public sealed class AvatarEditorViewModel : Observable
         };
     }
 
-    /// <summary>Standard-Avatar (DEFAULT in rig.js); der Name bleibt.</summary>
-    public void Reset() => Recipe = new AvatarRecipe { Name = Recipe.Name };
+    /// <summary>Standard-Avatar (DEFAULT in rig.js); Name und Lieblingsgetränk bleiben.</summary>
+    public void Reset() => Recipe = new AvatarRecipe { Name = Recipe.Name, Drink = Recipe.Drink };
 
     /// <summary>JSON wie „Rezept kopieren“ im Konfigurator (eingerückt, camelCase).</summary>
     public string CopyRecipe() =>
@@ -221,6 +228,7 @@ public sealed class AvatarEditorViewModel : Observable
             foreach (var row in section.ColorRows) row.Update(GetColor(r.Colors, row.Material));
         }
         foreach (var item in Items) item.IsSelected = item.Id == r.Item;
+        foreach (var drink in Drinks) drink.IsSelected = drink.Id == r.Drink;
         Bubble = $"{(string.IsNullOrWhiteSpace(r.Name) ? "Buddy" : r.Name)} {ItemVerbs.GetValueOrDefault(r.Item, "sagt Hallo!")}";
     }
 

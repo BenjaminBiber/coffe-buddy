@@ -172,6 +172,9 @@ internal static class RigParts
     // ---------- Gegenstände, rig.js Z. 226–236 ----------
     private static Dictionary<char, int> Key(params (char C, string Fx)[] k) => k.ToDictionary(e => e.C, e => Fx(e.Fx));
 
+    // Flasche für Cola und Mate; vor Items, weil statische Felder in Reihenfolge initialisiert werden
+    private static readonly string[] Bottle = [".ooo.", ".oro.", ".oao.", "oabbo", "oabbo", "olllo", "olwlo", "oabbo", "oabbo", ".ooo."];
+
     public static readonly IReadOnlyDictionary<string, RigItem> Items = new Dictionary<string, RigItem>
     {
         ["coffee"] = new("coffee", [-8, -11], [-5, -6], RefMug, Ch, Pose: [8, 82, 0.3], HideHand: true),
@@ -184,5 +187,19 @@ internal static class RigParts
         ["lunch"] = new("lunch", [-7, -7], [-5, -5],
             ["...oooooo.", "..oaaaaaao", ".oaaaaaabo", "ollllllllo", "ohhhhhhhho", "oabbbbbbbo", ".oooooooo."],
             Key(('o', "brO"), ('a', "br1"), ('b', "br2"), ('l', "lettuce"), ('h', "ham"))),
+        // Getränke: eins davon ist das Lieblingsgetränk (AvatarRecipe.Drink), das statt Wasser kommt
+        ["beer"] = new("beer", [-4, -9], [-3, -6],
+            [".ff.ff.", "offfffo", "oaaaaco", "obaaaco", "oaabaco", "oaaaaco", "obaaaco", "oaaaaco", ".ooooo."],
+            Key(('o', "beerO"), ('f', "foam"), ('a', "beer1"), ('b', "beerHi"), ('c', "beer2"))),
+        ["monster"] = new("monster", [-3, -9], [-2, -6],
+            [".ssss.", "osssso", "owwwgo", "okwkgo", "okwkgo", "owkwgo", "owwwgo", "owwwgo", ".ssss."],
+            Key(('o', "canO"), ('s', "canS"), ('w', "can1"), ('g', "can2"), ('k', "canK"))),
+        ["cola"] = new("cola", [-3, -10], [-2, -7], Bottle,
+            Key(('o', "colaO"), ('r', "red"), ('a', "cola1"), ('b', "cola2"), ('l', "red"), ('w', "white"))),
+        ["mate"] = new("mate", [-3, -10], [-2, -7], Bottle,
+            Key(('o', "mateO"), ('r', "blue"), ('a', "mate1"), ('b', "mate2"), ('l', "mateL"), ('w', "blue"))),
+        ["tea"] = new("tea", [-4, -8], [-3, -5],
+            ["oooooo..", "oddsdo..", "oaasaooo", "oattao.o", "oattao.o", "oaaabooo", "obbbbo..", ".oooo..."],
+            Key(('o', "mugO"), ('a', "mug1"), ('b', "mug3"), ('d', "tea"), ('s', "teaStr"), ('t', "gold"))),
     };
 }

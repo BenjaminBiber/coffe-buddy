@@ -289,6 +289,19 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </DockPanel>
+                        <!-- Lieblingsgetränk: kommt statt Wasser, wenn man „Getränk“ schickt -->
+                        <DockPanel Margin="0,6,0,0" ToolTip="Kommt statt Wasser, wenn du ein Getränk schickst">
+                            <TextBlock Text="Getränk" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,8,0,0" />
+                            <ItemsControl ItemsSource="{Binding Drinks}" ItemsPanel="{StaticResource Wrap}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Style="{StaticResource ChoiceButton}"
+                                                Command="{Binding DataContext.SelectDrinkCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DockPanel>
                         <DockPanel Margin="0,6,0,0">
                             <TextBlock Text="Hintergrund" Style="{StaticResource Label}" VerticalAlignment="Top" Margin="0,8,0,0" />
                             <ItemsControl ItemsSource="{Binding Backgrounds}" ItemsPanel="{StaticResource Wrap}">
