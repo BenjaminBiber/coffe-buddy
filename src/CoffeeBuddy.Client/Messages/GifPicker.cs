@@ -16,12 +16,12 @@ public sealed class GifPicker : Expander
 {
     private const double TileWidth = 96, TileHeight = 72;
 
-    private static readonly Brush Selection = new SolidColorBrush(Color.FromRgb(0xE0, 0x8A, 0x1E));
+    private static readonly Brush Selection = new SolidColorBrush(Color.FromRgb(0xC8, 0x50, 0x4A));
 
     private readonly Func<string, Task<IReadOnlyList<GifInfo>>> _search;
-    private readonly TextBox _query = new() { MaxLength = Gifs.MaxQueryLength, Width = 216, Margin = new Thickness(0, 0, 6, 0) };
+    private readonly TextBox _query = new() { MaxLength = Gifs.MaxQueryLength, Width = 226, Margin = new Thickness(0, 0, 6, 0), VerticalContentAlignment = VerticalAlignment.Center };
     private readonly WrapPanel _tiles = new() { Width = 300 };
-    private readonly TextBlock _status = new() { Opacity = 0.7, TextWrapping = TextWrapping.Wrap, MaxWidth = 300, Margin = new Thickness(0, 4, 0, 0) };
+    private readonly TextBlock _status = new() { Opacity = 0.7, FontSize = 12, TextWrapping = TextWrapping.Wrap, MaxWidth = 300, Margin = new Thickness(0, 4, 0, 0) };
     private readonly Dictionary<string, Border> _borders = [];
     private CancellationTokenSource? _loading;
     private bool _loaded;
@@ -30,9 +30,11 @@ public sealed class GifPicker : Expander
     {
         _search = search;
         Header = "GIF hinzufügen";
-        Margin = new Thickness(0, 6, 0, 0);
+        // Implizite Stile gelten nur für den exakten Typ; so greift das Expander-Aussehen des Fensters auch hier.
+        SetResourceReference(StyleProperty, typeof(Expander));
+        Margin = new Thickness(0, 4, 0, 0);
 
-        var searchButton = new Button { Content = "Suchen", MinWidth = 70 };
+        var searchButton = new Button { Content = "Suchen", MinWidth = 70, Margin = new Thickness(0) };
         searchButton.Click += async (_, _) => await SearchAsync();
         _query.KeyDown += async (_, e) =>
         {
@@ -48,11 +50,11 @@ public sealed class GifPicker : Expander
         panel.Children.Add(bar);
         panel.Children.Add(new ScrollViewer
         {
-            Content = _tiles, Height = 3 * (TileHeight + 4) + 4, Width = 318,
+            Content = _tiles, Height = 3 * (TileHeight + 4) + 4, Width = 320,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         });
         panel.Children.Add(_status);
-        panel.Children.Add(new TextBlock { Text = "Powered by GIPHY", FontSize = 10, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Right });
+        panel.Children.Add(new TextBlock { Text = "Powered by GIPHY", FontSize = 10, Opacity = 0.6, Margin = new Thickness(0, 2, 0, 0), HorizontalAlignment = HorizontalAlignment.Right });
         Content = panel;
 
         Expanded += async (_, _) =>
@@ -97,7 +99,7 @@ public sealed class GifPicker : Expander
             {
                 Width = TileWidth, Height = TileHeight, Margin = new Thickness(0, 0, 4, 4), Padding = new Thickness(0),
                 BorderThickness = new Thickness(3), BorderBrush = gif.Id == SelectedId ? Selection : Brushes.Transparent,
-                Background = new SolidColorBrush(Color.FromRgb(0xEE, 0xEE, 0xEE)), ClipToBounds = true,
+                Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF7, 0xE6)), ClipToBounds = true,
                 Cursor = Cursors.Hand, ToolTip = string.IsNullOrWhiteSpace(gif.Title) ? null : gif.Title, Child = image,
             };
             border.MouseLeftButtonUp += (_, _) => Toggle(gif.Id);
