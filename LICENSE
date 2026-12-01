@@ -1,0 +1,59 @@
+Coffee Buddy – Proprietäre Lizenz / Proprietary License
+
+Copyright (c) 2026 Benjamin Biber. Alle Rechte vorbehalten. All rights reserved.
+
+DEUTSCH
+
+1. Rechteinhaber. Coffee Buddy, einschließlich Quellcode, kompilierter Programme,
+   Installer, Grafiken, Pixel-Art, Avatar-Rig, Animationen, Sounds, Logos, Namen und
+   Dokumentation (zusammen die „Software“), ist geistiges Eigentum von Benjamin Biber.
+   Sämtliche Urheber-, Nutzungs- und Verwertungsrechte verbleiben beim Rechteinhaber.
+
+2. Einsehen. Der Quellcode ist öffentlich einsehbar. Das Einsehen auf GitHub sowie die
+   dort durch die GitHub-Nutzungsbedingungen zwingend eingeräumten Rechte (z. B. Ansehen
+   und Forken auf der Plattform) bleiben unberührt. Darüber hinaus wird keine Lizenz
+   erteilt.
+
+3. Nutzung. Die Nutzung der vom Rechteinhaber veröffentlichten Releases ist nur Personen
+   gestattet, denen der Rechteinhaber dies ausdrücklich erlaubt hat (z. B. Mitgliedern
+   seines Teams). Die Erlaubnis ist jederzeit widerruflich.
+
+4. Ohne vorherige schriftliche Zustimmung des Rechteinhabers ist insbesondere untersagt:
+   a) die Software oder Teile davon zu vervielfältigen, zu verbreiten, zu veröffentlichen,
+      zu vermieten, zu verkaufen oder zu unterlizenzieren;
+   b) die Software zu verändern, zu übersetzen, abgeleitete Werke zu erstellen oder Teile
+      (inkl. Grafiken, Avatar-Rig und Animationen) in andere Projekte zu übernehmen;
+   c) die Software selbst zu betreiben oder als Dienst für Dritte bereitzustellen;
+   d) Copyright-Hinweise, Logos oder Namen zu entfernen oder zu verändern.
+
+5. Beiträge. Wer Änderungen, Pull Requests oder Ideen einreicht, räumt dem Rechteinhaber
+   daran ein unentgeltliches, unbefristetes, unwiderrufliches und übertragbares
+   Nutzungsrecht ein und bestätigt, dazu berechtigt zu sein.
+
+6. Drittkomponenten. Eingebundene Bibliotheken Dritter (z. B. .NET, H.NotifyIcon,
+   SignalR, Velopack, sharp, pngjs) unterliegen ihren eigenen Lizenzen. Diese Lizenz
+   gilt nur für die Bestandteile, die vom Rechteinhaber stammen.
+
+7. Haftung. Die Software wird „wie besehen“ ohne jede Gewährleistung bereitgestellt.
+   Der Rechteinhaber haftet nur für Vorsatz und grobe Fahrlässigkeit sowie nach
+   zwingenden gesetzlichen Vorschriften.
+
+8. Es gilt deutsches Recht. Anfragen zu Lizenzen: über GitHub an @BenjaminBiber.
+
+ENGLISH (convenience translation; the German version prevails)
+
+Coffee Buddy, including its source code, binaries, installer, artwork, pixel art, avatar
+rig, animations, sounds, logos, names and documentation (the "Software"), is the
+intellectual property of Benjamin Biber. All rights reserved.
+
+The source code is publicly visible. Apart from the rights GitHub's Terms of Service
+mandatorily grant (viewing and forking on the platform), no license is granted. Use of
+official releases is limited to persons expressly permitted by the copyright holder;
+this permission is revocable at any time. Without prior written permission you may not
+copy, distribute, publish, sell, sublicense, modify, create derivative works from, reuse
+parts of (including artwork, avatar rig and animations), host or operate the Software
+as a service, or remove copyright notices, logos or names.
+
+Contributions submitted to this repository grant the copyright holder a free, perpetual,
+irrevocable and transferable right to use them. Third-party components remain under
+their own licenses. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

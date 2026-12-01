@@ -29,7 +29,7 @@ jobs:
       - run: dotnet tool install -g vpk
       - name: Pack
         shell: pwsh
-        run: vpk pack -u CoffeeBuddy -v $env:VERSION -p publish -e CoffeeBuddy.Client.exe --packTitle "Coffee Buddy" -o releases
+        run: vpk pack -u CoffeeBuddy -v $env:VERSION -p publish -e CoffeeBuddy.Client.exe --packTitle "Coffee Buddy" --packAuthors "Benjamin Biber" --icon src/CoffeeBuddy.Client/Assets/app.ico --splashImage art/branding/splash.png -o releases
       - name: Upload
         shell: pwsh
         run: vpk upload github -o releases --repoUrl "https://github.com/${{ github.repository }}" --publish --releaseName "Coffee Buddy $env:VERSION" --tag "v$env:VERSION" --token "${{ secrets.GITHUB_TOKEN }}"

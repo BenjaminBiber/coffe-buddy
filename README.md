@@ -1,26 +1,119 @@
-# Coffee Buddy
+<p align="center">
+  <img src="art/branding/logo-256.png" width="128" alt="Coffee Buddy Logo">
+</p>
 
-Windows-Tray-App, mit der Kollegen sich Kaffee, Wasser, Zigarette oder Mittag anbieten – mit animiertem Avatar. Fachliche Grundlage: [docs/PLAN.md](docs/PLAN.md).
+<h1 align="center">Coffee Buddy</h1>
 
-## Solution
+<p align="center">
+  <b>Kaffee, Wasser, Rauchpause, Mittag – dein Pixel-Avatar fragt für dich.</b><br>
+  Eine Windows-Tray-App für kleine Teams: Wer Lust auf eine Pause hat, schickt eine Anfrage,
+  und bei den anderen läuft der eigene Pixel-Avatar über den Bildschirm.
+</p>
+
+<p align="center">
+  <a href="https://github.com/BenjaminBiber/coffe-buddy/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/BenjaminBiber/coffe-buddy?label=Release&color=8b5e3c"></a>
+  <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4">
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
+  <img alt="Lizenz" src="https://img.shields.io/badge/Lizenz-propriet%C3%A4r-5a3a28">
+</p>
+
+<p align="center">
+  <img src="art/branding/banner.png" alt="Coffee Buddy – fünf Pixel-Avatare mit Kaffee, Wasser, Zigarette und Mittagessen">
+</p>
+
+## Was ist Coffee Buddy?
+
+Coffee Buddy sitzt im Infobereich der Taskleiste. Ein Klick genügt, und dein Team bekommt eine Einladung zu
+Kaffee, Wasser, einer Zigarette oder zum Mittagessen. Statt einer langweiligen Benachrichtigung läuft dein
+**selbst gebauter Pixel-Avatar** unten rechts ins Bild, hält eine Sprechblase hoch und wartet auf eine Antwort.
+Wer gerade im Meeting ist, wird nicht gestört.
+
+<p align="center">
+  <img src="docs/images/hero.gif" width="240" alt="Animierter Avatar: laufen, winken, trinken, freuen">
+</p>
+
+## Funktionen
+
+- ☕ **Anfragen mit einem Klick** – Kaffee, Wasser, Zigarette, Mittagessen; an alle oder an einzelne Personen.
+- 🧍 **Animierter Overlay-Avatar** – läuft herein, stiehlt nie den Fokus, verschwindet nach 30 Sekunden (die Anfrage bleibt im Tray offen).
+- ✅ **Annehmen, Ablehnen, Später** – „Später“ in 5, 10 oder 15 Minuten, mit Erinnerung für beide.
+- 🎨 **Avatar-Editor** – Frisuren, Bärte, Brillen, Hüte, Kleidung und Accessoires in beliebigen Farben.
+- 💃 **Emotes** – Winken, Freuen, Enttäuscht, Salto, Karate, Tanzen … und ein gut verstecktes Easter Egg.
+- 💬 **Nachrichten mit Emotion** – kurze Grüße an bestimmte Buddies, vom Avatar überbracht.
+- 🔕 **Meeting-Erkennung** – Mikrofon, Kamera, Präsentationsmodus und „Nicht stören“ halten Anfragen zurück; dazu manueller Status.
+- 🛡️ **Spam-Schutz** – Cooldown pro Absender, einzelne Personen stummschalten.
+- 🔊 **8-Bit-Sounds** – erzeugt von einem kleinen Chiptune-Synth, abschaltbar.
+- 🔄 **Automatische Updates** – über GitHub Releases mit [Velopack](https://velopack.io).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="40%" align="center"><img src="docs/images/overlay.png" alt="Overlay: Lisa will Kaffee! mit Annehmen, Ablehnen, Später"><br><sub>Eingehende Anfrage unten rechts auf dem Bildschirm</sub></td>
+    <td width="60%" align="center"><img src="docs/images/editor.png" alt="Avatar-Editor"><br><sub>Avatar-Editor beim ersten Start</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/emotes.png" alt="Animationen: Stehen, Laufen, Benutzen, Winken, Freuen, Enttäuscht, Salto, Karate, Tanzen"><br>
+  <sub>Animationen</sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/avatars.png" width="640" alt="Zehn verschiedene Avatare"><br>
+  <sub>Jeder Avatar wird aus einem Rezept berechnet: keine gezeichneten Einzelbilder, beliebige Farben.</sub>
+</p>
+
+## Installation
+
+1. Unter [Releases](https://github.com/BenjaminBiber/coffe-buddy/releases/latest) `CoffeeBuddy-win-Setup.exe` herunterladen und starten.
+2. Beim ersten Start den **Team-Schlüssel** eingeben (bekommst du vom Team) und deinen Avatar bauen.
+3. Fertig: Coffee Buddy startet ab jetzt automatisch mit Windows und aktualisiert sich selbst.
+
+> Coffee Buddy ist ein internes Team-Projekt. Ohne Server und Team-Schlüssel ist der Client nicht nutzbar;
+> die Nutzung ist nur mit Erlaubnis des Rechteinhabers gestattet (siehe [Lizenz](#lizenz)).
+
+## Architektur
+
+```
+Windows-Client (WPF, .NET 10)                       Server (ASP.NET Core, Docker)
+┌────────────────────────────────┐   WSS / SignalR  ┌──────────────────────────────┐
+│ Tray-Menü · Overlay · Editor   │ ───────────────► │ BuddyHub · RequestService    │
+│ Avatar-Rig · Presence-Monitor  │   Team-Schlüssel │ PresenceRegistry · SQLite    │
+└────────────────────────────────┘                  └──────────────────────────────┘
+```
 
 | Projekt | Ziel | Inhalt |
 | --- | --- | --- |
-| `src/CoffeeBuddy.Shared` | net10.0 | DTOs, Hub-Verträge |
-| `src/CoffeeBuddy.Server` | net10.0 | ASP.NET Core + SignalR |
-| `src/CoffeeBuddy.Avatar` | net10.0-windows | Avatar-Rendering (WPF) |
-| `src/CoffeeBuddy.Client` | net10.0-windows | WPF-Tray-App |
+| `src/CoffeeBuddy.Shared` | net10.0 | DTOs, Hub-Verträge, Avatar-Rezept |
+| `src/CoffeeBuddy.Server` | net10.0 | ASP.NET Core + SignalR, SQLite, Dockerfile |
+| `src/CoffeeBuddy.Avatar` | net10.0-windows | Avatar-Rig und Rendering (WPF) |
+| `src/CoffeeBuddy.Client` | net10.0-windows | WPF-Tray-App (H.NotifyIcon, Velopack) |
+| `tools/sprite-lab` | Node.js | Avatar-Konfigurator, Rig-Quelle, Export der Grafiken |
 | `tests/*` | | xUnit-Tests je Projekt |
 
-## Befehle
+Fachliche Grundlage: [docs/PLAN.md](docs/PLAN.md) · Server-Betrieb: [deploy/README.md](deploy/README.md) · Releases: [docs/release.md](docs/release.md)
 
-```
+## Entwicklung
+
+```powershell
 dotnet build CoffeeBuddy.sln -c Debug
 dotnet test CoffeeBuddy.sln
 dotnet run --project src/CoffeeBuddy.Server        # http://localhost:5080, GET /health
-dotnet run --project src/CoffeeBuddy.Client -- --user Alice --data %TEMP%\cb-alice --server http://localhost:5080
+dotnet run --project src/CoffeeBuddy.Client -- --user Alice --data $env:TEMP\cb-alice --server http://localhost:5080
 ```
 
-Sprite-Lab: `cd tools/sprite-lab && npm ci`, dann `node export.js`.
+Mehrere Clients mit unterschiedlichem `--user` und `--data` simulieren ein Team auf einem Rechner.
+Der Dev-Team-Schlüssel `dev-team-key` steht in `appsettings.Development.json` und gilt nur lokal.
+Echte Schlüssel gehören nicht ins Repo.
 
-Der Dev-Team-Schlüssel `dev-team-key` steht in `appsettings.Development.json` und gilt nur lokal. Echte Schlüssel gehören nicht ins Repo.
+**Sprite-Lab:** `cd tools/sprite-lab && npm ci`, dann `node serve.js` (Konfigurator auf http://localhost:5178)
+oder `node export.js`. Logo, App-/Installer-Icon, Splash und die Bilder in diesem README erzeugt
+`node branding.js`.
+
+## Lizenz
+
+Copyright © 2026 Benjamin Biber. **Alle Rechte vorbehalten.**
+Der Quellcode ist öffentlich einsehbar, aber **nicht** Open Source: Nutzung, Weitergabe, Änderung oder
+Übernahme von Teilen (auch der Grafiken und des Avatar-Rigs) nur mit schriftlicher Erlaubnis.
+Details in [LICENSE](LICENSE).
