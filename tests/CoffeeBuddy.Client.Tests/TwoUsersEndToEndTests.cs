@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace CoffeeBuddy.Client.Tests;
 
 /// <summary>
-/// Abnahme-Ablauf mit zwei Fake-Usern über den echten Server (TestServer) und echte <see cref="BuddyConnection"/>s:
+/// Abnahme-Ablauf mit zwei Fake-Usern über den echten Server (TestServer) und echte <see cref="RoomConnections"/>:
 /// Alice schickt Kaffee an alle, Bob antwortet „Später 10 Min.“, Alice klickt „passt“, beide werden erinnert.
 /// </summary>
 public sealed class TwoUsersEndToEndTests : IAsyncLifetime
@@ -146,7 +146,7 @@ public sealed class TwoUsersEndToEndTests : IAsyncLifetime
 
     private sealed class User : IAsyncDisposable
     {
-        private BuddyConnection _connection = null!;
+        private RoomConnections _connection = null!;
 
         public BuddyDirectory Directory { get; private set; } = null!;
         public OutgoingRequestStore Outgoing { get; private set; } = null!;
@@ -159,9 +159,11 @@ public sealed class TwoUsersEndToEndTests : IAsyncLifetime
         public static async Task<User> Start(TwoUsersEndToEndTests test, string id, string name)
         {
             var cli = new CommandLine(id, Path.Combine(test._dir, id), null, false);
-            var settings = new AppSettings { ServerUrl = test._server.Server.BaseAddress.ToString(), RoomCode = Key, DisplayName = name };
+            var url = test._server.Server.BaseAddress.ToString();
+            var settings = new AppSettings { ServerUrl = url, LobbyActive = false, DisplayName = name };
+            settings.SetActive(new SavedRoom(url, Key, "Team"), true);
             var user = new User();
-            var connection = user._connection = new BuddyConnection(cli, settings, NullLogger<BuddyConnection>.Instance, o =>
+            var connection = user._connection = new RoomConnections(cli, settings, NullLoggerFactory.Instance, o =>
             {
                 o.HttpMessageHandlerFactory = _ => test._server.Server.CreateHandler();
                 o.Transports = HttpTransportType.LongPolling;

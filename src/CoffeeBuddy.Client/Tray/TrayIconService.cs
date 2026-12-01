@@ -11,7 +11,7 @@ namespace CoffeeBuddy.Client.Tray;
 /// <summary>Tray-Icon (Avatar mit Kaffeetasse aus dem Rig), Tooltip mit Verbindungszustand, Menü aus allen <see cref="ITrayMenuContributor"/>.</summary>
 public sealed class TrayIconService(
     IEnumerable<ITrayMenuContributor> contributors,
-    BuddyConnection connection,
+    RoomConnections connection,
     BuddyDirectory directory,
     CommandLine cli,
     AppSettings settings,
@@ -23,6 +23,7 @@ public sealed class TrayIconService(
     {
         Application.Current.Dispatcher.Invoke(Create);
         connection.StatusChanged += _ => UpdateTooltip();
+        connection.RoomsChanged += UpdateTooltip;
         directory.Changed += _ => UpdateTooltip();
         return Task.CompletedTask;
     }
@@ -77,7 +78,9 @@ public sealed class TrayIconService(
             ConnectionStatus.Connecting => "verbinde …",
             _ => "getrennt",
         };
-        return $"Coffee Buddy ({cli.UserId}, {settings.CurrentRoom.Name}) – {state}";
+        var text = $"Coffee Buddy ({cli.UserId}, {settings.ActiveRoomNames}) – {state}";
+        // Windows schneidet Tray-Tooltips nach 127 Zeichen ab; bei vielen Räumen lieber sauber kürzen.
+        return text.Length <= 127 ? text : text[..126] + "…";
     }
 
     /// <summary>Default-Avatar mit Kaffeetasse als Icon (ICO mit PNG-Eintrag; H.NotifyIcon kann gerenderte Bitmaps nicht direkt).</summary>

@@ -35,7 +35,7 @@ Wer gerade im Meeting ist, wird nicht gestört.
 ## Funktionen
 
 - ☕ **Anfragen mit einem Klick** – Kaffee, Wasser, Zigarette, Mittagessen; an alle oder an einzelne Personen.
-- 🏠 **Eigener Server, eigene Räume** – beim ersten Start nur die Server-Adresse angeben und alle dort sehen; später eigene Räume erstellen oder per Code beitreten und im Fenster „Räume“ wechseln.
+- 🏠 **Eigener Server, eigene Räume** – beim ersten Start nur die Server-Adresse angeben und alle dort sehen; später eigene Räume erstellen oder per Code beitreten – auch in mehreren Räumen gleichzeitig (Fenster „Räume“).
 - 🧍 **Animierter Overlay-Avatar** – läuft herein, stiehlt nie den Fokus, verschwindet nach 30 Sekunden (die Anfrage bleibt im Tray offen).
 - ✅ **Annehmen, Ablehnen, Später** – „Später“ in 5, 10 oder 15 Minuten, mit Erinnerung für beide.
 - 🎨 **Avatar-Editor** – Frisuren, Bärte, Brillen, Hüte, Kleidung und Accessoires in beliebigen Farben.

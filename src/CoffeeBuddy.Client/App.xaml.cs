@@ -99,7 +99,7 @@ public partial class App : Application
         _host.Services.StartAvatarEditor();
         _host.Services.StartPresence();
         await _host.StartAsync();
-        _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server} (Raum {Room})", cli.UserId, settings.ServerUrl, settings.RoomName);
+        _host.Services.GetRequiredService<ILogger<App>>().LogInformation("Coffee Buddy gestartet für {UserId} → {Server} (Räume: {Rooms})", cli.UserId, settings.ServerUrl, settings.ActiveRoomNames);
     }
 
     /// <summary>Schreibt den Fehler nach <c>&lt;data&gt;/logs/crash.log</c> und zeigt ihn an.</summary>

@@ -1,7 +1,6 @@
 using CoffeeBuddy.Shared;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace CoffeeBuddy.Client;
@@ -9,38 +8,31 @@ namespace CoffeeBuddy.Client;
 public enum ConnectionStatus { Disconnected, Connecting, Connected }
 
 /// <summary>
-/// SignalR-Verbindung zum Server: Team-Schlüssel im Header, automatisches Wiederverbinden
+/// SignalR-Verbindung in einen Raum: Raum-Code im Header, automatisches Wiederverbinden
 /// (<see cref="ReconnectPolicy"/>) plus Neustart-Schleife, nach jedem (Re)Connect automatisch <c>Join</c>.
 /// Ereignisse des Servers (<see cref="IBuddyClient"/>) werden als C#-Events weitergereicht – Aufruf auf einem Hintergrund-Thread.
+/// Mehrere Räume gleichzeitig fasst <see cref="RoomConnections"/> zusammen.
 /// </summary>
-public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDisposable
+public sealed class BuddyConnection : IBuddyConnection, IAsyncDisposable
 {
     private readonly HubConnection _hub;
     private volatile Profile _me;
     private readonly ILogger<BuddyConnection> _logger;
-    private readonly CommandLine _cli;
-    private readonly AppSettings _settings;
     private readonly CancellationTokenSource _stop = new();
     private Task _runLoop = Task.CompletedTask;
 
-    public BuddyConnection(CommandLine cli, AppSettings settings, ILogger<BuddyConnection> logger)
-        : this(cli, settings, logger, configureHttp: null)
-    {
-    }
-
     /// <param name="configureHttp">Zusätzliche Verbindungsoptionen (Tests: Handler des TestServers).</param>
-    internal BuddyConnection(CommandLine cli, AppSettings settings, ILogger<BuddyConnection> logger,
-        Action<Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions>? configureHttp)
+    public BuddyConnection(SavedRoom room, Profile me, ILogger<BuddyConnection> logger,
+        Action<Microsoft.AspNetCore.Http.Connections.Client.HttpConnectionOptions>? configureHttp = null)
     {
         _logger = logger;
-        _cli = cli;
-        _settings = settings;
-        _me = new Profile(cli.UserId, settings.DisplayName);
+        Room = room;
+        _me = me;
         _hub = new HubConnectionBuilder()
-            .WithUrl(settings.ServerUrl.TrimEnd('/') + HubRoutes.Buddy, o =>
+            .WithUrl(room.ServerUrl.TrimEnd('/') + HubRoutes.Buddy, o =>
             {
                 // Ohne Code landet man im offenen Bereich „Alle“.
-                if (!settings.IsLobby) o.Headers[HubRoutes.RoomCodeHeader] = settings.RoomCode;
+                if (!room.IsLobby) o.Headers[HubRoutes.RoomCodeHeader] = room.Code;
                 configureHttp?.Invoke(o);
             })
             .AddJsonProtocol(o => CoffeeBuddyJson.Configure(o.PayloadSerializerOptions))
@@ -70,6 +62,9 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         };
     }
 
+    /// <summary>Raum dieser Verbindung (wie beim Start übergeben).</summary>
+    public SavedRoom Room { get; }
+
     public ConnectionStatus Status { get; private set; } = ConnectionStatus.Disconnected;
     public Profile Me => _me;
 
@@ -85,6 +80,9 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
 
     /// <summary>Direkter Zugriff auf Hub-Methoden für Features (z. B. <c>InvokeAsync&lt;string&gt;("Ping")</c>).</summary>
     public HubConnection Hub => _hub;
+
+    /// <summary>Raum laut Server (Name kann sich geändert haben).</summary>
+    public Task<RoomInfo> GetRoomAsync() => _hub.InvokeAsync<RoomInfo>(nameof(IBuddyHub.GetRoom));
 
     public Task<string> PingAsync() => _hub.InvokeAsync<string>(nameof(IBuddyHub.Ping));
 
@@ -152,7 +150,7 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex)
             {
-                _logger.LogWarning("Verbindung zu {Url} fehlgeschlagen: {Message}", HubRoutes.Buddy, ex.Message);
+                _logger.LogWarning("Verbindung zu {Room} ({Url}) fehlgeschlagen: {Message}", Room.Name, Room.ServerUrl, ex.Message);
                 SetStatus(ConnectionStatus.Disconnected);
             }
         }
@@ -163,32 +161,14 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
         try
         {
             var buddies = await _hub.InvokeAsync<IReadOnlyList<BuddyInfo>>(nameof(IBuddyHub.Join), _me);
-            _logger.LogInformation("Angemeldet als {UserId}, {Count} online", _me.UserId, buddies.Count);
+            _logger.LogInformation("Angemeldet als {UserId} in {Room}, {Count} online", _me.UserId, Room.Name, buddies.Count);
             SetStatus(ConnectionStatus.Connected);
             BuddiesChanged?.Invoke(buddies);
-            _ = RefreshRoomNameAsync();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Join fehlgeschlagen");
+            _logger.LogError(ex, "Join in {Room} fehlgeschlagen", Room.Name);
             throw;
-        }
-    }
-
-    /// <summary>Übernimmt den Raum-Namen vom Server (z. B. nach dem Umstieg vom alten Team-Schlüssel, da fehlt er noch).</summary>
-    private async Task RefreshRoomNameAsync()
-    {
-        try
-        {
-            var room = await _hub.InvokeAsync<RoomInfo>(nameof(IBuddyHub.GetRoom));
-            if (room.Name == _settings.RoomName) return;
-            _settings.RoomName = room.Name;
-            _settings.Remember(_settings.CurrentRoom);
-            _settings.Save(_cli.DataDir);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Raum-Name nicht abgefragt");
         }
     }
 
@@ -201,7 +181,7 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
 
     private int _disposed;
 
-    /// <summary>Mehrfach aufrufbar: der DI-Container kennt die Instanz unter drei Registrierungen und entsorgt sie entsprechend oft.</summary>
+    /// <summary>Mehrfach aufrufbar.</summary>
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
@@ -211,10 +191,3 @@ public sealed class BuddyConnection : IBuddyConnection, IHostedService, IAsyncDi
     }
 }
 
-public static class BuddyConnectionServiceCollectionExtensions
-{
-    public static IServiceCollection AddBuddyConnection(this IServiceCollection services) => services
-        .AddSingleton<BuddyConnection>()
-        .AddSingleton<IBuddyConnection>(sp => sp.GetRequiredService<BuddyConnection>())
-        .AddHostedService(sp => sp.GetRequiredService<BuddyConnection>());
-}
