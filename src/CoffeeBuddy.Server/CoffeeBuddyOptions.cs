@@ -40,4 +40,11 @@ public class CoffeeBuddyOptions
         RequestTypes.Count > 0 ? RequestTypes : RequestType.Defaults;
 
     public int CooldownMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// Geheimnis, mit dem Freischalt-Codes für Premium-Optionen (<see cref="AvatarShop"/>) signiert werden
+    /// (<c>dotnet CoffeeBuddy.Server.dll unlock-codes &lt;option&gt; &lt;anzahl&gt;</c>). Leer = Freischalten ist aus.
+    /// Wer es ändert, macht alle noch nicht eingelösten Codes ungültig.
+    /// </summary>
+    public string UnlockSecret { get; set; } = "";
 }

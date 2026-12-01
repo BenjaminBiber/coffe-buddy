@@ -78,6 +78,26 @@ public sealed class FakeBuddyConnection : IBuddyConnection
         return Task.CompletedTask;
     }
 
+    /// <summary>Freigeschaltete Premium-Optionen; RedeemUnlockCodeAsync fügt bei Ok hinzu.</summary>
+    public List<string> Unlocks { get; } = [];
+
+    /// <summary>Code → Ergebnis; unbekannte Codes sind ungültig.</summary>
+    public Dictionary<string, RedeemResult> Codes { get; } = [];
+
+    public Task<IReadOnlyList<string>> GetUnlocksAsync()
+    {
+        Record("GetUnlocks");
+        return Task.FromResult<IReadOnlyList<string>>([.. Unlocks]);
+    }
+
+    public Task<RedeemResult> RedeemUnlockCodeAsync(string code)
+    {
+        Record($"Redeem {code}");
+        var result = Codes.GetValueOrDefault(code) ?? new RedeemResult(RedeemStatus.Invalid, null);
+        if (result is { Status: RedeemStatus.Ok, Item: { } item } && !Unlocks.Contains(item)) Unlocks.Add(item);
+        return Task.FromResult(result);
+    }
+
     public Task SetDisplayNameAsync(string displayName)
     {
         Record($"SetDisplayName {displayName}");

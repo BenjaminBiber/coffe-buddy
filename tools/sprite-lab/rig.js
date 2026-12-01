@@ -457,7 +457,8 @@
   const TOPS = { sweater: { label: "Pulli" }, hoodie: { label: "Hoodie" }, tshirt: { label: "T-Shirt" }, shirt: { label: "Hemd" }, striped: { label: "Ringelpulli" }, cardigan: { label: "Strickjacke" },
     dress: { label: "Kleid" }, blazer: { label: "Sakko" }, overalls: { label: "Latzhose" }, apron: { label: "Schürze" }, gown: { label: "Prinzessinnenkleid" },
     flannel: { label: "Karohemd" }, polo: { label: "Poloshirt" }, croptop: { label: "Crop-Top" }, panther: { label: "Pinker Panther" }, cow: { label: "Kuh-Kostüm" },
-    hawaii: { label: "Hawaiihemd" }, jersey: { label: "Trikot" }, labcoat: { label: "Laborkittel" }, dino: { label: "Dino-Kostüm" } };
+    hawaii: { label: "Hawaiihemd" }, jersey: { label: "Trikot" }, labcoat: { label: "Laborkittel" }, dino: { label: "Dino-Kostüm" },
+    maid: { label: "Maid-Outfit" } };
   // Kostüme haben eine feste Farbe (ersetzt die Oberteil-Farbe) und bedecken auch die Beine
   const COSTUMES = { panther: "#ec8fb5", cow: "#f4f0ea", dino: "#6cbf5a" };
   const PANTS_STYLES = { long: { label: "Lang" }, shorts: { label: "Kurz" }, skirt: { label: "Rock" }, lederhose: { label: "Lederhose" }, dolphin: { label: "Dolphin-Shorts" }, baggy: { label: "Baggy" },
@@ -736,6 +737,14 @@
     }
     if (top === "dress") skirt(TOP, 67);
     if (top === "labcoat") skirt(TOP, 66, 0.14, [41.5], 0);   // Kittel reicht über die Oberschenkel, vorn geknöpft
+    if (top === "maid") {   // Maid-Kleid: weiter Rock mit weißem Petticoat, der unten hervorschaut
+      skirt(TOP, 66, 0.42, [37.5, 41.5, 45.5], 0.04);
+      for (let x = 20; x < 64; x++) {
+        const c = T[(66 + uy) * W + x], c1 = T[(65 + uy) * W + x];
+        if (matOf(c) === TOP) px(T, x, 66 + uy, fx(x % 2 ? "mug2" : "cord"));
+        if (matOf(c1) === TOP && toneOf(c1) !== 4 && x % 2 === 0) px(T, x, 65 + uy, fx("cord"));
+      }
+    }
     if (top === "gown") {   // Prinzessinnenkleid: bodenlanger Reifrock, Borte in Akzentfarbe am Saum, Glitzer
       skirt(TOP, 71, 0.55, [35.5, 39.5, 43.5, 47.5], 0.05);
       const on = (x, y) => { const c = T[(y + uy) * W + x]; return matOf(c) === TOP && toneOf(c) !== 4; };
@@ -792,6 +801,21 @@
       for (let x = 35; x <= 48; x++) { const c = T[(41 + uy) * W + x]; if (matOf(c) === TOP && toneOf(c) !== 4) tp(x, 41, code(ACC, 0)); }
       tp(40, 57, code(ACC, 3)); tp(41, 57, code(ACC, 1)); tp(42, 57, code(ACC, 1)); tp(43, 57, code(ACC, 3)); tp(41, 58, code(ACC, 3)); tp(42, 58, code(ACC, 3));
     }
+    if (top === "maid") {   // weiße Schürze mit Latz und Rüschenkante, Bubikragen, Bund mit Schleife
+      const apron = (x, y, edge) => tp(x, y, fx(edge ? "mug3" : "cord"));
+      for (let y = 45; y <= 52; y++) for (let x = 38; x <= 45; x++) apron(x, y, x === 38 || x === 45 || y === 45);
+      for (let x = 38; x <= 45; x += 2) tp(x, 44, fx("cord"));
+      for (let y = 53; y <= 64; y++) {
+        const w = (y - 53) * 0.3, x0 = Math.round(37 - w), x1 = Math.round(46 + w);
+        for (let x = x0; x <= x1; x++) apron(x, y, x === x0 || x === x1);
+        if (y >= 56 && y < 64) tp(x1 - 1, y, fx("mug2"));
+      }
+      for (let x = 36; x <= 48; x++) tp(x, 64, fx((x % 2) ? "mug2" : "cord"));
+      for (let x = 36; x <= 47; x++) tp(x, 54, code(TOP, 3));
+      tp(48, 53, fx("cord")); tp(49, 54, fx("cord")); tp(48, 55, fx("mug2")); tp(49, 56, fx("mug2"));   // Schleife hinten
+      for (const [x, y] of [[36, 40], [37, 40], [38, 41], [39, 41], [40, 42], [43, 42], [44, 41], [45, 41], [46, 40], [47, 40]]) tp(x, y, fx("cord"));
+      tp(41, 42, fx("mug2")); tp(42, 42, fx("mug2")); tp(36, 41, fx("mug3")); tp(47, 41, fx("mug3"));
+    }
     if (top === "jersey") {   // Trikot: V-Kragen und Rückennummer 10 vorn in Akzentfarbe
       for (let i = 0; i <= 3; i++) { tp(37 + i, 41 + i, code(ACC, 1)); tp(46 - i, 41 + i, code(ACC, 2)); }
       const dg = ["xxx.xxx", ".xx.x.x", "..x.x.x", "..x.x.x", "..x.xxx"];   // „1“ und „0“
@@ -829,7 +853,7 @@
       for (let y = 41; y <= 45; y++) { tp(38, y, code(ACC, 3)); tp(45, y, code(ACC, 3)); }
       tp(48, 53, code(ACC, 3)); tp(49, 54, code(ACC, 3)); tp(48, 55, code(ACC, 3));
     }
-    if (pants === "lederhose" && !["dress", "gown", "apron", "overalls", "labcoat"].includes(top)) {   // Hosenträger mit Quersteg und Stickerei
+    if (pants === "lederhose" && !["dress", "gown", "apron", "overalls", "labcoat", "maid"].includes(top)) {   // Hosenträger mit Quersteg und Stickerei
       const m = mk(); rect(m, 37, 41 + uy, 38, 56 + uy); rect(m, 45, 41 + uy, 46, 56 + uy); rect(m, 37, 46 + uy, 46, 48 + uy);
       paint(T, m, PANTS, { sh: 0 });
       tp(41, 47, code(ACC, 1)); tp(42, 47, code(ACC, 1)); tp(40, 47, fx("white")); tp(43, 47, fx("white"));
@@ -882,6 +906,14 @@
     if (hair.ear || (clipY && !hair.back && recipe.hair !== "bob" && recipe.hair !== "afro")) stamp(T, REF_EAR, OX + 28 + hx, OY + 19 + hy);
     let hairTop = 15;
     for (let y = 1; y < 30 + hy; y++) if ([39, 40, 41, 42, 43].some(x => T[y * W + x + hx])) { hairTop = y - hy; break; }
+    if (top === "maid" && hat === "none") {   // Rüschenhaube: weißes Band mit gezacktem Rand auf dem Scheitel
+      const topAt = x => { for (let y = 1; y < 40 + hy; y++) if (T[y * W + x + hx]) return y - hy; return 20; };
+      for (let x = 33; x <= 50; x++) {
+        const y0 = topAt(x) + 2;
+        px(T, x + hx, y0 - 1 + hy, fx(x % 2 ? "mug3" : "cord")); px(T, x + hx, y0 + hy, fx("cord")); px(T, x + hx, y0 + 1 + hy, fx("mug2"));
+        if (x % 2 === 0) px(T, x + hx, y0 - 2 + hy, fx("mug3"));
+      }
+    }
     if (hat === "catears" || (hat === "none" && costume)) {
       const topAt = x => { for (let y = 1; y < 40 + hy; y++) if (T[y * W + x + hx]) return y - hy; return 20; };   // oberste belegte Zeile der Spalte, relativ zum Kopf
       if (costume === "cow" && hat === "none") {   // Schlappohren seitlich, kleine Hörner oben
@@ -1093,11 +1125,14 @@
     const arm = (sh, ang, item) => {
       const s = [sh[0], sh[1] + uy], [el, wr, d2] = limb(s, ang[0], ang[1], UA, FA * (ang[2] ?? 1));
       const hand = [wr[0] + d2[0] * 2.5, wr[1] + d2[1] * 2.5], hxr = Math.round(hand[0]), hyr = Math.round(hand[1]);
-      if (top === "tshirt" || top === "dress" || top === "gown" || top === "polo" || top === "croptop" || top === "hawaii" || top === "jersey") {
+      if (top === "tshirt" || top === "dress" || top === "gown" || top === "polo" || top === "croptop" || top === "hawaii" || top === "jersey" || top === "maid") {
         const sk = mk(); capsule(sk, s[0], s[1], el[0], el[1], 2.7); capsule(sk, el[0], el[1], wr[0], wr[1], 2.7); paint(T, sk, SKIN);
         const d1 = dir(ang[0]), m = mk();
-        if (top === "gown") { capsule(m, s[0], s[1], s[0] + d1[0] * 2.6, s[1] + d1[1] * 2.6, ARM_R + 1.3); paint(T, m, TOP, { hl: 1, merge: [s[0], s[1], 5.5] }); }   // Puffärmel
+        if (top === "gown" || top === "maid") { capsule(m, s[0], s[1], s[0] + d1[0] * 2.6, s[1] + d1[1] * 2.6, ARM_R + 1.3); paint(T, m, TOP, { hl: 1, merge: [s[0], s[1], 5.5] }); }   // Puffärmel
         else { capsule(m, s[0], s[1], s[0] + d1[0] * 3.4, s[1] + d1[1] * 3.4, ARM_R + 0.2); paint(T, m, TOP, { merge: [s[0], s[1], 5.5] }); }
+        if (top === "maid") {   // weiße Manschette am Puffärmel
+          for (let p = 0; p < W * W; p++) if (m[p] && matOf(T[p]) === TOP && (p % W - s[0]) * d1[0] + (((p / W) | 0) - s[1]) * d1[1] > 2.6) T[p] = fx(toneOf(T[p]) === 4 ? "mug3" : "cord");
+        }
         if (top === "hawaii") for (let p = 0; p < W * W; p++) if (m[p]) flowers(p);
         if (top === "jersey")   // Ärmelbündchen in Akzentfarbe
           for (let p = 0; p < W * W; p++) if (m[p] && matOf(T[p]) === TOP && toneOf(T[p]) !== 4 && (p % W - s[0]) * d1[0] + (((p / W) | 0) - s[1]) * d1[1] > 2.4) T[p] = code(ACC, toneOf(T[p]));

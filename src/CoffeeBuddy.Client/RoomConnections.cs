@@ -447,6 +447,24 @@ public sealed class RoomConnections : IBuddyConnection, IHostedService, IAsyncDi
     public Task SaveAvatarAsync(AvatarRecipe recipe) =>
         ForAllConnected(c => c.SaveAvatarAsync(recipe), "Avatar speichern");
 
+    /// <summary>Freischaltungen gelten je Server: zusammen, was irgendein verbundener Raum kennt.</summary>
+    public async Task<IReadOnlyList<string>> GetUnlocksAsync()
+    {
+        var all = new SortedSet<string>(StringComparer.Ordinal);
+        await ForAllConnected(async c => all.UnionWith(await c.GetUnlocksAsync()), "Freischaltungen laden");
+        return [.. all];
+    }
+
+    /// <summary>In allen verbundenen Räumen einlösen (liegen sie auf verschiedenen Servern, gilt der Code dort, wo er passt).</summary>
+    public async Task<RedeemResult> RedeemUnlockCodeAsync(string code)
+    {
+        var results = new List<RedeemResult>();
+        await ForAllConnected(async c => results.Add(await c.RedeemUnlockCodeAsync(code)), "Code einlösen");
+        return results.FirstOrDefault(r => r.Status == RedeemStatus.Ok)
+               ?? results.FirstOrDefault(r => r.Status == RedeemStatus.Used)
+               ?? new RedeemResult(RedeemStatus.Invalid, null);
+    }
+
     public Task SetPresenceAsync(PresenceState state)
     {
         lock (_lock) _presence = state;

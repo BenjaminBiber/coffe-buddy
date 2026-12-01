@@ -112,8 +112,19 @@
                                 </StackPanel>
                             </Border>
                             <Border x:Name="Outline" BorderBrush="#C8504A" BorderThickness="3" Margin="3,3,5,5" Visibility="Collapsed" />
+                            <!-- Premium: Schloss und Preis, bis per Code freigeschaltet -->
+                            <Border x:Name="PriceTag" Background="#3A2A2E" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                    Margin="0,5,7,0" Padding="4,1" Visibility="Collapsed">
+                                <TextBlock Foreground="#FFD98A" FontSize="10" FontWeight="Bold">
+                                    <Run Text="🔒" /><Run Text="{Binding Price, Mode=OneTime}" />
+                                </TextBlock>
+                            </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsLocked}" Value="True">
+                                <Setter TargetName="PriceTag" Property="Visibility" Value="Visible" />
+                                <Setter Property="ToolTip" Value="Premium – Klick zum Freischalten mit Code" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="#FFE9B8" />
                             </Trigger>

@@ -60,14 +60,14 @@ public class PersistenceTests : IAsyncDisposable
     }
 
     [Fact]
-    public void Schema_IsCreatedOnStart_WithVersion2()
+    public void Schema_IsCreatedOnStart_WithVersion3()
     {
         var factory = Start();
         _ = factory.Server;
 
-        Assert.Equal(2, factory.Services.GetRequiredService<SqliteDatabase>().Version);
+        Assert.Equal(3, factory.Services.GetRequiredService<SqliteDatabase>().Version);
         // zweiter Start migriert nicht erneut
-        Assert.Equal(2, new SqliteDatabase($"Data Source={_dbPath}").Version);
+        Assert.Equal(3, new SqliteDatabase($"Data Source={_dbPath}").Version);
     }
 
     [Fact]

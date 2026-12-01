@@ -12,6 +12,12 @@ public sealed class AvatarEditorController(AvatarProfile profile, ILogger<Avatar
 
     public void Open(string? greeting = null) => Application.Current?.Dispatcher.BeginInvoke(() => Show(greeting));
 
+    private async Task LoadUnlocksAsync(AvatarEditorViewModel viewModel)
+    {
+        var unlocked = await profile.GetUnlocksAsync();
+        if (unlocked.Count > 0) viewModel.SetUnlocked(unlocked);   // läuft auf dem UI-Thread weiter
+    }
+
     private void Show(string? greeting)
     {
         if (_window is not null)
@@ -19,8 +25,10 @@ public sealed class AvatarEditorController(AvatarProfile profile, ILogger<Avatar
             _window.Activate();
             return;
         }
-        _window = new AvatarEditorWindow(new AvatarEditorViewModel(profile.Current(), greeting: greeting), profile);
+        var viewModel = new AvatarEditorViewModel(profile.Current(), greeting: greeting);
+        _window = new AvatarEditorWindow(viewModel, profile);
         _window.Closed += (_, _) => _window = null;
+        _ = LoadUnlocksAsync(viewModel);
         _window.Show();
         _window.Activate();
         logger.LogInformation("Avatar-Editor geöffnet{Onboarding}", greeting is null ? "" : " (erster Start)");

@@ -29,6 +29,21 @@ getrennt: Buddies, Anfragen, Nachrichten, Avatare und Stummschaltungen gelten nu
   Bereich: neue Installationen ohne Code und bestehende mit Team-Schlüssel landen zusammen dort. Die
   Datenbank wird beim Update automatisch umgestellt.
 
+## Premium-Outfits
+
+Manche Outfits (derzeit das Maid-Outfit, 9,99 €) sind im Editor mit Schloss und Preis markiert und werden
+per Freischalt-Code für einen Nutzer dauerhaft freigeschaltet (in allen Räumen dieses Servers). Dafür
+`CB_UNLOCK_SECRET` setzen (z. B. `openssl rand -base64 32`) und Codes erzeugen:
+
+```sh
+docker compose exec coffee-buddy dotnet CoffeeBuddy.Server.dll unlock-codes maid 10
+```
+
+Jeder Code (`XXXX-XXXX-XXXX-XXXX`) gilt einmal; den Verkauf (z. B. per PayPal) und das Verschicken der Codes
+übernimmst du selbst. Der Server speichert nur einen Hash eingelöster Codes und ersetzt gesperrte Outfits
+beim Speichern durch den Standard. Hinweis: Nutzer melden sich mit ihrem Windows-Namen an, ohne Passwort –
+eine Freischaltung hängt also an diesem Namen.
+
 Der Container veröffentlicht keinen Port. Den Reverse-Proxy (TLS) auf `coffee-buddy:8080` zeigen lassen und WebSockets durchreichen (nginx: `Upgrade`/`Connection`-Header).
 
 ## Update

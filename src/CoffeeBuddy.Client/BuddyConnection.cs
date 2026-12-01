@@ -107,6 +107,12 @@ public sealed class BuddyConnection : IBuddyConnection, IAsyncDisposable
     public Task SaveAvatarAsync(AvatarRecipe recipe) =>
         _hub.InvokeAsync(nameof(IBuddyHub.SaveAvatar), recipe);
 
+    public Task<IReadOnlyList<string>> GetUnlocksAsync() =>
+        _hub.InvokeAsync<IReadOnlyList<string>>(nameof(IBuddyHub.GetUnlocks));
+
+    public Task<RedeemResult> RedeemUnlockCodeAsync(string code) =>
+        _hub.InvokeAsync<RedeemResult>(nameof(IBuddyHub.RedeemUnlockCode), code);
+
     public Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text) =>
         _hub.InvokeAsync<MessageResult>(nameof(IBuddyHub.SendMessage), targets, emotion, text);
 

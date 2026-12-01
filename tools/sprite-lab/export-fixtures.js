@@ -86,6 +86,8 @@ const newMoving = {
   cape: v({ neck: "cape", beard: "longbeard", hat: "halo", top: "gown" }, { accent: "#c8504a", top: "#5a7ed8" }),
   capeskates: v({ neck: "cape", legs: "rollerskates", top: "tshirt", pants: "flares", hair: "mohawk" }, { accent: "#8662b8" }),
   boots: v({ legs: "rainboots", pants: "tutu", top: "labcoat", hair: "spiky", item: "none" }, { shoes: "#4c9a5c", pants: "#ece6dc" }),
+  maid: v({ top: "maid", hair: "long", item: "tea", legs: "thighhighs" }, { top: "#2e2c36", accent: "#ece6dc" }),
+  maidhat: v({ top: "maid", hair: "pigtails", hat: "catears", pants: "lederhose", neck: "bowtie", item: "coffee" }, { top: "#e07a9a", accent: "#2e2a33" }),
 };
 for (const [name, r] of Object.entries(newMoving)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`newmoving-${name}`, r, a, i);
 for (const a of ["backflip", "dance", "use"]) for (let i = 0; i < R.ANIMS[a].n; i++) { add(`newanim-capeskates`, newMoving.capeskates, a, i); add(`newanim-dino`, newMoving.dino, a, i); }

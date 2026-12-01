@@ -11,12 +11,15 @@ namespace CoffeeBuddy.Server;
 public class BuddyHub(
     RoomStore rooms,
     RoomManager roomManager,
+    UnlockStore unlocks,
     IOptions<CoffeeBuddyOptions> options,
     TimeProvider time,
     ILogger<BuddyHub> logger) : Hub<IBuddyClient>, IBuddyHub
 {
     private const string UserIdKey = "userId";
     private const string RoomKey = "room";
+    private const string FailedCodesKey = "failedCodes";
+    private const int MaxFailedCodes = 10;
 
     private Room CurrentRoom =>
         Context.Items.TryGetValue(RoomKey, out var room) && room is Room r
@@ -86,8 +89,22 @@ public class BuddyHub(
     public async Task SaveAvatar(AvatarRecipe recipe)
     {
         var (room, userId) = (CurrentRoom, CurrentUserId);
-        room.Presence.SetAvatar(userId, room.Profiles.SaveAvatar(userId, recipe ?? new AvatarRecipe()));
+        var allowed = AvatarShop.WithoutLocked(recipe ?? new AvatarRecipe(), unlocks.Get(userId));
+        room.Presence.SetAvatar(userId, room.Profiles.SaveAvatar(userId, allowed));
         await RoomClients.BuddiesChanged(room.Presence.Snapshot());
+    }
+
+    public Task<IReadOnlyList<string>> GetUnlocks() => Task.FromResult(unlocks.Get(CurrentUserId));
+
+    public Task<RedeemResult> RedeemUnlockCode(string code)
+    {
+        var userId = CurrentUserId;
+        // Raten bremsen: nach zu vielen ungültigen Codes auf dieser Verbindung wird gar nicht mehr geprüft.
+        var failures = Context.Items.TryGetValue(FailedCodesKey, out var f) && f is int n ? n : 0;
+        if (failures >= MaxFailedCodes) return Task.FromResult(new RedeemResult(RedeemStatus.Invalid, null));
+        var result = unlocks.Redeem(userId, code);
+        if (result.Status != RedeemStatus.Ok) Context.Items[FailedCodesKey] = failures + 1;
+        return Task.FromResult(result);
     }
 
     public override async Task OnConnectedAsync()
