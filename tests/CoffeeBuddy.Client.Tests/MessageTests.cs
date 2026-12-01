@@ -106,31 +106,6 @@ public sealed class MessageTests : IDisposable
         Assert.Equal(("Coffee Buddy", "Bob: Juhu"), Assert.Single(_f.Notifier.Shown));
     }
 
-    private SendMessageMenu Menu() => new(_f.Connection, _f.Directory, new MessageComposer(_f.Connection, _f.Directory, Sender()));
-
-    [Fact]
-    public void Menu_SingleEntryForSeveralBuddies()
-    {
-        var node = Assert.Single(Menu().CreateNodes());
-        Assert.Equal("Nachricht an mehrere …", node.Header);
-        Assert.True(node.IsEnabled);
-        Assert.Empty(node.Children);
-    }
-
-    [Fact]
-    public void Menu_NobodyOnline_Disabled()
-    {
-        _f.Connection.RaiseBuddies(RequestsFixture.Buddy("alice", "Alice"));
-        Assert.False(Assert.Single(Menu().CreateNodes()).IsEnabled);
-    }
-
-    [Fact]
-    public void Menu_Disconnected_IsEmpty()
-    {
-        _f.Connection.Status = ConnectionStatus.Disconnected;
-        Assert.Empty(Menu().CreateNodes());
-    }
-
     [Theory]
     [InlineData(Emotion.Wave, Emotion.Wave)]
     [InlineData(Emotion.Karate, Emotion.Karate)]

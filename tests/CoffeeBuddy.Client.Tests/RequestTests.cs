@@ -335,19 +335,21 @@ public sealed class RequestMenuTests : IDisposable
     private readonly RequestsFixture _f = new();
     public void Dispose() => _f.Dispose();
 
-    private SendRequestMenu SendMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Actions);
-    private OnlineBuddiesMenu BuddiesMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Mutes, _f.Actions,
-        new Messages.MessageComposer(_f.Connection, _f.Directory, new Messages.MessageSender(_f.Connection, _f.Directory, _f.Notifier)));
+    private Messages.MessageComposer Composer() =>
+        new(_f.Connection, _f.Directory, new Messages.MessageSender(_f.Connection, _f.Directory, _f.Notifier));
+    private SendRequestMenu SendMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Actions, Composer());
+    private OnlineBuddiesMenu BuddiesMenu() => new(_f.Connection, _f.Directory, _f.Types, _f.Outgoing, _f.Mutes, _f.Actions, Composer());
     private OpenRequestsMenu OpenMenu() => new(_f.Incoming, _f.Types, _f.Actions, _f.Time);
 
     [Fact]
-    public void SendMenu_OneEntryPerType_AlwaysToAll()
+    public void SendMenu_OneSubmenu_TypesAndMessage()
     {
-        var nodes = SendMenu().CreateNodes();
+        var node = Assert.Single(SendMenu().CreateNodes());
 
-        Assert.Equal(["Kaffee an alle", "Wasser an alle", "Zigarette an alle", "Mittagessen an alle"], nodes.Select(n => n.Header));
-        Assert.All(nodes, n => Assert.Empty(n.Children));
-        nodes[0].Click!();
+        Assert.Equal("An alle", node.Header);
+        Assert.True(node.IsEnabled);
+        Assert.Equal(["Kaffee", "Wasser", "Zigarette", "Mittagessen", "—", "Nachricht …"], node.Children.Select(n => n.Header));
+        node.Child("Kaffee").Click!();
 
         Assert.Equal(["SendRequest coffee alle"], _f.Connection.Calls);
     }
@@ -356,7 +358,7 @@ public sealed class RequestMenuTests : IDisposable
     public void SendMenu_NobodyOnline_Disabled()
     {
         _f.Connection.RaiseBuddies(RequestsFixture.Buddy("alice", "Alice"));
-        Assert.All(SendMenu().CreateNodes(), n => Assert.False(n.IsEnabled));
+        Assert.False(Assert.Single(SendMenu().CreateNodes()).IsEnabled);
     }
 
     [Fact]
@@ -372,7 +374,7 @@ public sealed class RequestMenuTests : IDisposable
         _f.Connection.Types = [new RequestType("tea", "Tee", "will Tee!", 5)];
         await _f.Types.LoadAsync();
 
-        Assert.Equal(["Tee an alle"], SendMenu().CreateNodes().Select(n => n.Header));
+        Assert.Equal(["Tee", "—", "Nachricht …"], Assert.Single(SendMenu().CreateNodes()).Children.Select(n => n.Header));
         Assert.Equal("Tee", BuddiesMenu().CreateNodes()[1].Children[0].Header);
     }
 
@@ -425,12 +427,7 @@ public sealed class RequestMenuTests : IDisposable
     }
 
     [Fact]
-    public void OpenMenu_Empty_ShowsHint()
-    {
-        var node = Assert.Single(OpenMenu().CreateNodes());
-        Assert.Equal("Keine offenen Anfragen", node.Header);
-        Assert.False(node.IsEnabled);
-    }
+    public void OpenMenu_Empty_IsHidden() => Assert.Empty(OpenMenu().CreateNodes());
 
     [Fact]
     public void OpenMenu_PerRequest_AcceptDeclineLater()
@@ -449,7 +446,7 @@ public sealed class RequestMenuTests : IDisposable
         entry.Child("Später").Child("10 Min.").Click!();
 
         Assert.Contains($"Respond {request.Id} Later 10", _f.Connection.Calls);
-        Assert.Equal("Keine offenen Anfragen", Assert.Single(OpenMenu().CreateNodes()).Header);
+        Assert.Empty(OpenMenu().CreateNodes());
     }
 
     [Fact]

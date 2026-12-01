@@ -38,7 +38,7 @@ public sealed class AvatarEditorController(AvatarProfile profile, ILogger<Avatar
 /// <summary>Tray-Eintrag „Avatar bearbeiten …“.</summary>
 public sealed class EditAvatarMenu(IAvatarEditorOpener opener) : ITrayMenuContributor
 {
-    public int Order => TrayMenuOrder.Features;
+    public int Order => TrayMenuOrder.EditAvatar;
 
     public IEnumerable<FrameworkElement> CreateItems() => CreateNodes().Select(n => n.ToWpf());
 

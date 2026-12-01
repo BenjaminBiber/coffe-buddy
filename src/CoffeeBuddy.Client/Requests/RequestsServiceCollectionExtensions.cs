@@ -26,8 +26,7 @@ public static class RequestsServiceCollectionExtensions
         .AddSingleton<Messages.MessageSender>()
         .AddSingleton<Messages.MessageComposer>()
         .AddSingleton<Messages.IMessagePresenter, Messages.TrayMessagePresenter>()
-        .AddSingleton<Messages.MessageNotifications>()
-        .AddSingleton<ITrayMenuContributor, Messages.SendMessageMenu>();
+        .AddSingleton<Messages.MessageNotifications>();
 
     /// <summary>Erzeugt die Dienste, die nur über Server-Ereignisse leben, vor dem Verbindungsaufbau.</summary>
     public static void StartRequests(this IServiceProvider services)

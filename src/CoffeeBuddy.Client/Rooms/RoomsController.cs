@@ -77,7 +77,7 @@ public sealed class RoomsController(AppSettings settings, CommandLine cli, RoomA
 /// <summary>Tray-Eintrag „Räume …“ – alles Weitere passiert im Fenster.</summary>
 public sealed class RoomsMenu(RoomsController rooms) : ITrayMenuContributor
 {
-    public int Order => TrayMenuOrder.Features;
+    public int Order => TrayMenuOrder.Rooms;
 
     public IEnumerable<FrameworkElement> CreateItems() => CreateNodes().Select(n => n.ToWpf());
 

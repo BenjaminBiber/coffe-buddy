@@ -6,7 +6,7 @@ namespace CoffeeBuddy.Client.Sound;
 /// <summary>Tray-Schalter „Sound“ (gespeichert in den Einstellungen).</summary>
 public sealed class SoundMenu(SoundService sound) : ITrayMenuContributor
 {
-    public int Order => TrayMenuOrder.Features;
+    public int Order => TrayMenuOrder.Sound;
 
     public IEnumerable<FrameworkElement> CreateItems() => CreateNodes().Select(n => n.ToWpf());
 

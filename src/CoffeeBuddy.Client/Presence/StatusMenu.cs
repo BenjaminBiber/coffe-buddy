@@ -7,7 +7,7 @@ namespace CoffeeBuddy.Client.Presence;
 /// <summary>Tray-Menü „Status“: aktueller Zustand und manuelle Auswahl.</summary>
 public sealed class StatusMenu(PresenceMonitor monitor, TimeProvider time) : ITrayMenuContributor
 {
-    public int Order => TrayMenuOrder.Buddies - 50;
+    public int Order => TrayMenuOrder.Status;
 
     public IEnumerable<FrameworkElement> CreateItems() => CreateNodes().Select(n => n.ToWpf());
 
