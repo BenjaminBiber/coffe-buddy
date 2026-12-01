@@ -11,6 +11,7 @@ namespace CoffeeBuddy.Server.Tests;
 public class HubFactory : WebApplicationFactory<Program>
 {
     public const string Key = "test-key";
+    public const string UnlockSecret = "test-unlock-secret";
 
     /// <summary>Eigene DB-Datei je Factory; eine zweite Factory auf derselben Datei simuliert einen Neustart.</summary>
     public string DbPath { get; init; } = Path.GetTempFileName();
@@ -18,6 +19,7 @@ public class HubFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder)
     {
         builder.UseSetting("CoffeeBuddy:TeamKey", Key);
+        builder.UseSetting("CoffeeBuddy:UnlockSecret", UnlockSecret);
         builder.UseSetting("ConnectionStrings:Db", $"Data Source={DbPath}");
     }
 }

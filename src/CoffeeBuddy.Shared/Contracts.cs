@@ -132,7 +132,12 @@ public interface IBuddyHub
     Task Respond(Guid requestId, ResponseKind kind, int? laterMinutes);
     Task AcceptLater(Guid requestId, string responderId);
     Task SetMuted(string buddyId, bool muted);
+    /// <summary>Speichert das Rezept; nicht freigeschaltete Optionen (<see cref="AvatarShop"/>) ersetzt der Server durch den Standard.</summary>
     Task SaveAvatar(AvatarRecipe recipe);
+    /// <summary>Ids der freigeschalteten Premium-Optionen des angemeldeten Nutzers.</summary>
+    Task<IReadOnlyList<string>> GetUnlocks();
+    /// <summary>Löst einen Freischalt-Code ein („XXXX-XXXX-XXXX-XXXX“, Groß-/Kleinschreibung und Bindestriche egal).</summary>
+    Task<RedeemResult> RedeemUnlockCode(string code);
     /// <summary>Nachricht an bestimmte Buddies (mindestens einer); Text darf leer sein, höchstens <see cref="BuddyMessage.MaxTextLength"/> Zeichen.</summary>
     Task<MessageResult> SendMessage(string[] targets, Emotion emotion, string text);
 }

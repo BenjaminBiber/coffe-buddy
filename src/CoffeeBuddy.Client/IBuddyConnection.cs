@@ -29,6 +29,9 @@ public interface IBuddyConnection
     Task AcceptLaterAsync(Guid requestId, string responderId);
     Task SetMutedAsync(string buddyId, bool muted);
     Task SaveAvatarAsync(AvatarRecipe recipe);
+    /// <summary>Freigeschaltete Premium-Optionen (<see cref="AvatarShop"/>).</summary>
+    Task<IReadOnlyList<string>> GetUnlocksAsync();
+    Task<RedeemResult> RedeemUnlockCodeAsync(string code);
     Task<MessageResult> SendMessageAsync(string[] targets, Emotion emotion, string text);
     /// <summary>Ändert den Anzeigenamen; ist die Verbindung offen, meldet sich der Client damit neu an.</summary>
     Task SetDisplayNameAsync(string displayName);

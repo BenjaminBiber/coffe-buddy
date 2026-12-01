@@ -54,7 +54,12 @@ public sealed class AvatarEditorViewModel : Observable
         Drinks = AvatarCatalog.Drinks.Select(i => new EditorChoice(i.Id, i.Label)).ToArray();
         Backgrounds = [new("desktop", "Desktop"), new("light", "Hell"), new("dark", "Dunkel")];
 
-        SelectTileCommand = new RelayCommand(p => { if (p is OptionTile t) Select(t.Key, t.Id); });
+        SelectTileCommand = new RelayCommand(p =>
+        {
+            if (p is not OptionTile t) return;
+            if (t.IsLocked) UnlockRequested?.Invoke(t);
+            else Select(t.Key, t.Id);
+        });
         SelectSwatchCommand = new RelayCommand(p => { if (p is ColorSwatch s) SetColor(s.Material, s.Hex); });
         SelectAnimationCommand = new RelayCommand(p => { if (p is EditorChoice c) Animation = c.Id; });
         SelectItemCommand = new RelayCommand(p => { if (p is EditorChoice c) Recipe = Recipe with { Item = c.Id }; });
@@ -89,6 +94,27 @@ public sealed class AvatarEditorViewModel : Observable
     public ICommand ResetCommand { get; }
 
     public EditorSection Section(string key) => Sections.Single(s => s.Key == key);
+
+    /// <summary>Klick auf eine gesperrte Premium-Kachel: das Fenster fragt nach dem Freischalt-Code.</summary>
+    public event Action<OptionTile>? UnlockRequested;
+
+    private HashSet<string> _unlocked = [];
+
+    /// <summary>Freigeschaltete Premium-Optionen (vom Server); alles andere mit Preis bleibt gesperrt.</summary>
+    public IReadOnlyCollection<string> Unlocked => _unlocked;
+
+    public void SetUnlocked(IEnumerable<string> ids)
+    {
+        _unlocked = [.. ids];
+        Refresh();
+    }
+
+    /// <summary>Nach erfolgreichem Einlösen: freischalten und gleich anziehen.</summary>
+    public void Unlock(string key, string id)
+    {
+        _unlocked.Add(id);
+        Select(key, id);
+    }
 
     public AvatarRecipe Recipe
     {
@@ -164,7 +190,7 @@ public sealed class AvatarEditorViewModel : Observable
         var hat = Some(AvatarCatalog.Hats, .35);
         var neck = Some(AvatarCatalog.Neck, .3);
         var extra = Some(AvatarCatalog.Extras, .25);
-        var top = Pick(Ids(AvatarCatalog.Tops));
+        var top = Pick(Ids(AvatarCatalog.Tops).Where(id => !AvatarShop.IsLocked("top", id, _unlocked)).ToArray());
         var pr = _random.NextDouble();
         var pants = pr < .1 ? "shorts" : pr < .2 ? "skirt" : pr < .25 ? "dolphin" : pr < .3 ? "baggy" : pr < .33 ? "lederhose"
             : pr < .37 ? "ripped" : pr < .41 ? "cargo" : pr < .44 ? "flares" : pr < .47 ? "tutu" : "long";
@@ -208,7 +234,7 @@ public sealed class AvatarEditorViewModel : Observable
         catch (JsonException) { return false; }
         if (pasted is null) return false;
 
-        var clean = pasted.Sanitize();
+        var clean = AvatarShop.WithoutLocked(pasted.Sanitize(), _unlocked);
         Recipe = clean with { Name = Truncate(string.IsNullOrWhiteSpace(name) ? Recipe.Name : name) };
         return true;
     }
@@ -222,6 +248,7 @@ public sealed class AvatarEditorViewModel : Observable
             foreach (var tile in section.Tiles)
             {
                 tile.IsSelected = Get(r, tile.Key) == tile.Id;
+                tile.IsLocked = AvatarShop.IsLocked(tile.Key, tile.Id, _unlocked);
                 var p = With(preview, tile.Key, tile.Id);
                 if (tile.Crop == TileCrop.Head) p = p with { Item = "none" };
                 // Gleiches Rezept → gleiche Instanz behalten, damit die Kachel nicht neu zeichnet.

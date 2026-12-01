@@ -58,6 +58,33 @@ public sealed class AvatarProfile(IBuddyConnection connection, AppSettings setti
         }
     }
 
+    /// <summary>Freigeschaltete Premium-Optionen laut Server; leer, wenn er nicht erreichbar ist.</summary>
+    public async Task<IReadOnlyList<string>> GetUnlocksAsync()
+    {
+        try { return await connection.GetUnlocksAsync(); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Freischaltungen nicht geladen");
+            return [];
+        }
+    }
+
+    /// <summary>Löst einen Freischalt-Code ein; null, wenn der Server nicht erreichbar war.</summary>
+    public async Task<RedeemResult?> RedeemAsync(string code)
+    {
+        try
+        {
+            var result = await connection.RedeemUnlockCodeAsync(code.Trim());
+            logger.LogInformation("Freischalt-Code eingelöst: {Status} {Item}", result.Status, result.Item);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Freischalt-Code nicht eingelöst");
+            return null;
+        }
+    }
+
     /// <summary>Übernimmt den Server-Stand als lokale Kopie.</summary>
     internal void StoreLocal(AvatarRecipe recipe)
     {

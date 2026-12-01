@@ -126,6 +126,61 @@ public class AvatarEditorViewModelTests
     }
 
     [Fact]
+    public void PremiumTile_IsLockedWithPrice_AndAsksForCodeInsteadOfSelecting()
+    {
+        var vm = Create();
+        var maid = vm.Section("top").Tiles.Single(t => t.Id == "maid");
+        OptionTile? asked = null;
+        vm.UnlockRequested += t => asked = t;
+
+        Assert.True(maid.IsLocked);
+        Assert.Equal("9,99 €", maid.Price);
+        Assert.All(vm.Section("top").Tiles.Where(t => t.Id != "maid"), t => Assert.False(t.IsLocked));
+
+        vm.SelectTileCommand.Execute(maid);
+
+        Assert.Same(maid, asked);
+        Assert.Equal("sweater", vm.Recipe.Top);
+    }
+
+    [Fact]
+    public void Unlock_SelectsTheOutfit_AndSetUnlockedOpensTheTile()
+    {
+        var vm = Create();
+        vm.Unlock("top", "maid");
+
+        Assert.Equal("maid", vm.Recipe.Top);
+        Assert.False(vm.Section("top").Tiles.Single(t => t.Id == "maid").IsLocked);
+
+        var other = Create();
+        other.SetUnlocked(["maid"]);
+        var asked = false;
+        other.UnlockRequested += _ => asked = true;
+        other.SelectTileCommand.Execute(other.Section("top").Tiles.Single(t => t.Id == "maid"));
+        Assert.False(asked);
+        Assert.Equal("maid", other.Recipe.Top);
+    }
+
+    [Fact]
+    public void LockedOutfit_NeverComesFromRandomOrPaste()
+    {
+        var vm = Create(seed: 3);
+        for (var i = 0; i < 300; i++)
+        {
+            vm.Randomize();
+            Assert.NotEqual("maid", vm.Recipe.Top);
+        }
+
+        Assert.True(vm.PasteRecipe("""{ "top": "maid", "hat": "crown" }"""));
+        Assert.Equal("sweater", vm.Recipe.Top);
+        Assert.Equal("crown", vm.Recipe.Hat);
+
+        vm.SetUnlocked(["maid"]);
+        Assert.True(vm.PasteRecipe("""{ "top": "maid" }"""));
+        Assert.Equal("maid", vm.Recipe.Top);
+    }
+
+    [Fact]
     public void Randomize_IsDeterministicPerSeed_KeepsNameAndItem_AndStaysValid()
     {
         var start = new AvatarRecipe { Name = "Alice", Item = "lunch" };
@@ -478,6 +533,29 @@ public sealed class AvatarProfileTests : IDisposable
         Assert.Equal("Alice", saved.Name);
         Assert.Equal("messy", saved.Hair);
         Assert.Equal("Alice", _settings.DisplayName);
+    }
+
+    [Fact]
+    public async Task Unlocks_ComeFromServer_AndRedeemReportsResult()
+    {
+        _connection.Codes["GOOD-CODE"] = new RedeemResult(RedeemStatus.Ok, "maid");
+        _connection.Codes["USED-CODE"] = new RedeemResult(RedeemStatus.Used, null);
+
+        Assert.Empty(await _profile.GetUnlocksAsync());
+        Assert.Equal(RedeemStatus.Invalid, (await _profile.RedeemAsync("nix"))!.Status);
+        Assert.Equal(RedeemStatus.Used, (await _profile.RedeemAsync("USED-CODE"))!.Status);
+        Assert.Equal(new RedeemResult(RedeemStatus.Ok, "maid"), await _profile.RedeemAsync("  GOOD-CODE "));
+        Assert.Equal(["maid"], await _profile.GetUnlocksAsync());
+    }
+
+    [Fact]
+    public async Task Unlocks_Offline_AreEmpty_AndRedeemReturnsNull()
+    {
+        _connection.FailNext = new InvalidOperationException("nicht verbunden");
+        Assert.Empty(await _profile.GetUnlocksAsync());
+        _connection.FailNext = new InvalidOperationException("nicht verbunden");
+        Assert.Null(await _profile.RedeemAsync("GOOD-CODE"));
+        Assert.Contains("Server", UnlockCodeDialog.Message(null));
     }
 
     [Fact]

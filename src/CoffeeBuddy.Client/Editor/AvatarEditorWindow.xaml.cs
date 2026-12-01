@@ -23,6 +23,7 @@ public partial class AvatarEditorWindow : Window
         _profile = profile;
         DataContext = viewModel;
         GreetingCard.Visibility = viewModel.Greeting is null ? Visibility.Collapsed : Visibility.Visible;
+        viewModel.UnlockRequested += OnUnlockRequested;
 
         _statusTimer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Normal, (_, _) => ShowStatus(""), Dispatcher);
         _statusTimer.Stop();
@@ -79,4 +80,12 @@ public partial class AvatarEditorWindow : Window
     }
 
     private void OnCancelClick(object sender, RoutedEventArgs e) => Close();
+
+    private void OnUnlockRequested(OptionTile tile)
+    {
+        var dialog = new UnlockCodeDialog(tile.Label, tile.Price ?? "", _profile.RedeemAsync) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.UnlockedItem is not { } item) return;
+        _viewModel.Unlock(tile.Key, item);
+        ShowStatus($"{tile.Label} freigeschaltet");
+    }
 }

@@ -40,6 +40,10 @@ public sealed class OptionTile(string key, string id, string label, TileCrop cro
     public string Id { get; } = id;
     public string Label { get; } = label;
     public TileCrop Crop { get; } = crop;
+    /// <summary>Preis einer Premium-Option (<see cref="AvatarShop"/>), sonst null.</summary>
+    public string? Price { get; } = AvatarShop.PriceOf(key, id);
+    /// <summary>Premium und noch nicht freigeschaltet: Klick fragt nach dem Code.</summary>
+    public bool IsLocked { get; internal set => Set(ref field, value); }
     public bool IsSelected { get; internal set => Set(ref field, value); }
     public AvatarRecipe PreviewRecipe { get; internal set => Set(ref field, value); } = new();
 }

@@ -282,6 +282,16 @@ public static partial class RigRenderer
         }
         if (top == "dress") Skirt(Top, 67);
         if (top == "labcoat") Skirt(Top, 66, 0.14, [41.5], 0);   // Kittel reicht über die Oberschenkel, vorn geknöpft
+        if (top == "maid")   // Maid-Kleid: weiter Rock mit weißem Petticoat, der unten hervorschaut
+        {
+            Skirt(Top, 66, 0.42, [37.5, 41.5, 45.5], 0.04);
+            for (var x = 20; x < 64; x++)
+            {
+                int c = t[(66 + uy) * W + x], c1 = t[(65 + uy) * W + x];
+                if (MatOf(c) == Top) Px(t, x, 66 + uy, Fx(x % 2 != 0 ? "mug2" : "cord"));
+                if (MatOf(c1) == Top && ToneOf(c1) != 4 && x % 2 == 0) Px(t, x, 65 + uy, Fx("cord"));
+            }
+        }
         if (top == "gown")   // Prinzessinnenkleid: bodenlanger Reifrock, Borte in Akzentfarbe am Saum, Glitzer
         {
             Skirt(Top, 71, 0.55, [35.5, 39.5, 43.5, 47.5], 0.05);
@@ -340,7 +350,7 @@ public static partial class RigRenderer
         }
         if (costume == "cow") Spots((37, 46 + uy, 2.2), (46, 51 + uy, 2.6), (40, 55 + uy, 1.8), (47, 43 + uy, 1.4));
         DrawTopDetails(t, top, uy);
-        if (pants == "lederhose" && top is not ("dress" or "gown" or "apron" or "overalls" or "labcoat"))   // Hosenträger mit Quersteg und Stickerei
+        if (pants == "lederhose" && top is not ("dress" or "gown" or "apron" or "overalls" or "labcoat" or "maid"))   // Hosenträger mit Quersteg und Stickerei
         {
             var m = Mk(); Rect(m, 37, 41 + uy, 38, 56 + uy); Rect(m, 45, 41 + uy, 46, 56 + uy); Rect(m, 37, 46 + uy, 46, 48 + uy);
             Paint(t, m, Pants, new PaintOptions { Sh = 0 });
@@ -430,6 +440,16 @@ public static partial class RigRenderer
         var hairTop = 15;   // oberste belegte Zeile über der Kopfmitte, relativ zum Kopf
         for (var y = 1; y < 30 + hy; y++)
             if (Enumerable.Range(39, 5).Any(x => t[y * W + x + hx] != 0)) { hairTop = y - hy; break; }
+        if (top == "maid" && hat == "none")   // Rüschenhaube: weißes Band mit gezacktem Rand auf dem Scheitel
+        {
+            int TopAt(int x) { for (var y = 1; y < 40 + hy; y++) if (t[y * W + x + hx] != 0) return y - hy; return 20; }
+            for (var x = 33; x <= 50; x++)
+            {
+                var y0 = TopAt(x) + 2;
+                Px(t, x + hx, y0 - 1 + hy, Fx(x % 2 != 0 ? "mug3" : "cord")); Px(t, x + hx, y0 + hy, Fx("cord")); Px(t, x + hx, y0 + 1 + hy, Fx("mug2"));
+                if (x % 2 == 0) Px(t, x + hx, y0 - 2 + hy, Fx("mug3"));
+            }
+        }
         if (hat == "catears" || (hat == "none" && costume != null)) DrawEars(t, hat, costume, hx, hy);
         if (hat is not ("none" or "headphones" or "catears")) DrawHat(t, hat, hx, hy, hairTop);
         if (hat == "headphones")
@@ -546,13 +566,18 @@ public static partial class RigRenderer
             double[] el = l[0], wr = l[1], d2 = l[2];
             double[] hand = [wr[0] + d2[0] * 2.5, wr[1] + d2[1] * 2.5];
             int hxr = Round(hand[0]), hyr = Round(hand[1]);
-            if (top is "tshirt" or "dress" or "gown" or "polo" or "croptop" or "hawaii" or "jersey")
+            if (top is "tshirt" or "dress" or "gown" or "polo" or "croptop" or "hawaii" or "jersey" or "maid")
             {
                 var sk = Mk(); Capsule(sk, s[0], s[1], el[0], el[1], 2.7); Capsule(sk, el[0], el[1], wr[0], wr[1], 2.7); Paint(t, sk, Skin);
                 var d1 = Dir(ang[0]);
                 var m = Mk();
-                if (top == "gown") { Capsule(m, s[0], s[1], s[0] + d1[0] * 2.6, s[1] + d1[1] * 2.6, ArmR + 1.3); Paint(t, m, Top, new PaintOptions { Hl = 1, Merge = [s[0], s[1], 5.5] }); }   // Puffärmel
+                if (top is "gown" or "maid") { Capsule(m, s[0], s[1], s[0] + d1[0] * 2.6, s[1] + d1[1] * 2.6, ArmR + 1.3); Paint(t, m, Top, new PaintOptions { Hl = 1, Merge = [s[0], s[1], 5.5] }); }   // Puffärmel
                 else { Capsule(m, s[0], s[1], s[0] + d1[0] * 3.4, s[1] + d1[1] * 3.4, ArmR + 0.2); Paint(t, m, Top, new PaintOptions { Merge = [s[0], s[1], 5.5] }); }
+                if (top == "maid")   // weiße Manschette am Puffärmel
+                {
+                    for (var p = 0; p < W * W; p++)
+                        if (m[p] != 0 && MatOf(t[p]) == Top && (p % W - s[0]) * d1[0] + (p / W - s[1]) * d1[1] > 2.6) t[p] = Fx(ToneOf(t[p]) == 4 ? "mug3" : "cord");
+                }
                 if (top == "hawaii") for (var p = 0; p < W * W; p++) if (m[p] != 0) Flowers(p);
                 if (top == "jersey")   // Ärmelbündchen in Akzentfarbe
                     for (var p = 0; p < W * W; p++)
@@ -707,6 +732,25 @@ public static partial class RigRenderer
             case "dress":   // Gürtel
                 for (var x = 36; x <= 47; x++) { Tp(x, 55, Code(Acc, 1)); Tp(x, 56, Code(Acc, 3)); }
                 break;
+            case "maid":   // weiße Schürze mit Latz und Rüschenkante, Bubikragen, Bund mit Schleife
+            {
+                void Apron(int x, int y, bool edge) => Tp(x, y, Fx(edge ? "mug3" : "cord"));
+                for (var y = 45; y <= 52; y++) for (var x = 38; x <= 45; x++) Apron(x, y, x == 38 || x == 45 || y == 45);
+                for (var x = 38; x <= 45; x += 2) Tp(x, 44, Fx("cord"));
+                for (var y = 53; y <= 64; y++)
+                {
+                    var w = (y - 53) * 0.3;
+                    int x0 = Round(37 - w), x1 = Round(46 + w);
+                    for (var x = x0; x <= x1; x++) Apron(x, y, x == x0 || x == x1);
+                    if (y >= 56 && y < 64) Tp(x1 - 1, y, Fx("mug2"));
+                }
+                for (var x = 36; x <= 48; x++) Tp(x, 64, Fx(x % 2 != 0 ? "mug2" : "cord"));
+                for (var x = 36; x <= 47; x++) Tp(x, 54, Code(Top, 3));
+                Tp(48, 53, Fx("cord")); Tp(49, 54, Fx("cord")); Tp(48, 55, Fx("mug2")); Tp(49, 56, Fx("mug2"));   // Schleife hinten
+                foreach (var (x, y) in new[] { (36, 40), (37, 40), (38, 41), (39, 41), (40, 42), (43, 42), (44, 41), (45, 41), (46, 40), (47, 40) }) Tp(x, y, Fx("cord"));
+                Tp(41, 42, Fx("mug2")); Tp(42, 42, Fx("mug2")); Tp(36, 41, Fx("mug3")); Tp(47, 41, Fx("mug3"));
+                break;
+            }
             case "jersey":   // Trikot: V-Kragen und Nummer 10 vorn in Akzentfarbe
             {
                 for (var i = 0; i <= 3; i++) { Tp(37 + i, 41 + i, Code(Acc, 1)); Tp(46 - i, 41 + i, Code(Acc, 2)); }

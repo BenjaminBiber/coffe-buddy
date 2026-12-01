@@ -48,6 +48,18 @@ public class SqliteDatabase
         DROP TABLE mutes;
         ALTER TABLE mutes_v2 RENAME TO mutes;
         """,
+        // Premium-Optionen: Freischaltungen gelten je Nutzer in allen Räumen; eingelöste Codes nur als Hash.
+        """
+        CREATE TABLE unlocks(
+            user_id TEXT NOT NULL COLLATE NOCASE,
+            item TEXT NOT NULL,
+            PRIMARY KEY(user_id, item));
+        CREATE TABLE unlock_codes(
+            code_hash TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL COLLATE NOCASE,
+            item TEXT NOT NULL,
+            redeemed_at TEXT NOT NULL);
+        """,
     ];
 
     private readonly string _connectionString;

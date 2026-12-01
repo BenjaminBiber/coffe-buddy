@@ -39,7 +39,8 @@ public static class AvatarCatalog
         ("sweater", "Pulli"), ("hoodie", "Hoodie"), ("tshirt", "T-Shirt"), ("shirt", "Hemd"), ("striped", "Ringelpulli"), ("cardigan", "Strickjacke"),
         ("dress", "Kleid"), ("blazer", "Sakko"), ("overalls", "Latzhose"), ("apron", "Schürze"), ("gown", "Prinzessinnenkleid"),
         ("flannel", "Karohemd"), ("polo", "Poloshirt"), ("croptop", "Crop-Top"), ("panther", "Pinker Panther"), ("cow", "Kuh-Kostüm"),
-        ("hawaii", "Hawaiihemd"), ("jersey", "Trikot"), ("labcoat", "Laborkittel"), ("dino", "Dino-Kostüm"));
+        ("hawaii", "Hawaiihemd"), ("jersey", "Trikot"), ("labcoat", "Laborkittel"), ("dino", "Dino-Kostüm"),
+        ("maid", "Maid-Outfit"));
 
     public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(
         ("long", "Lang"), ("shorts", "Kurz"), ("skirt", "Rock"), ("lederhose", "Lederhose"), ("dolphin", "Dolphin-Shorts"), ("baggy", "Baggy"),
