@@ -19,7 +19,8 @@ public class UpdateTests
             return Task.FromResult(Next());
         }
 
-        public void ApplyAndRestart() { }
+        public int Applied;
+        public void ApplyAndRestart() => Applied++;
     }
 
     private sealed class FakeNotifier : ITrayNotifier
@@ -80,6 +81,53 @@ public class UpdateTests
         await service.CheckOnceAsync(default);
         Assert.Equal("1.2.3", service.ReadyVersion);
         Assert.Contains(notifier.Messages, m => m.Contains("1.2.3"));
+    }
+
+    [Fact]
+    public async Task Manual_check_installs_found_update_immediately()
+    {
+        var source = new FakeSource { Next = () => "2.0.0" };
+        var service = new UpdateService(source, new FakeTimeProvider(), new FakeNotifier(), NullLogger<UpdateService>.Instance);
+        await service.CheckNowAndInstallAsync();
+        Assert.Equal(1, source.Checks);
+        Assert.Equal(1, source.Applied);
+        Assert.False(service.IsCheckingManually);
+    }
+
+    [Fact]
+    public async Task Manual_check_reuses_already_downloaded_update()
+    {
+        var source = new FakeSource { Next = () => "2.0.0" };
+        var service = new UpdateService(source, new FakeTimeProvider(), new FakeNotifier(), NullLogger<UpdateService>.Instance);
+        await service.CheckOnceAsync(default);
+        await service.CheckNowAndInstallAsync();
+        Assert.Equal(1, source.Checks);
+        Assert.Equal(1, source.Applied);
+    }
+
+    [Fact]
+    public async Task Manual_check_without_update_reports_up_to_date()
+    {
+        var source = new FakeSource();
+        var notifier = new FakeNotifier();
+        var service = new UpdateService(source, new FakeTimeProvider(), notifier, NullLogger<UpdateService>.Instance);
+        await service.CheckNowAndInstallAsync();
+        Assert.Equal(0, source.Applied);
+        Assert.Contains(notifier.Messages, m => m.Contains("neueste Version"));
+    }
+
+    [Fact]
+    public async Task Manual_check_reports_errors_and_not_installed()
+    {
+        var notifier = new FakeNotifier();
+        var failing = new FakeSource { Next = () => throw new System.Net.Http.HttpRequestException("offline") };
+        await new UpdateService(failing, new FakeTimeProvider(), notifier, NullLogger<UpdateService>.Instance).CheckNowAndInstallAsync();
+        Assert.Contains(notifier.Messages, m => m.Contains("fehlgeschlagen"));
+
+        var dev = new FakeSource { IsInstalled = false };
+        await new UpdateService(dev, new FakeTimeProvider(), notifier, NullLogger<UpdateService>.Instance).CheckNowAndInstallAsync();
+        Assert.Equal(0, dev.Checks);
+        Assert.Contains(notifier.Messages, m => m.Contains("installierte Version"));
     }
 
     [Fact]
