@@ -101,6 +101,23 @@ public class SharedContractTests
     {
         Assert.Contains(AvatarCatalog.Drinks, d => d.Id == RequestType.DrinkId);
         foreach (var d in AvatarCatalog.Drinks) Assert.Contains(d, AvatarCatalog.Items);
+        // gleiche Liste und Reihenfolge wie DRINKS in rig.js
+        var text = File.ReadAllText(Path.Combine(RepoRoot(), "tools", "sprite-lab", "rig.js"));
+        var list = Regex.Match(text, @"const DRINKS = \[([^\]]*)\]").Groups[1].Value;
+        Assert.Equal(Regex.Matches(list, @"""(\w+)""").Select(m => m.Groups[1].Value), AvatarCatalog.Drinks.Select(d => d.Id));
+    }
+
+    [Theory]
+    [InlineData("wine", "Wein", "will Wein!")]
+    [InlineData("bubbletea", "Bubble Tea", "will Bubble Tea!")]
+    public void DrinkType_UsesNewFavourites(string drink, string label, string verb)
+    {
+        var water = RequestType.Defaults.Single(t => t.Id == RequestType.DrinkId);
+        var sender = new AvatarRecipe { Drink = drink };
+
+        Assert.Equal(label, water.For(sender).Label);
+        Assert.Equal(verb, water.For(sender).Verb);
+        Assert.Equal(drink, RequestType.ItemOf(water.Id, sender));
     }
 
     [Theory]

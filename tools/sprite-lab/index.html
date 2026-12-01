@@ -78,7 +78,10 @@ rc.colors = Object.assign(clone(R.DEFAULT.colors), rc.colors || {});
 let anim = "idle", frame = 0, last = 0, blinkUntil = 0, parts = [];
 const ITEM_VERB = { coffee: "will Kaffee!", water: "will Wasser!", cigarette: "will eine rauchen!", lunch: "will Mittagessen!",
   beer: "will Bier!", monster: "will Monster Ultra White!", cola: "will Cola!", mate: "will Mate!", tea: "will Tee!", cocktail: "will einen Cocktail!",
-  donut: "will Donuts!", icecream: "will ein Eis!", pizza: "will Pizza!", none: "sagt Hallo!" };
+  wine: "will Wein!", champagne: "will Sekt!", milkshake: "will einen Milchshake!", bubbletea: "will Bubble Tea!", juice: "will O-Saft!",
+  donut: "will Donuts!", icecream: "will ein Eis!", pizza: "will Pizza!", croissant: "will ein Croissant!", banana: "will eine Banane!",
+  syringe: "will eine Spritze!", phone: "will telefonieren!", book: "will lesen!", none: "sagt Hallo!" };
+const DRINK_OPTS = Object.fromEntries(R.DRINKS.map(id => [id, R.ITEMS[id]]));
 
 function frameCanvas(recipe, a, i, opts) {
   const c = document.createElement("canvas"); c.width = c.height = N;
@@ -98,7 +101,9 @@ const SECTIONS = [
   { title: "Extras im Gesicht", key: "extra", opts: R.EXTRAS, crop: "head" },
   { title: "Oberteil", key: "top", opts: R.TOPS, crop: "body", colors: [["top", "Farbe"], ["accent", "Akzentfarbe"]] },
   { title: "Hose & Schuhe", key: "pants", opts: R.PANTS_STYLES, crop: "legs", colors: [["pants", "Hose"], ["shoes", "Schuhe"]] },
-  { title: "Strümpfe & Stiefel", key: "legs", opts: R.LEGWEAR, crop: "legs", colors: [["accent", "Strümpfe"], ["shoes", "Stiefel"]] },
+  { title: "Strümpfe & Schuhe", key: "legs", opts: R.LEGWEAR, crop: "legs", colors: [["accent", "Strümpfe"], ["shoes", "Schuhe"]] },
+  // Lieblingsgetränk: kommt statt Wasser, wenn man ein Getränk schickt; zur Vorschau gleich in der Hand
+  { title: "Getränke", key: "drink", also: "item", opts: DRINK_OPTS, crop: "body" },
 ];
 const CROP = { head: [18, 2, 46, 46], body: [18, 36, 46, 32], legs: [20, 52, 46, 26] };
 const refreshers = [];
@@ -112,11 +117,11 @@ function build() {
         const t = document.createElement("div"); t.className = "tile";
         const [cx, cy, cw, ch] = CROP[s.crop], cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; cv.style.width = cw * 1.5 + "px"; cv.style.height = ch * 1.5 + "px";
         t.append(cv, document.createTextNode(o.label));
-        t.onclick = () => { rc[s.key] = id; save(); refresh(); };
+        t.onclick = () => { rc[s.key] = id; if (s.also) rc[s.also] = id; save(); refresh(); };
         refreshers.push(() => {
           t.classList.toggle("on", rc[s.key] === id);
           const ctx = cv.getContext("2d"); ctx.clearRect(0, 0, cw, ch);
-          ctx.drawImage(frameCanvas({ ...rc, [s.key]: id, item: s.crop === "head" ? "none" : rc.item }, "idle", 0, { sticker: false }), -cx, -cy);
+          ctx.drawImage(frameCanvas({ ...rc, item: s.crop === "head" ? "none" : rc.item, [s.key]: id, ...(s.also ? { [s.also]: id } : {}) }, "idle", 0, { sticker: false }), -cx, -cy);
         });
         tiles.append(t);
       }
@@ -148,7 +153,7 @@ function refresh() {
 
 // ---------- Steuerung links ----------
 for (const [id, a] of Object.entries(R.ANIMS)) { const b = document.createElement("button"); b.dataset.a = id; b.textContent = id === "use" ? "Benutzen" : a.label; b.onclick = () => { anim = id; frame = 0; refresh(); }; $("anims").append(b); }
-for (const [id, it] of Object.entries(R.ITEMS)) { const b = document.createElement("button"); b.dataset.i = id; b.textContent = it.label; b.onclick = () => { rc.item = id; save(); refresh(); }; $("items").append(b); }
+for (const [id, it] of Object.entries(R.ITEMS).filter(([id]) => !R.DRINKS.includes(id))) { const b = document.createElement("button"); b.dataset.i = id; b.textContent = it.label; b.onclick = () => { rc.item = id; save(); refresh(); }; $("items").append(b); }
 document.querySelectorAll("[data-bg]").forEach(b => b.onclick = () => { $("stage").className = "stage " + b.dataset.bg; });
 $("sticker").onchange = refresh;
 $("name").oninput = e => { rc.name = e.target.value; save(); };
@@ -156,7 +161,7 @@ $("reset").onclick = () => { rc = clone(R.DEFAULT); save(); refresh(); };
 $("random").onclick = () => {
   const pick = o => { const k = Array.isArray(o) ? o : Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
   const some = (o, p) => Math.random() < p ? pick(Object.keys(o).filter(k => k !== "none")) : "none";
-  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .1 ? "shorts" : p < .2 ? "skirt" : p < .25 ? "dolphin" : p < .3 ? "baggy" : p < .33 ? "lederhose" : p < .37 ? "ripped" : p < .41 ? "cargo" : p < .44 ? "flares" : p < .47 ? "tutu" : "long")(Math.random()), legs: some(R.LEGWEAR, .15),
+  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .1 ? "shorts" : p < .2 ? "skirt" : p < .25 ? "dolphin" : p < .3 ? "baggy" : p < .33 ? "lederhose" : p < .37 ? "ripped" : p < .41 ? "cargo" : p < .44 ? "flares" : p < .47 ? "tutu" : p < .5 ? "camo" : p < .53 ? "jogger" : p < .56 ? "pajama" : p < .59 ? "kilt" : "long")(Math.random()), legs: some(R.LEGWEAR, .15),
          colors: Object.fromEntries(Object.entries(R.SWATCHES).map(([k, v]) => [k, pick(k === "hair" ? v.slice(0, 9) : v)])) };
   save(); refresh();
 };

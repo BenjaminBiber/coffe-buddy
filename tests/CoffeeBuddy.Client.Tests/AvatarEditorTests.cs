@@ -14,7 +14,7 @@ public class AvatarEditorViewModelTests
     {
         var vm = Create();
 
-        Assert.Equal(["Haut", "Haare", "Bart", "Brille", "Kopfbedeckung", "Hals", "Extras im Gesicht", "Oberteil", "Hose & Schuhe", "Strümpfe & Stiefel"],
+        Assert.Equal(["Haut", "Haare", "Bart", "Brille", "Kopfbedeckung", "Hals", "Extras im Gesicht", "Oberteil", "Hose & Schuhe", "Strümpfe & Schuhe", "Getränke"],
             vm.Sections.Select(s => s.Title));
         Assert.Equal(AvatarCatalog.Hairstyles.Select(o => o.Label), vm.Section("hair").Tiles.Select(t => t.Label));
         Assert.Equal(AvatarCatalog.Hats.Select(o => o.Id), vm.Section("hat").Tiles.Select(t => t.Id));
@@ -24,7 +24,10 @@ public class AvatarEditorViewModelTests
         Assert.Equal(["Farbe", "Akzentfarbe"], vm.Section("top").ColorRows.Select(r => r.Label));
         Assert.Equal(AvatarCatalog.Swatches.Shoes, vm.Section("pants").ColorRows[1].Swatches.Select(s => s.Hex));
         Assert.Equal(RigCatalogIds(), vm.Animations.Select(a => a.Id));
-        Assert.Equal(AvatarCatalog.Items.Select(i => i.Id), vm.Items.Select(i => i.Id));
+        Assert.Equal(AvatarCatalog.Drinks.Select(o => o.Id), vm.Section("drink").Tiles.Select(t => t.Id));
+        Assert.Equal(AvatarCatalog.Items.Except(AvatarCatalog.Drinks).Select(i => i.Id), vm.Items.Select(i => i.Id));
+        Assert.Contains(vm.Items, i => i.Id == "syringe");
+        Assert.DoesNotContain(vm.Items, i => i.Id == "wine");
     }
 
     private static IEnumerable<string> RigCatalogIds() => Avatar.Rig.RigCatalog.Anims.Select(a => a.Id);
@@ -343,12 +346,15 @@ public class AvatarEditorViewModelTests
     {
         var vm = Create();
 
-        vm.SelectDrinkCommand.Execute(vm.Drinks.Single(d => d.Id == "monster"));
+        var drinks = vm.Section("drink");
+        vm.SelectTileCommand.Execute(drinks.Tiles.Single(d => d.Id == "monster"));
 
         Assert.Equal("monster", vm.Recipe.Drink);
         Assert.Equal("monster", vm.Recipe.Item);
-        Assert.Single(vm.Drinks, d => d.IsSelected);
+        Assert.Single(drinks.Tiles, d => d.IsSelected);
         Assert.Equal("Alice will Monster Ultra White!", vm.Bubble);
+        // Vorschau der Kachel: das Getränk in der Hand
+        Assert.Equal("wine", drinks.Tiles.Single(d => d.Id == "wine").PreviewRecipe.Item);
 
         vm.Reset();
         Assert.Equal("monster", vm.Recipe.Drink);
@@ -429,11 +435,12 @@ public class AvatarEditorWindowTests
 
             var buttons = Descendants(root).OfType<System.Windows.Controls.Button>().ToList();
             int options = AvatarCatalog.Hairstyles.Count + AvatarCatalog.Beards.Count + AvatarCatalog.Glasses.Count + AvatarCatalog.Hats.Count
-                          + AvatarCatalog.Neck.Count + AvatarCatalog.Extras.Count + AvatarCatalog.Tops.Count + AvatarCatalog.PantsStyles.Count + AvatarCatalog.Legwear.Count;
+                          + AvatarCatalog.Neck.Count + AvatarCatalog.Extras.Count + AvatarCatalog.Tops.Count + AvatarCatalog.PantsStyles.Count + AvatarCatalog.Legwear.Count
+                          + AvatarCatalog.Drinks.Count;
             Assert.Equal(options, buttons.Count(b => b.DataContext is OptionTile));
             Assert.Equal(options, Descendants(root).OfType<RigThumbnail>().Count());
             Assert.Equal(vm.Sections.SelectMany(s => s.ColorRows).Sum(r => r.Swatches.Count), buttons.Count(b => b.DataContext is ColorSwatch));
-            Assert.Equal(vm.Animations.Count + vm.Items.Count + vm.Drinks.Count + vm.Backgrounds.Count, buttons.Count(b => b.DataContext is EditorChoice));
+            Assert.Equal(vm.Animations.Count + vm.Items.Count + vm.Backgrounds.Count, buttons.Count(b => b.DataContext is EditorChoice));
             Assert.Contains(Descendants(root).OfType<System.Windows.Controls.TextBlock>(), t => t.Text == AvatarOnboarding.Greeting);
             window.Close();
         });
