@@ -321,6 +321,7 @@ public class AvatarEditorViewModelTests
     private static string Json(AvatarRecipe r) => JsonSerializer.Serialize(r, CoffeeBuddyJson.Options);
 }
 
+[Collection(DesktopWindowCollection.Name)]
 public class AvatarEditorWindowTests
 {
     private static void Sta(Action action)
