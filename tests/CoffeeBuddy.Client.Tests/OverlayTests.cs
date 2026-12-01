@@ -399,7 +399,7 @@ public sealed class OverlayWiringTests
     [InlineData("coffee", "coffee")]
     [InlineData("lunch", "lunch")]
     [InlineData("water", "water")]
-    [InlineData("pizza", null)]
+    [InlineData("kebab", null)]
     [InlineData("none", null)]
     public void ItemInHand_IsTheRequestType_WhenTheRigKnowsIt(string typeId, string? expected) =>
         Assert.Equal(expected, OverlayWindow.ItemOf(typeId));

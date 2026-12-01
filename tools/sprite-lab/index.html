@@ -77,7 +77,8 @@ let rc = Object.assign(clone(R.DEFAULT), JSON.parse(localStorage.getItem(KEY) ||
 rc.colors = Object.assign(clone(R.DEFAULT.colors), rc.colors || {});
 let anim = "idle", frame = 0, last = 0, blinkUntil = 0, parts = [];
 const ITEM_VERB = { coffee: "will Kaffee!", water: "will Wasser!", cigarette: "will eine rauchen!", lunch: "will Mittagessen!",
-  beer: "will Bier!", monster: "will Monster Ultra White!", cola: "will Cola!", mate: "will Mate!", tea: "will Tee!", none: "sagt Hallo!" };
+  beer: "will Bier!", monster: "will Monster Ultra White!", cola: "will Cola!", mate: "will Mate!", tea: "will Tee!", cocktail: "will einen Cocktail!",
+  donut: "will Donuts!", icecream: "will ein Eis!", pizza: "will Pizza!", none: "sagt Hallo!" };
 
 function frameCanvas(recipe, a, i, opts) {
   const c = document.createElement("canvas"); c.width = c.height = N;
@@ -155,7 +156,7 @@ $("reset").onclick = () => { rc = clone(R.DEFAULT); save(); refresh(); };
 $("random").onclick = () => {
   const pick = o => { const k = Array.isArray(o) ? o : Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
   const some = (o, p) => Math.random() < p ? pick(Object.keys(o).filter(k => k !== "none")) : "none";
-  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .1 ? "shorts" : p < .2 ? "skirt" : p < .25 ? "dolphin" : p < .3 ? "baggy" : p < .33 ? "lederhose" : "long")(Math.random()), legs: some(R.LEGWEAR, .15),
+  rc = { ...rc, hair: pick(R.HAIRSTYLES), beard: some(R.BEARDS, .3), glasses: some(R.GLASSES, .35), hat: some(R.HATS, .35), neck: some(R.NECK, .3), extra: some(R.EXTRAS, .25), top: pick(R.TOPS), pants: (p => p < .1 ? "shorts" : p < .2 ? "skirt" : p < .25 ? "dolphin" : p < .3 ? "baggy" : p < .33 ? "lederhose" : p < .37 ? "ripped" : p < .41 ? "cargo" : p < .44 ? "flares" : p < .47 ? "tutu" : "long")(Math.random()), legs: some(R.LEGWEAR, .15),
          colors: Object.fromEntries(Object.entries(R.SWATCHES).map(([k, v]) => [k, pick(k === "hair" ? v.slice(0, 9) : v)])) };
   save(); refresh();
 };

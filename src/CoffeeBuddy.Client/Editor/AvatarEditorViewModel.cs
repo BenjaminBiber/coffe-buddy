@@ -20,7 +20,8 @@ public sealed class AvatarEditorViewModel : Observable
     {
         ["coffee"] = "will Kaffee!", ["water"] = "will Wasser!", ["cigarette"] = "will eine rauchen!",
         ["lunch"] = "will Mittagessen!", ["beer"] = "will Bier!", ["monster"] = "will Monster Ultra White!",
-        ["cola"] = "will Cola!", ["mate"] = "will Mate!", ["tea"] = "will Tee!", ["none"] = "sagt Hallo!",
+        ["cola"] = "will Cola!", ["mate"] = "will Mate!", ["tea"] = "will Tee!", ["cocktail"] = "will einen Cocktail!",
+        ["donut"] = "will Donuts!", ["icecream"] = "will ein Eis!", ["pizza"] = "will Pizza!", ["none"] = "sagt Hallo!",
     };
 
     private static readonly Dictionary<string, IReadOnlyList<string>> SwatchesByMaterial = new()
@@ -165,7 +166,8 @@ public sealed class AvatarEditorViewModel : Observable
         var extra = Some(AvatarCatalog.Extras, .25);
         var top = Pick(Ids(AvatarCatalog.Tops));
         var pr = _random.NextDouble();
-        var pants = pr < .1 ? "shorts" : pr < .2 ? "skirt" : pr < .25 ? "dolphin" : pr < .3 ? "baggy" : pr < .33 ? "lederhose" : "long";
+        var pants = pr < .1 ? "shorts" : pr < .2 ? "skirt" : pr < .25 ? "dolphin" : pr < .3 ? "baggy" : pr < .33 ? "lederhose"
+            : pr < .37 ? "ripped" : pr < .41 ? "cargo" : pr < .44 ? "flares" : pr < .47 ? "tutu" : "long";
         var legs = Some(AvatarCatalog.Legwear, .15);
         var s = AvatarCatalog.Swatches.Hair;
         Recipe = Recipe with

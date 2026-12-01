@@ -242,7 +242,7 @@ public class AvatarEditorViewModelTests
     {
         var vm = Create();
 
-        Assert.True(vm.PasteRecipe("""{ "hair": "mohawk", "hat": "crown", "colors": { "skin": "red", "top": "#010203" } }"""));
+        Assert.True(vm.PasteRecipe("""{ "hair": "dreadlocks", "hat": "crown", "colors": { "skin": "red", "top": "#010203" } }"""));
 
         Assert.Equal("Alice", vm.Recipe.Name);
         Assert.Equal("messy", vm.Recipe.Hair);
@@ -472,7 +472,7 @@ public sealed class AvatarProfileTests : IDisposable
     [Fact]
     public async Task Save_EmptyName_UsesDisplayName_AndSanitizes()
     {
-        await _profile.SaveAsync(new AvatarRecipe { Name = " ", Hair = "mohawk" });
+        await _profile.SaveAsync(new AvatarRecipe { Name = " ", Hair = "dreadlocks" });
 
         var saved = _connection.SavedAvatars.Single();
         Assert.Equal("Alice", saved.Name);
