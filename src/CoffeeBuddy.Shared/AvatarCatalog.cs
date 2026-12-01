@@ -10,44 +10,53 @@ public static class AvatarCatalog
     public static IReadOnlyList<AvatarOption> Hairstyles { get; } = L(
         ("messy", "Wuschelig"), ("short", "Kurz"), ("sidepart", "Seitenscheitel"), ("quiff", "Tolle"),
         ("buzz", "Raspelkurz"), ("curly", "Locken"), ("afro", "Afro"), ("bob", "Bob"), ("long", "Lang"),
-        ("wavy", "Wellen"), ("braid", "Flechtzopf"), ("pigtails", "Zöpfe"), ("ponytail", "Zopf"), ("bun", "Dutt"), ("sides", "Halbglatze"), ("none", "Glatze"));
+        ("wavy", "Wellen"), ("braid", "Flechtzopf"), ("pigtails", "Zöpfe"), ("ponytail", "Zopf"), ("bun", "Dutt"), ("spacebuns", "Space-Buns"), ("mohawk", "Irokese"), ("spiky", "Stachelig"),
+        ("mullet", "Vokuhila"), ("sides", "Halbglatze"), ("none", "Glatze"));
 
     public static IReadOnlyList<AvatarOption> Beards { get; } = L(
-        ("none", "Kein Bart"), ("stubble", "Stoppeln"), ("mustache", "Schnurrbart"), ("goatee", "Kinnbart"), ("full", "Vollbart"));
+        ("none", "Kein Bart"), ("stubble", "Stoppeln"), ("mustache", "Schnurrbart"), ("goatee", "Kinnbart"), ("full", "Vollbart"),
+        ("handlebar", "Zwirbelbart"), ("sideburns", "Koteletten"), ("chinstrap", "Kinnriemen"), ("longbeard", "Rauschebart"));
 
     public static IReadOnlyList<AvatarOption> Glasses { get; } = L(
-        ("none", "Keine"), ("round", "Rund"), ("square", "Eckig"), ("sun", "Sonnenbrille"), ("monocle", "Monokel"), ("patch", "Augenklappe"));
+        ("none", "Keine"), ("round", "Rund"), ("square", "Eckig"), ("sun", "Sonnenbrille"), ("monocle", "Monokel"), ("patch", "Augenklappe"),
+        ("heart", "Herzbrille"), ("anaglyph", "3D-Brille"), ("browline", "Hornbrille"), ("visor", "Cyber-Visor"));
 
     public static IReadOnlyList<AvatarOption> Hats { get; } = L(
         ("none", "Keine"), ("beanie", "Mütze"), ("pompom", "Bommelmütze"), ("cap", "Cap"),
         ("tophat", "Zylinder"), ("cowboy", "Cowboyhut"), ("crown", "Krone"), ("chef", "Kochmütze"),
         ("santa", "Weihnachtsmütze"), ("party", "Partyhut"), ("headband", "Stirnband"), ("bow", "Schleife"), ("headphones", "Kopfhörer"),
-        ("catears", "Katzenohren"));
+        ("catears", "Katzenohren"), ("wizard", "Zauberhut"), ("viking", "Wikingerhelm"), ("beret", "Baskenmütze"), ("halo", "Heiligenschein"));
 
     public static IReadOnlyList<AvatarOption> Neck { get; } = L(
-        ("none", "Nichts"), ("scarf", "Schal"), ("tie", "Krawatte"), ("bowtie", "Fliege"), ("badge", "Ausweis"), ("necklace", "Kette"), ("diamonds", "Diamantkette"));
+        ("none", "Nichts"), ("scarf", "Schal"), ("tie", "Krawatte"), ("bowtie", "Fliege"), ("badge", "Ausweis"), ("necklace", "Kette"), ("diamonds", "Diamantkette"),
+        ("lei", "Blumenkette"), ("cape", "Umhang"), ("bandana", "Halstuch"), ("medal", "Medaille"));
 
     public static IReadOnlyList<AvatarOption> Extras { get; } = L(
-        ("none", "Nichts"), ("freckles", "Sommersprossen"), ("blush", "Rote Wangen"), ("earring", "Ohrring"), ("plaster", "Pflaster"));
+        ("none", "Nichts"), ("freckles", "Sommersprossen"), ("blush", "Rote Wangen"), ("earring", "Ohrring"), ("plaster", "Pflaster"),
+        ("scar", "Narbe"), ("warpaint", "Kriegsbemalung"), ("mole", "Schönheitsfleck"), ("piercing", "Nasenpiercing"));
 
     public static IReadOnlyList<AvatarOption> Tops { get; } = L(
         ("sweater", "Pulli"), ("hoodie", "Hoodie"), ("tshirt", "T-Shirt"), ("shirt", "Hemd"), ("striped", "Ringelpulli"), ("cardigan", "Strickjacke"),
         ("dress", "Kleid"), ("blazer", "Sakko"), ("overalls", "Latzhose"), ("apron", "Schürze"), ("gown", "Prinzessinnenkleid"),
-        ("flannel", "Karohemd"), ("polo", "Poloshirt"), ("croptop", "Crop-Top"), ("panther", "Pinker Panther"), ("cow", "Kuh-Kostüm"));
+        ("flannel", "Karohemd"), ("polo", "Poloshirt"), ("croptop", "Crop-Top"), ("panther", "Pinker Panther"), ("cow", "Kuh-Kostüm"),
+        ("hawaii", "Hawaiihemd"), ("jersey", "Trikot"), ("labcoat", "Laborkittel"), ("dino", "Dino-Kostüm"));
 
     public static IReadOnlyList<AvatarOption> PantsStyles { get; } = L(
-        ("long", "Lang"), ("shorts", "Kurz"), ("skirt", "Rock"), ("lederhose", "Lederhose"), ("dolphin", "Dolphin-Shorts"), ("baggy", "Baggy"));
+        ("long", "Lang"), ("shorts", "Kurz"), ("skirt", "Rock"), ("lederhose", "Lederhose"), ("dolphin", "Dolphin-Shorts"), ("baggy", "Baggy"),
+        ("ripped", "Zerrissene Jeans"), ("cargo", "Cargohose"), ("flares", "Schlaghose"), ("tutu", "Tutu"));
 
     public static IReadOnlyList<AvatarOption> Legwear { get; } = L(
-        ("none", "Nichts"), ("kneesocks", "Kniestrümpfe"), ("thighhighs", "Overknees"), ("furboots", "Fellstiefel"));
+        ("none", "Nichts"), ("kneesocks", "Kniestrümpfe"), ("thighhighs", "Overknees"), ("furboots", "Fellstiefel"),
+        ("striped", "Ringelstrümpfe"), ("fishnet", "Netzstrümpfe"), ("rainboots", "Gummistiefel"), ("rollerskates", "Rollschuhe"));
 
     public static IReadOnlyList<AvatarOption> Items { get; } = L(
         ("none", "Nichts"), ("coffee", "Kaffee"), ("water", "Wasser"), ("cigarette", "Zigarette"), ("lunch", "Mittagessen"),
-        ("beer", "Bier"), ("monster", "Monster Ultra White"), ("cola", "Cola"), ("mate", "Mate"), ("tea", "Tee"));
+        ("beer", "Bier"), ("monster", "Monster Ultra White"), ("cola", "Cola"), ("mate", "Mate"), ("tea", "Tee"), ("cocktail", "Cocktail"),
+        ("donut", "Donut"), ("icecream", "Eis"), ("pizza", "Pizza"));
 
     /// <summary>Getränke zur Wahl als Lieblingsgetränk (<see cref="AvatarRecipe.Drink"/>); alle auch Gegenstände.</summary>
     public static IReadOnlyList<AvatarOption> Drinks { get; } =
-        Items.Where(i => i.Id is "water" or "beer" or "monster" or "cola" or "mate" or "tea").ToArray();
+        Items.Where(i => i.Id is "water" or "beer" or "monster" or "cola" or "mate" or "tea" or "cocktail").ToArray();
 
     public static class Swatches
     {

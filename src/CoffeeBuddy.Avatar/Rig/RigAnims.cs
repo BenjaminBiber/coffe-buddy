@@ -65,7 +65,7 @@ internal static class RigAnims
             b.Far = seq == 1 ? MouthPose : seq == .5 ? Mid : HoldOf(item);
             b.ItemT = seq;
             if (seq == 1) { b.Eyes = "closed"; b.Mouth = "none"; if (i == 3 || i == 4) b.Head = [1, -1]; }
-            if (item == "lunch") { if (i >= 5) { b.Eyes = "happy"; b.Mouth = i % 2 != 0 ? "o" : "flat"; } }
+            if (RigParts.Items.TryGetValue(item, out var it) && it.Food) { if (i >= 5) { b.Eyes = "happy"; b.Mouth = i % 2 != 0 ? "o" : "flat"; } }
             else if (item == "cigarette") { if (i == 6 || i == 7) { b.Mouth = "o"; b.Puff = i - 5; } }
             else if (i >= 6) { b.Eyes = "happy"; b.Mouth = i == 7 || i == 8 ? "big" : "flat"; }
         }),

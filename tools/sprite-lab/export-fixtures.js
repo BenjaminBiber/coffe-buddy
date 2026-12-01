@@ -62,6 +62,34 @@ const moving = { tshirt: v({ top: "tshirt", pants: "shorts", hair: "long" }, { t
   skirtboots: v({ pants: "skirt", legs: "furboots", top: "croptop", hair: "bun", item: "none" }, { shoes: "#ece8e4", pants: "#3c3844", top: "#3c3844" }) };
 for (const [name, r] of Object.entries(moving)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`moving-${name}`, r, a, i);
 
+// Neue Teile im Zusammenspiel: Frisuren × Kopfbedeckungen, Gesicht übereinander, Kleidung in Bewegung
+const newHats = ["wizard", "viking", "beret", "halo"], newHair = ["spacebuns", "mohawk", "spiky", "mullet"];
+for (const hair of [...newHair, "short", "long", "afro", "none"]) for (const hat of newHats) add(`newhat-${hair}-${hat}`, v({ hair, hat }, { accent: "#8662b8" }), "idle", 0);
+for (const hair of newHair) for (const hat of ["beanie", "cap", "tophat", "crown", "chef", "party", "bow", "headphones", "catears", "santa"]) add(`newhair-${hair}-${hat}`, v({ hair, hat }, { accent: "#c8504a" }), "idle", 0);
+const newFace = [
+  v({ beard: "longbeard", glasses: "browline", hat: "wizard", neck: "tie" }, { hair: "#f4ead2", accent: "#5a7ed8" }), v({ beard: "longbeard", neck: "scarf", extra: "scar" }, { hair: "#b9482e" }),
+  v({ beard: "handlebar", glasses: "monocle", hat: "tophat", extra: "mole" }, { accent: "#3c3844" }), v({ beard: "sideburns", glasses: "visor", hair: "mohawk", extra: "piercing" }, { accent: "#3aa39a" }),
+  v({ beard: "chinstrap", glasses: "anaglyph", hair: "spiky", extra: "warpaint" }, { accent: "#c8504a" }), v({ glasses: "heart", hair: "spacebuns", extra: "blush", hat: "halo" }, { hair: "#e87a9a" }),
+  v({ glasses: "heart", hair: "pigtails", extra: "freckles" }), v({ glasses: "visor", hat: "headphones", hair: "short", beard: "full" }, { accent: "#e07a9a" }),
+  v({ glasses: "browline", hair: "mullet", beard: "stubble", extra: "earring" }), v({ glasses: "anaglyph", hat: "cap", hair: "buzz", extra: "plaster" }),
+];
+newFace.forEach((r, n) => add(`newface${String(n).padStart(2, "0")}`, r, "idle", 0));
+const newMoving = {
+  hawaii: v({ top: "hawaii", pants: "cargo", item: "cocktail", glasses: "sun" }, { top: "#3aa39a", accent: "#e8823c", pants: "#c4a674" }),
+  jersey: v({ top: "jersey", pants: "flares", legs: "rainboots", item: "donut" }, { top: "#c8504a", accent: "#ece6dc", shoes: "#e2a83a" }),
+  labcoat: v({ top: "labcoat", pants: "ripped", glasses: "round", item: "coffee", hair: "mullet" }, { top: "#ece6dc", accent: "#3c74a4", pants: "#3e5a8c" }),
+  dino: v({ top: "dino", item: "pizza" }, { accent: "#e8823c" }), dinohat: v({ top: "dino", hat: "viking", item: "icecream", hair: "spacebuns" }, { accent: "#9a9aa6" }),
+  tutu: v({ pants: "tutu", legs: "striped", top: "croptop", hair: "spacebuns", item: "icecream" }, { pants: "#e07a9a", accent: "#8662b8", top: "#ece6dc" }),
+  fishnet: v({ pants: "skirt", legs: "fishnet", top: "blazer", neck: "bandana", hair: "bob" }, { pants: "#2e2c36", top: "#2e2c36", accent: "#c8504a" }),
+  fishshorts: v({ pants: "dolphin", legs: "fishnet", top: "jersey", neck: "medal" }, { pants: "#2e2c36", accent: "#e9b949" }),
+  skates: v({ legs: "rollerskates", pants: "shorts", top: "hawaii", neck: "lei", hat: "beret", item: "icecream" }, { accent: "#e07a9a", top: "#ece6dc" }),
+  cape: v({ neck: "cape", beard: "longbeard", hat: "halo", top: "gown" }, { accent: "#c8504a", top: "#5a7ed8" }),
+  capeskates: v({ neck: "cape", legs: "rollerskates", top: "tshirt", pants: "flares", hair: "mohawk" }, { accent: "#8662b8" }),
+  boots: v({ legs: "rainboots", pants: "tutu", top: "labcoat", hair: "spiky", item: "none" }, { shoes: "#4c9a5c", pants: "#ece6dc" }),
+};
+for (const [name, r] of Object.entries(newMoving)) for (const a of ["walk", "happy", "sad"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`newmoving-${name}`, r, a, i);
+for (const a of ["backflip", "dance", "use"]) for (let i = 0; i < R.ANIMS[a].n; i++) { add(`newanim-capeskates`, newMoving.capeskates, a, i); add(`newanim-dino`, newMoving.dino, a, i); }
+
 // Blinzeln und ohne Sticker-Rand
 add("blink", v({}), "idle", 0, { blink: true });
 add("blink-walk", v({}), "walk", 3, { blink: true });

@@ -22,6 +22,12 @@ internal static class RigColors
         ("cola1", "#8a3e28"), ("cola2", "#3a1c14"), ("colaO", "#24140f"), ("red", "#d8343c"),
         ("mate1", "#f4c860"), ("mate2", "#d2902e"), ("mateO", "#5a3a14"), ("mateL", "#f6e7a8"), ("blue", "#3c64b4"),
         ("tea", "#a8642a"), ("teaStr", "#9c8a74"),
+        ("heartO", "#8c1c3a"), ("heart1", "#ff9ab8"), ("heart2", "#e8506e"), ("red3d", "#e04a5a"), ("cyan3d", "#3cb4e0"), ("brow", "#6a3a24"),
+        ("lei1", "#f06a9a"), ("lei2", "#fbd25a"),
+        ("dough1", "#e8b070"), ("doughO", "#7a4a24"), ("icing", "#f28cb4"), ("icingHi", "#fcc6dc"),
+        ("cone1", "#e8b468"), ("cone2", "#c88a40"), ("scoop1", "#f6a6b8"), ("scoop2", "#8a5236"), ("scoopO", "#5a2e2a"),
+        ("cheese", "#f8d054"), ("cheeseHi", "#fdeaa0"), ("sauce", "#d8502e"), ("crust", "#d9984a"),
+        ("cocktail1", "#ffa24a"), ("cocktail2", "#f0603e"), ("lime", "#9ad04a"),
     ];
 
     private static readonly Dictionary<string, int> FxIndex =

@@ -35,9 +35,9 @@ public class SharedContractTests
         var bad = new AvatarRecipe
         {
             Name = "",
-            Hair = "mohawk",
+            Hair = "dreadlocks",
             Hat = "cowboy",
-            Item = "pizza",
+            Item = "kebab",
             Drink = "lunch",
             Colors = new AvatarColors { Skin = "red", Hair = "#ABCDEF", Accent = "#12345" },
         };

@@ -5,7 +5,8 @@ using static CoffeeBuddy.Avatar.Rig.RigMasks;
 namespace CoffeeBuddy.Avatar.Rig;
 
 /// <summary>Gegenstand in der Hand (rig.js Z. 227–236).</summary>
-internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, double[]? Pose = null, bool HideHand = false);
+/// <remarks>Food: wird beim Benutzen gegessen statt getrunken.</remarks>
+internal sealed record RigItem(string Id, double[] Hold, double[] Mouth, string[] Grid, IReadOnlyDictionary<char, int> Key, double[]? Pose = null, bool HideHand = false, bool Food = false);
 
 /// <summary>Haarmasken einer Frisur (rig.js Z. 213).</summary>
 internal sealed record HairMasks(byte[] Front, byte[]? Back, bool Ear, string[]? Grid, bool Drape = false);
@@ -325,6 +326,27 @@ internal static class RigParts
             case "bob": Cap(f, 2, _ => 25, _ => 42); Rect(f, 27, 24, 29, 40); ear = false; break;
             case "ponytail": Cap(f, 2, x => Round(23 + (x - 29) * 0.2), _ => 34); Capsule(f, 54, 24, 58, 32, 3); Capsule(f, 58, 32, 57, 41, 2.5); break;
             case "bun": Cap(f, 2, _ => 24, _ => 34); Disc(f, 47, 13.5, 4.4); break;
+            case "spacebuns":
+                Cap(f, 2, x => Round(23 + (x - 29) * 0.2), _ => 34); Disc(f, 32.5, 12.5, 4.4); Disc(f, 50, 13, 4.8); Set(f, 32.5, 12.5, 3); Set(f, 49, 12, 3);
+                break;
+            case "mohawk":   // Kamm vom Stirnansatz bis zum Hinterkopf, Seiten rasiert; Fächer aus Strähnen mit leichten Zacken
+                for (var a = 136; a >= 26; a -= 2)
+                {
+                    double c = Math.Cos(Rad(a)), s = Math.Sin(Rad(a)), r = 16.5 + (a % 16 < 8 ? 1.5 : 0);
+                    Capsule(f, 40.5 + 10.5 * c, 27.5 - 11.5 * s, 40.5 + r * c, 27.5 - (r + 1) * s, 1.6);
+                }
+                break;
+            case "spiky":   // kurz mit spitzen Zacken rundherum
+                Cap(f, 2, _ => 24, _ => 34);
+                foreach (var a in new[] { 165, 140, 115, 90, 65, 40, 15 })
+                {
+                    double c = Math.Cos(Rad(a)), s = Math.Sin(Rad(a)), c0 = Math.Cos(Rad(a - 11)), s0 = Math.Sin(Rad(a - 11)), c1 = Math.Cos(Rad(a + 11)), s1 = Math.Sin(Rad(a + 11));
+                    Tri(f, 40.5 + 12 * c0, 27.5 - 13 * s0, 40.5 + 12 * c1, 27.5 - 13 * s1, 40.5 + 19 * c, 27.5 - 20 * s);
+                }
+                break;
+            case "mullet":   // vorne kurz, hinten lang bis auf die Schultern
+                Cap(f, 2, _ => 24, _ => 34); Capsule(f, 52, 26, 55, 40, 4); Capsule(f, 55, 38, 58, 44, 2.4); Capsule(f, 51, 36, 52, 44, 2.2);
+                break;
             case "sides":
                 for (var y = 26; y <= 36; y++)
                     for (var x = 46; x < 58; x++)
@@ -339,6 +361,7 @@ internal static class RigParts
     {
         ["none"] = 0, ["beanie"] = 25, ["pompom"] = 25, ["cap"] = 25, ["tophat"] = 22, ["cowboy"] = 22, ["crown"] = 22, ["chef"] = 22,
         ["santa"] = 25, ["party"] = 0, ["headband"] = 0, ["bow"] = 0, ["headphones"] = 0, ["catears"] = 0,
+        ["wizard"] = 22, ["viking"] = 23, ["beret"] = 0, ["halo"] = 0,
     };
 
     // Farbschlüssel für Kopfhörer-Muschel und Halszubehör (PHONE_KEY, NECK_KEY in rig.js)
@@ -357,8 +380,17 @@ internal static class RigParts
         ['o'] = Fx("glO"), ['a'] = Fx("white"), ['b'] = Fx("gl2"), ['c'] = Fx("gl3"),
     };
 
+    public static readonly IReadOnlyDictionary<char, int> SkateKey = new Dictionary<char, int> { ['o'] = Fx("frame"), ['A'] = Code(Acc, 1), ['S'] = Code(Acc, 3) };
+
+    public static readonly IReadOnlyDictionary<char, int> HeartKey = new Dictionary<char, int> { ['o'] = Fx("heartO"), ['a'] = Fx("heart1"), ['b'] = Fx("heart2") };
+
+    public static readonly IReadOnlyDictionary<char, int> MedalKey = new Dictionary<char, int>
+    {
+        ['o'] = Fx("beerO"), ['g'] = Fx("gold"), ['h'] = Fx("beerHi"), ['s'] = Fx("beer2"), ['a'] = Fx("beerHi"), ['b'] = Fx("gold"),
+    };
+
     // Kostüme mit fester Farbe (COSTUMES in rig.js); Pfoten, Hufe, Schwanzquaste und Hörner
-    public static readonly IReadOnlyDictionary<string, string> Costumes = new Dictionary<string, string> { ["panther"] = "#ec8fb5", ["cow"] = "#f4f0ea" };
+    public static readonly IReadOnlyDictionary<string, string> Costumes = new Dictionary<string, string> { ["panther"] = "#ec8fb5", ["cow"] = "#f4f0ea", ["dino"] = "#6cbf5a" };
     public static readonly IReadOnlyDictionary<char, int> PawKey = new Dictionary<char, int> { ['F'] = Code(Top, 1), ['G'] = Code(Top, 4) };
     public static readonly IReadOnlyDictionary<char, int> HoofKey = new Dictionary<char, int> { ['F'] = Fx("spot"), ['G'] = Fx("frame") };
     public static readonly IReadOnlyDictionary<char, int> TuftKey = new Dictionary<char, int> { ['o'] = Fx("frame"), ['s'] = Fx("spot") };
@@ -385,7 +417,7 @@ internal static class RigParts
             Key(('e', "ember"), ('a', "cig1"), ('b', "cig2"), ('f', "cigF"), ('o', "mugO"))),
         ["lunch"] = new("lunch", [-7, -7], [-5, -5],
             ["...oooooo.", "..oaaaaaao", ".oaaaaaabo", "ollllllllo", "ohhhhhhhho", "oabbbbbbbo", ".oooooooo."],
-            Key(('o', "brO"), ('a', "br1"), ('b', "br2"), ('l', "lettuce"), ('h', "ham"))),
+            Key(('o', "brO"), ('a', "br1"), ('b', "br2"), ('l', "lettuce"), ('h', "ham")), Food: true),
         // Getränke: eins davon ist das Lieblingsgetränk (AvatarRecipe.Drink), das statt Wasser kommt
         ["beer"] = new("beer", [-4, -9], [-3, -6],
             [".ff.ff.", "offfffo", "oaaaaco", "obaaaco", "oaabaco", "oaaaaco", "obaaaco", "oaaaaco", ".ooooo."],
@@ -400,5 +432,18 @@ internal static class RigParts
         ["tea"] = new("tea", [-4, -8], [-3, -5],
             ["oooooo..", "oddsdo..", "oaasaooo", "oattao.o", "oattao.o", "oaaabooo", "obbbbo..", ".oooo..."],
             Key(('o', "mugO"), ('a', "mug1"), ('b', "mug3"), ('d', "tea"), ('s', "teaStr"), ('t', "gold"))),
+        ["cocktail"] = new("cocktail", [-4, -10], [-3, -7],
+            ["..rrr..", ".rrrrr.", "...k.l.", "ooooolo", "owyyyyo", ".oyzyo.", "..ozo..", "...o...", "...o...", ".ooooo."],
+            Key(('r', "red"), ('k', "brO"), ('l', "lime"), ('o', "glO"), ('y', "cocktail1"), ('z', "cocktail2"), ('w', "gl1"))),
+        // Essen: wird beim Benutzen wie das Mittagessen gegessen
+        ["donut"] = new("donut", [-6, -7], [-5, -5],
+            ["..ooooo..", ".oihiyio.", "oiriooibo", "oiio..oio", "odiiooido", ".odddddo.", "..ooooo.."],
+            Key(('o', "doughO"), ('d', "dough1"), ('i', "icing"), ('h', "icingHi"), ('r', "red"), ('b', "blue"), ('y', "gold")), Food: true),
+        ["icecream"] = new("icecream", [-4, -11], [-3, -8],
+            ["..ooo..", ".oppwo.", "opppppo", "occccco", "onzyzno", ".nyzyn.", ".nzyzn.", "..nyn..", "..nzn..", "...n..."],
+            Key(('o', "scoopO"), ('p', "scoop1"), ('w', "white"), ('c', "scoop2"), ('n', "brO"), ('z', "cone1"), ('y', "cone2")), Food: true),
+        ["pizza"] = new("pizza", [-6, -7], [-5, -5],
+            ["oooooooo", "orrrrrro", "ochcppco", ".occcpo.", ".opcco..", "..oco...", "..oo...."],
+            Key(('o', "brO"), ('r', "crust"), ('c', "cheese"), ('h', "cheeseHi"), ('p', "sauce")), Food: true),
     };
 }
