@@ -13,6 +13,7 @@ namespace CoffeeBuddy.Client.Tests;
 public sealed class MultiRoomTests : IAsyncLifetime
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    private const string LegacyKey = "alter-team-schluessel";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "cb-multi-" + Guid.NewGuid().ToString("N"));
     private WebApplicationFactory<Program> _server = null!;
@@ -23,7 +24,10 @@ public sealed class MultiRoomTests : IAsyncLifetime
     {
         Directory.CreateDirectory(_dir);
         _server = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
-            b.UseSetting("ConnectionStrings:Db", $"Data Source={Path.Combine(_dir, "server.db")}"));
+        {
+            b.UseSetting("ConnectionStrings:Db", $"Data Source={Path.Combine(_dir, "server.db")}");
+            b.UseSetting("CoffeeBuddy:TeamKey", LegacyKey); // macht den Team-Raum zum offenen Bereich „Alle“
+        });
         var api = new RoomApi(_server.Server.CreateHandler());
         var url = _server.Server.BaseAddress.ToString();
         _x = await api.CreateAsync(url, "X");
@@ -104,6 +108,25 @@ public sealed class MultiRoomTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Message_SameServerRoomTwice_ArrivesOnce()
+    {
+        // „Alle“ und der Raum mit dem alten Team-Schlüssel sind auf dem Server derselbe Raum.
+        var url = _server.Server.BaseAddress.ToString();
+        await using var erin = await User.Start(this, "erin", lobby: true, new SavedRoom(url, LegacyKey, "Team"));
+        await using var frank = await User.Start(this, "frank", lobby: true);
+        await Until(() => Online(frank).Contains("erin"), "Frank sieht Erin");
+
+        var received = new List<Guid>();
+        erin.Connection.MessageReceived += m => { lock (received) received.Add(m.Id); };
+
+        await frank.Connection.SendMessageAsync(["erin"], Emotion.Wave, "Hallo");
+
+        await Until(() => { lock (received) return received.Count >= 1; }, "Erin hat die Nachricht");
+        await Task.Delay(300);
+        lock (received) Assert.Single(received);
+    }
+
+    [Fact]
     public async Task LeavingARoom_Live_HidesItsBuddies()
     {
         _alice.Settings.SetActive(_y, false);
@@ -136,11 +159,14 @@ public sealed class MultiRoomTests : IAsyncLifetime
         public OutgoingRequestStore Outgoing { get; private set; } = null!;
         public IncomingRequestStore Incoming { get; private set; } = null!;
 
-        public static async Task<User> Start(MultiRoomTests test, string id, params SavedRoom[] rooms)
+        public static Task<User> Start(MultiRoomTests test, string id, params SavedRoom[] rooms) =>
+            Start(test, id, lobby: false, rooms);
+
+        public static async Task<User> Start(MultiRoomTests test, string id, bool lobby, params SavedRoom[] rooms)
         {
             var url = test._server.Server.BaseAddress.ToString();
             var cli = new CommandLine(id, Path.Combine(test._dir, id), null, false);
-            var settings = new AppSettings { ServerUrl = url, LobbyActive = false, DisplayName = id };
+            var settings = new AppSettings { ServerUrl = url, LobbyActive = lobby, DisplayName = id };
             foreach (var room in rooms) settings.SetActive(room, true);
 
             var user = new User { Settings = settings };
@@ -155,7 +181,7 @@ public sealed class MultiRoomTests : IAsyncLifetime
             user.Incoming = new IncomingRequestStore(connection, TimeProvider.System);
 
             await connection.StartAsync(CancellationToken.None);
-            await Until(() => connection.Rooms.Count == rooms.Length && connection.Rooms.All(r => r.Status == ConnectionStatus.Connected),
+            await Until(() => connection.Rooms.Count == rooms.Length + (lobby ? 1 : 0) &&connection.Rooms.All(r => r.Status == ConnectionStatus.Connected),
                 $"{id} in allen Räumen");
             return user;
         }
