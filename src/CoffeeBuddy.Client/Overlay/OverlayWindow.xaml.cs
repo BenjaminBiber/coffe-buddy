@@ -122,7 +122,8 @@ public partial class OverlayWindow : Window
         if (_choreographer is not null) return;
         double dpi = _monitor?.DpiScale ?? VisualTreeHelper.GetDpi(this).DpiScaleX;
         int distance = RigCatalog.Size * PixelScaler.Factor(dpi) + OverlayPlacement.ToPixels(AvatarMargin, dpi);
-        _choreographer = new OverlayChoreographer(_time, distance, mode: _item.Mode, reaction: _item.Reaction, emotion: _item.Emotion);
+        _choreographer = new OverlayChoreographer(_time, distance, mode: _item.Mode, reaction: _item.Reaction, emotion: _item.Emotion,
+            item: Avatar.ItemOverride ?? Avatar.Recipe.Item);
         _choreographer.Changed += () => Dispatcher.BeginInvoke(Apply);
         CompositionTarget.Rendering += OnRendering;
         _choreographer.Start();
@@ -213,7 +214,7 @@ public partial class OverlayWindow : Window
     {
         _demoStarted = true;
         _choreographer!.PlayUse();
-        var delay = OverlayChoreographer.AnimationLength("use") + TimeSpan.FromSeconds(1);
+        var delay = OverlayChoreographer.AnimationLength("use", Avatar.ItemOverride ?? Avatar.Recipe.Item) + TimeSpan.FromSeconds(1);
         _demoTimer = _time.CreateTimer(_ => Dispatcher.BeginInvoke(() => Answer(response, response == ResponseKind.Later ? IncomingRequestStore.LaterChoices[0] : null)),
             null, delay, Timeout.InfiniteTimeSpan);
     }

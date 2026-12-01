@@ -127,7 +127,8 @@ for (const a of ["backflip", "dance", "karate"]) for (let i = 0; i < R.ANIMS[a].
 // Werkzeuge mit eigener Benutzen-Animation: Lichtschwert in Akzentfarbe, Angel mit Fang; auch mit Haaren über der Schulter und im Kostüm
 const tools = { saber: v({ item: "saber", hair: "long", top: "bathrobe" }, { accent: "#c8504a", top: "#ece6dc" }), rod: v({ item: "rod", hat: "bucket", beard: "viking", legs: "rainboots" }, { accent: "#4c9a5c" }),
   saberdino: v({ item: "saber", top: "dino" }, { accent: "#3aa39a" }), rodmaid: v({ item: "rod", top: "maid", hair: "pigtails" }, { top: "#2e2c36", accent: "#ece6dc" }) };
-for (const [name, r] of Object.entries(tools)) for (const a of ["use", "walk", "sad", "happy"]) for (let i = 0; i < R.ANIMS[a].n; i++) add(`tool-${name}`, r, a, i);
+// sie bringen Länge und Tempo selbst mit (animInfo) und spielen in jeder Animation dasselbe: einmal ganz, sonst nur der Anfang
+for (const [name, r] of Object.entries(tools)) for (const a of ["use", "walk", "sad", "happy"]) for (let i = 0; i < (a === "use" ? R.animInfo(r, a) : R.ANIMS[a]).n; i++) add(`tool-${name}`, r, a, i);
 
 // Blinzeln und ohne Sticker-Rand
 add("blink", v({}), "idle", 0, { blink: true });
@@ -136,4 +137,5 @@ add("nosticker", v({}), "idle", 0, { sticker: false });
 add("nosticker-use", v({ hat: "crown" }), "use", 4, { sticker: false });
 
 fs.writeFileSync(path.join(out, "manifest.json"), "[\n" + entries.map(e => JSON.stringify(e)).join(",\n") + "\n]\n");
+require("./export-anims.js");   // der C#-Port liest Animationen und Gesichtsformen aus RigAnims.json
 console.log(`fixtures ok -> ${out} (${entries.length} frames)`);

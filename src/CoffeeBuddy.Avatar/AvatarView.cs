@@ -53,12 +53,17 @@ public class AvatarView : FrameworkElement
     private static DependencyProperty Register(string name, Type type, object? defaultValue, bool restart = false) =>
         DependencyProperty.Register(name, type, typeof(AvatarView), new FrameworkPropertyMetadata(defaultValue,
             FrameworkPropertyMetadataOptions.AffectsMeasure,
-            (d, _) => { var v = (AvatarView)d; if (restart) v.Restart(); else v.UpdateImage(); }));
+            (d, _) => { var v = (AvatarView)d; if (restart || v.TimingChanged()) v.Restart(); else v.UpdateImage(); }));
+
+    private string? Item => ItemOverride ?? Recipe.Item;
+
+    /// <summary>Der neue Gegenstand spielt die laufende Animation in anderer Länge oder anderem Tempo (z. B. Lichtschwert).</summary>
+    private bool TimingChanged() => _animator is { IsPlaying: true, Animation: { } anim } && RigCatalog.AnimOf(anim, Item) != RigCatalog.AnimOf(anim, _animator.Item);
 
     private void Restart()
     {
         if (!IsLoaded || RigCatalog.Anims.All(a => a.Id != Animation)) return;
-        _animator.Play(Animation, Loop);
+        _animator.Play(Animation, Loop, item: Item);
     }
 
     private void UpdateImage()

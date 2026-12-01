@@ -13,6 +13,7 @@ public sealed class AvatarAnimator(TimeProvider time) : IDisposable
     private int _frameCount;
 
     public string? Animation { get; private set; }
+    public string? Item { get; private set; }
     public bool Loop { get; private set; }
     public bool Mirrored { get; private set; }
     public int CurrentFrame { get; private set; }
@@ -21,14 +22,16 @@ public sealed class AvatarAnimator(TimeProvider time) : IDisposable
     public event EventHandler? FrameChanged;
     public event EventHandler? Completed;
 
-    public void Play(string anim, bool loop = true, bool mirrored = false)
+    /// <param name="item">Gegenstand in der Hand: mit eigener Animation bestimmt er Länge und Tempo (<see cref="RigCatalog.AnimOf"/>).</param>
+    public void Play(string anim, bool loop = true, bool mirrored = false, string? item = null)
     {
-        var info = RigCatalog.Anims.FirstOrDefault(a => a.Id == anim)
-                   ?? throw new ArgumentException($"Unbekannte Animation: {anim}", nameof(anim));
+        if (RigCatalog.Anims.All(a => a.Id != anim)) throw new ArgumentException($"Unbekannte Animation: {anim}", nameof(anim));
+        var info = RigCatalog.AnimOf(anim, item);
         lock (_gate)
         {
             _timer?.Dispose();
             Animation = anim;
+            Item = item;
             Loop = loop;
             Mirrored = mirrored;
             CurrentFrame = 0;

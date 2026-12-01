@@ -36,8 +36,9 @@ public sealed class OverlayChoreographer : IDisposable
     /// <param name="mode">Reaktion: WalkIn → Reaktion → kurze Idle → WalkOut, ohne Klick. Erinnerung: Idle bis <see cref="Dismiss"/> oder Zeitablauf.</param>
     /// <param name="reaction">Im Reaktionsmodus die gezeigte Antwort.</param>
     public OverlayChoreographer(TimeProvider time, int walkDistance, Random? random = null,
-        OverlayMode mode = OverlayMode.Request, ResponseKind? reaction = null, Emotion? emotion = null)
+        OverlayMode mode = OverlayMode.Request, ResponseKind? reaction = null, Emotion? emotion = null, string? item = null)
     {
+        _item = item;
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(walkDistance);
         if (mode == OverlayMode.Reaction && reaction is null) throw new ArgumentNullException(nameof(reaction));
         if (mode == OverlayMode.Message && emotion is null) throw new ArgumentNullException(nameof(emotion));
@@ -51,6 +52,8 @@ public sealed class OverlayChoreographer : IDisposable
     }
 
     private readonly ResponseKind? _reaction;
+    /// <summary>Gegenstand in der Hand: mit eigener Animation (Lichtschwert, Angel) dauert ein Durchgang anders.</summary>
+    private readonly string? _item;
     private readonly Emotion? _emotion;
 
     public OverlayMode Mode { get; }
@@ -99,9 +102,9 @@ public sealed class OverlayChoreographer : IDisposable
     };
 
     /// <summary>Dauer eines Durchgangs einer Rig-Animation.</summary>
-    public static TimeSpan AnimationLength(string anim)
+    public static TimeSpan AnimationLength(string anim, string? item = null)
     {
-        var info = RigCatalog.Anims.First(a => a.Id == anim);
+        var info = RigCatalog.AnimOf(anim, item);
         return TimeSpan.FromSeconds((double)info.FrameCount / info.Fps);
     }
 
@@ -130,7 +133,7 @@ public sealed class OverlayChoreographer : IDisposable
             BubbleVisible = false;
             var anim = ReactionAnimation(kind);
             SetAnim(anim, loop: true, mirrored: false);
-            _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, BeginWalkOut);
+            _phaseTimer = Once(AnimationLength(anim, _item) * ReactionCycles, BeginWalkOut);
         }
         Changed?.Invoke();
         return true;
@@ -170,7 +173,7 @@ public sealed class OverlayChoreographer : IDisposable
             if (Phase != OverlayPhase.Idle || Animation != "idle") return;
             _useTimer?.Dispose();
             SetAnim("use", loop: false, mirrored: false);
-            _useTimer = Once(AnimationLength("use"), EndUse);
+            _useTimer = Once(AnimationLength("use", _item), EndUse);
         }
         Changed?.Invoke();
     }
@@ -187,14 +190,14 @@ public sealed class OverlayChoreographer : IDisposable
                 Response = _reaction;
                 var anim = ReactionAnimation(_reaction!.Value);
                 SetAnim(anim, loop: true, mirrored: false);
-                _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, RestAfterReaction);
+                _phaseTimer = Once(AnimationLength(anim, _item) * ReactionCycles, RestAfterReaction);
             }
             else if (Mode == OverlayMode.Message)
             {
                 Phase = OverlayPhase.Reaction;
                 var anim = EmotionAnimation(_emotion!.Value);
                 SetAnim(anim, loop: true, mirrored: false);
-                _phaseTimer = Once(AnimationLength(anim) * ReactionCycles, RestAfterMessage);
+                _phaseTimer = Once(AnimationLength(anim, _item) * ReactionCycles, RestAfterMessage);
             }
             else
             {
