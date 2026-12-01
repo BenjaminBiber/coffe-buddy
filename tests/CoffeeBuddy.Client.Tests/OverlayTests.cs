@@ -390,6 +390,9 @@ public sealed class OverlayWiringTests
         var carl = presenter.RequestOf(Guid.NewGuid(), "carl", "water");
         Assert.Equal("carl", carl.FromAvatar!.Name);
         Assert.Equal("water", carl.TypeId);
+
+        var sent = new AvatarRecipe { Name = "Bob", Hair = "mohawk" };
+        Assert.Equal(sent, presenter.RequestOf(Guid.NewGuid(), "bob", "coffee", sent).FromAvatar);
     }
 
     [Theory]
